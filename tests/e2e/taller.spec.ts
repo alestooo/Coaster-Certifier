@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from "@playwright/test";
+import { test, expect, type Page, type Locator, type Download } from "@playwright/test";
 
 /** Entra al taller desde el menú y espera el primer dictamen. */
 async function openWorkshop(page: Page) {
@@ -34,6 +34,20 @@ async function selectBraking(page: Page) {
   const f = await center(brakeEnd(page));
   await page.mouse.click((e.x + f.x) / 2, e.y);
   await expect(page.getByRole("complementary", { name: "Frenado" })).toBeVisible();
+}
+
+/** Bytes de un archivo descargado. */
+async function readDownload(download: Download): Promise<Buffer> {
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}
+
+/** Ancho y alto de un PNG, leídos del encabezado IHDR (bytes 16–23). */
+function pngSize(bytes: Buffer) {
+  expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
 async function chooseInPicker(page: Page, name: RegExp) {
@@ -1548,6 +1562,21 @@ test.describe("Carga bajo demanda", () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(200);
     expect(errors).toEqual([]);
+  });
+
+  test("las gráficas descargadas miden 1600 × 900 a cualquier ancho de ventana", async ({ page }) => {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+      await page.setViewportSize(viewport);
+      await openWorkshop(page);
+      await page.getByRole("button", { name: "Saltar al final" }).click();
+      await page.getByRole("button", { name: "Todas las gráficas" }).click();
+
+      const card = page.locator(".telemetry .chart-card").filter({ hasText: "Fuerza g" });
+      const [download] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Descargar gráfica como PNG" }).click()]);
+      expect(download.suggestedFilename()).toMatch(/\.png$/);
+      const bytes = await readDownload(download);
+      expect(pngSize(bytes), `a ${viewport.width} px`).toEqual({ width: 1600, height: 900 });
+    }
   });
 
   test("«PDF» abre el informe antes de imprimir aunque el informe todavía se esté descargando", async ({ page }) => {

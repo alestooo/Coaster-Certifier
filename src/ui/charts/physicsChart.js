@@ -3,10 +3,10 @@
  * La interfaz solo entrega el historial de estados; aquí no se calcula
  * ninguna magnitud física.
  */
-import { Chart, LineController, LineElement, PointElement, LinearScale, Legend, Tooltip } from "chart.js";
+import { Chart, LineController, LineElement, PointElement, LinearScale, Legend, Tooltip, Title } from "chart.js";
 
 // Solo lo que usan las gráficas: con «chart.js/auto» viajaban también barras, tortas, radares y escalas de tiempo.
-Chart.register(LineController, LineElement, PointElement, LinearScale, Legend, Tooltip);
+Chart.register(LineController, LineElement, PointElement, LinearScale, Legend, Tooltip, Title);
 
 import { chartDefinition, yAxisRange, CHART_PALETTE } from "./definitions.js";
 import { decimateHistory, DEFAULT_MAX_POINTS } from "./decimate.js";
@@ -34,6 +34,43 @@ import { readChartTheme, resolveColor } from "./chart-theme.js";
  * @property {number} [maxPoints] Máximo de puntos dibujados.
  */
 
+/**
+ * @typedef {Object} ChartImageStyle
+ * @property {number} font Letra de ejes y leyenda (px).
+ * @property {number} title Letra del título (px).
+ * @property {number} line Grosor de las curvas (px).
+ * @property {number} padding Margen alrededor de la gráfica (px).
+ */
+
+/**
+ * @typedef {Object} CreateOptions
+ * @property {ChartImageStyle} [style] Gráfica para un archivo: tamaño fijo del lienzo, sin animación ni interacción, fondo opaco y letra a esta escala.
+ * @property {string} [title] Título dibujado arriba (solo en imágenes).
+ */
+
+/** Letra de las gráficas en pantalla (px); las etiquetas de anotación escalan respecto de ella. */
+const SCREEN_FONT_SIZE = 12;
+/** Fondo de las imágenes: el de las tarjetas; blanco si el token no está. */
+const IMAGE_BACKGROUND = "var(--surface)";
+const IMAGE_BACKGROUND_FALLBACK = "#ffffff";
+
+/** Estilo de imagen de cada gráfica creada para un archivo. */
+const imageStyles = new WeakMap();
+
+/** @type {import("chart.js").Plugin<"line">} */
+const imageBackgroundPlugin = {
+  id: "imageBackground",
+  beforeDraw(chart) {
+    if (!imageStyles.has(chart)) return;
+    const { ctx, width, height } = chart;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = resolveColor(IMAGE_BACKGROUND) === IMAGE_BACKGROUND ? IMAGE_BACKGROUND_FALLBACK : resolveColor(IMAGE_BACKGROUND);
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+};
+
 const X_AXIS_TITLES = Object.freeze({ time: "Tiempo (s)", distance: "Posición s (m)" });
 const X_AXIS_UNITS = Object.freeze({ time: "s", distance: "m" });
 const LINE_WIDTH = 2;
@@ -50,26 +87,57 @@ export function formatNumber(value) {
 }
 
 /**
+ * Opciones que cambian en una gráfica hecha para un archivo: el lienzo
+ * conserva su tamaño, y letra, trazos y márgenes siguen al estilo pedido.
+ * @param {ChartImageStyle} style
+ * @param {string | undefined} title
+ * @param {{text: string}} theme
+ */
+function imageOptions(style, title, theme) {
+  const font = { size: style.font };
+  return {
+    responsive: false,
+    devicePixelRatio: 1,
+    events: [],
+    layout: { padding: style.padding },
+    font,
+    title: {
+      display: Boolean(title),
+      text: title ?? "",
+      color: theme.text,
+      font: { size: style.title, weight: /** @type {const} */ ("bold") },
+      padding: { top: 0, bottom: style.padding / 2 }
+    },
+    legend: { labels: { font, boxWidth: Math.round(style.font * 1.4) } }
+  };
+}
+
+/**
  * Crea una gráfica vacía configurada para el tipo indicado.
  *
  * @param {HTMLCanvasElement} canvas
  * @param {string} [kind]
+ * @param {CreateOptions} [options]
  * @returns {PhysicsChart}
  */
-export function createPhysicsChart(canvas, kind = "speed") {
+export function createPhysicsChart(canvas, kind = "speed", options = {}) {
   const definition = chartDefinition(kind);
   // Fuente y colores de los ejes salen de los tokens: la gráfica sigue al sistema de diseño.
   const theme = readChartTheme();
   Chart.defaults.font.family = theme.font;
+  const image = options.style ? imageOptions(options.style, options.title, theme) : null;
 
   /** @type {import("chart.js").ChartConfiguration<"line", {x: number, y: number}[]>} */
   const configuration = {
     type: "line",
     data: { datasets: [] },
-    plugins: [coasterAnnotationsPlugin],
+    plugins: [coasterAnnotationsPlugin, imageBackgroundPlugin],
     options: {
-      responsive: true,
+      responsive: !image,
       maintainAspectRatio: false,
+      devicePixelRatio: image?.devicePixelRatio,
+      events: image?.events,
+      layout: image?.layout,
       animation: false,
       parsing: false,
       normalized: true,
@@ -81,19 +149,24 @@ export function createPhysicsChart(canvas, kind = "speed") {
       scales: {
         x: {
           type: "linear",
-          title: { display: true, text: X_AXIS_TITLES.time, color: theme.text },
+          title: { display: true, text: X_AXIS_TITLES.time, color: theme.text, font: image?.font },
           grid: { color: theme.grid },
-          ticks: { color: theme.text, maxTicksLimit: 10, callback: value => formatNumber(Number(value)) }
+          ticks: { color: theme.text, maxTicksLimit: 10, font: image?.font, callback: value => formatNumber(Number(value)) }
         },
         y: {
           type: "linear",
-          title: { display: true, text: definition.yTitle, color: theme.text },
+          title: { display: true, text: definition.yTitle, color: theme.text, font: image?.font },
           grid: { color: theme.grid },
-          ticks: { color: theme.text, callback: value => formatNumber(Number(value)) }
+          ticks: { color: theme.text, font: image?.font, callback: value => formatNumber(Number(value)) }
         }
       },
       plugins: {
-        legend: { display: definition.showLegend, position: "bottom", labels: { color: theme.text, boxWidth: 14, usePointStyle: false } },
+        title: image?.title ?? { display: false },
+        legend: {
+          display: definition.showLegend,
+          position: "bottom",
+          labels: { color: theme.text, boxWidth: image?.legend.labels.boxWidth ?? 14, usePointStyle: false, font: image?.font }
+        },
         tooltip: {
           callbacks: {
             title: items => {
@@ -108,7 +181,7 @@ export function createPhysicsChart(canvas, kind = "speed") {
               chartDefinition(String(item.chart.canvas.dataset.kind ?? kind)).unit
           }
         },
-        coasterAnnotations: { fontFamily: theme.font }
+        coasterAnnotations: { fontFamily: theme.font, scale: options.style ? options.style.font / SCREEN_FONT_SIZE : 1 }
       }
     }
   };
@@ -116,7 +189,9 @@ export function createPhysicsChart(canvas, kind = "speed") {
   canvas.dataset.kind = definition.id;
   canvas.dataset.xAxis = "time";
 
-  return new Chart(canvas, configuration);
+  const chart = new Chart(canvas, configuration);
+  if (options.style) imageStyles.set(chart, options.style);
+  return chart;
 }
 
 /**
@@ -212,6 +287,7 @@ export function updatePhysicsChart(chart, history, options) {
   const definition = chartDefinition(options.kind);
   const xAxis = options.xAxis ?? "time";
   const points = decimateHistory(history, options.maxPoints ?? DEFAULT_MAX_POINTS);
+  const lineScale = imageStyles.has(chart) ? imageStyles.get(chart).line / LINE_WIDTH : 1;
   chart.canvas.dataset.kind = definition.id;
   chart.canvas.dataset.xAxis = xAxis;
 
@@ -219,8 +295,8 @@ export function updatePhysicsChart(chart, history, options) {
     label: series.label,
     borderColor: resolveColor(series.color),
     backgroundColor: resolveColor(series.color),
-    borderDash: series.dashed ? [5, 5] : [],
-    borderWidth: series.width ?? LINE_WIDTH,
+    borderDash: series.dashed ? [5 * lineScale, 5 * lineScale] : [],
+    borderWidth: (series.width ?? LINE_WIDTH) * lineScale,
     data: points.map(state => ({ x: readX(state, xAxis), y: series.read(state) }))
   }));
 
@@ -241,6 +317,7 @@ export function updatePhysicsChart(chart, history, options) {
 
     chart.options.plugins.coasterAnnotations = {
       fontFamily: chart.options.plugins.coasterAnnotations?.fontFamily,
+      scale: chart.options.plugins.coasterAnnotations?.scale,
       horizontalLines: definition.references(options.config).map(line => ({ ...line, color: line.color && resolveColor(line.color) })),
       band: definition.band(options.config),
       markers: [
@@ -262,13 +339,4 @@ export function updatePhysicsChart(chart, history, options) {
  */
 export function destroyPhysicsChart(chart) {
   chart?.destroy();
-}
-
-/**
- * Imagen PNG (data URL) de la gráfica, lista para descargar.
- * @param {PhysicsChart} chart
- * @returns {string}
- */
-export function chartImageUrl(chart) {
-  return chart.toBase64Image();
 }

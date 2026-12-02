@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Download } from "lucide-svelte";
-  import { CHART_KINDS, createPhysicsChart, updatePhysicsChart, destroyPhysicsChart, chartImageUrl } from "../../ui/charts/index.js";
+  import { CHART_KINDS, createPhysicsChart, updatePhysicsChart, destroyPhysicsChart, renderChartImage } from "../../ui/charts/index.js";
   import { downloadDataUrl, stampedName } from "../../ui/export";
   import type { SimulationConfig, SimulationState, Track, Verdict } from "../../lib/types";
 
@@ -59,9 +59,10 @@
     });
   });
 
-  function download() {
-    if (!chart) return;
-    downloadDataUrl(stampedName(`grafica-${kind}`, "png"), chartImageUrl(chart));
+  /** La imagen se dibuja aparte a 1600 × 900: no depende del tamaño de la tarjeta. */
+  async function download() {
+    const image = await renderChartImage(kind, history, { xAxis, config, track, events, markers: showMarkers, sections: showSections }, undefined, definition.label);
+    downloadDataUrl(stampedName(`grafica-${kind}`, "png"), image);
   }
 </script>
 

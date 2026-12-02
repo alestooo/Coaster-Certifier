@@ -39,6 +39,8 @@ export interface CoasterAnnotations {
   sections?: SectionBand[];
   /** Familia tipográfica de las etiquetas (la del sistema de diseño). */
   fontFamily?: string;
+  /** Factor de tamaño de etiquetas y trazos: 1 en pantalla, mayor en una imagen grande. */
+  scale?: number;
 }
 
 declare module "chart.js" {

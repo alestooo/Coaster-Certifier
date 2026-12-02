@@ -15,11 +15,12 @@ export const ANNOTATION_PLUGIN_ID = "coasterAnnotations";
 
 const LINE_DASH = Object.freeze([6, 4]);
 const MARKER_DASH = Object.freeze([4, 4]);
-const LABEL_FONT = "600 10px";
+/** Tamaños a escala 1 (la gráfica en pantalla); una imagen grande los multiplica por `scale`. */
+const LABEL_FONT_PX = 10;
 const LABEL_PADDING = 3;
 const LABEL_OFFSET = 4;
 const EVENT_LABEL_HEIGHT = 14;
-const SECTION_LABEL_FONT = "500 9px";
+const SECTION_LABEL_FONT_PX = 9;
 const DEFAULT_FONT_FAMILY = "system-ui, sans-serif";
 const SECTION_TEXT_COLOR = "#9a86ac";
 const DEFAULT_LINE_COLOR = "#ba6d77";
@@ -38,6 +39,15 @@ function fontFamilyOf(chart) {
 }
 
 /**
+ * Factor de tamaño de etiquetas y trazos (1 en pantalla).
+ * @param {Chart} chart
+ */
+function scaleOf(chart) {
+  const scale = annotationsOf(chart).scale;
+  return typeof scale === "number" && scale > 0 ? scale : 1;
+}
+
+/**
  * @param {Chart} chart
  * @returns {CoasterAnnotations}
  */
@@ -50,29 +60,33 @@ function annotationsOf(chart) {
 
 /**
  * Dibuja una etiqueta pequeña con fondo semitransparente.
- * @param {CanvasRenderingContext2D} ctx
+ * @param {Chart} chart
  * @param {string} text
  * @param {number} x
  * @param {number} y
  * @param {string} color
  * @param {CanvasTextAlign} align
  * @param {CanvasTextBaseline} baseline
- * @param {string} fontFamily
  */
-function drawLabel(ctx, text, x, y, color, align, baseline, fontFamily) {
+function drawLabel(chart, text, x, y, color, align, baseline) {
+  const ctx = chart.ctx;
+  const scale = scaleOf(chart);
+  const padding = LABEL_PADDING * scale;
+  const height = EVENT_LABEL_HEIGHT * scale;
+
   ctx.save();
-  ctx.font = `${LABEL_FONT} ${fontFamily}`;
+  ctx.font = `600 ${LABEL_FONT_PX * scale}px ${fontFamilyOf(chart)}`;
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
 
-  const width = ctx.measureText(text).width + 2 * LABEL_PADDING;
+  const width = ctx.measureText(text).width + 2 * padding;
   const left = align === "right" ? x - width : align === "center" ? x - width / 2 : x;
-  const top = baseline === "bottom" ? y - EVENT_LABEL_HEIGHT : y;
+  const top = baseline === "bottom" ? y - height : y;
 
   ctx.fillStyle = LABEL_BACKGROUND;
-  ctx.fillRect(left, top, width, EVENT_LABEL_HEIGHT);
+  ctx.fillRect(left, top, width, height);
   ctx.fillStyle = color;
-  ctx.fillText(text, x + (align === "left" ? LABEL_PADDING : align === "right" ? -LABEL_PADDING : 0), baseline === "bottom" ? y - LABEL_PADDING : y + LABEL_PADDING);
+  ctx.fillText(text, x + (align === "left" ? padding : align === "right" ? -padding : 0), baseline === "bottom" ? y - padding : y + padding);
   ctx.restore();
 }
 
@@ -104,15 +118,16 @@ function drawSectionBands(chart, ctx) {
     }
 
     ctx.save();
-    ctx.font = `${SECTION_LABEL_FONT} ${fontFamilyOf(chart)}`;
+    ctx.font = `500 ${SECTION_LABEL_FONT_PX * scaleOf(chart)}px ${fontFamilyOf(chart)}`;
     ctx.fillStyle = SECTION_TEXT_COLOR;
     ctx.textAlign = "left";
     ctx.textBaseline = "bottom";
 
     const textWidth = ctx.measureText(section.label).width;
 
-    if (right - left > textWidth + 2 * LABEL_PADDING) {
-      ctx.fillText(section.label, left + LABEL_PADDING, chartArea.bottom - LABEL_PADDING);
+    const padding = LABEL_PADDING * scaleOf(chart);
+    if (right - left > textWidth + 2 * padding) {
+      ctx.fillText(section.label, left + padding, chartArea.bottom - padding);
     }
 
     ctx.restore();
@@ -163,15 +178,16 @@ function drawHorizontalLines(chart, ctx) {
 
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.setLineDash(LINE_DASH);
+    ctx.lineWidth = scaleOf(chart);
+    ctx.setLineDash(LINE_DASH.map(length => length * scaleOf(chart)));
     ctx.beginPath();
     ctx.moveTo(chartArea.left, y);
     ctx.lineTo(chartArea.right, y);
     ctx.stroke();
     ctx.restore();
 
-    drawLabel(ctx, line.label, chartArea.right - LABEL_OFFSET, y - LABEL_OFFSET, color, "right", "bottom", fontFamilyOf(chart));
+    const offset = LABEL_OFFSET * scaleOf(chart);
+    drawLabel(chart, line.label, chartArea.right - offset, y - offset, color, "right", "bottom");
   }
 }
 
@@ -185,6 +201,7 @@ function drawHorizontalLines(chart, ctx) {
 function drawVerticalMarkers(chart, ctx, markers, defaultColor, labelAtTop) {
   const { chartArea, scales } = chart;
   const xScale = scales.x;
+  const scale = scaleOf(chart);
 
   if (!xScale) return;
 
@@ -197,8 +214,8 @@ function drawVerticalMarkers(chart, ctx, markers, defaultColor, labelAtTop) {
 
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = marker.dashed === false ? 1.5 : 1;
-    ctx.setLineDash(marker.dashed === false ? [] : MARKER_DASH);
+    ctx.lineWidth = (marker.dashed === false ? 1.5 : 1) * scale;
+    ctx.setLineDash(marker.dashed === false ? [] : MARKER_DASH.map(length => length * scale));
     ctx.beginPath();
     ctx.moveTo(x, chartArea.top);
     ctx.lineTo(x, chartArea.bottom);
@@ -206,10 +223,10 @@ function drawVerticalMarkers(chart, ctx, markers, defaultColor, labelAtTop) {
     ctx.restore();
 
     const y = labelAtTop
-      ? chartArea.top + LABEL_OFFSET
-      : chartArea.top + LABEL_OFFSET + EVENT_LABEL_HEIGHT * (1 + (index % 2));
+      ? chartArea.top + LABEL_OFFSET * scale
+      : chartArea.top + (LABEL_OFFSET + EVENT_LABEL_HEIGHT * (1 + (index % 2))) * scale;
 
-    drawLabel(ctx, marker.label, x, y, color, "center", "top", fontFamilyOf(chart));
+    drawLabel(chart, marker.label, x, y, color, "center", "top");
   });
 }
 
