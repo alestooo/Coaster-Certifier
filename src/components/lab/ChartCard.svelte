@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Download } from "lucide-svelte";
-  import { CHART_KINDS, createPhysicsChart, updatePhysicsChart, destroyPhysicsChart, renderChartImage } from "../../ui/charts/index.js";
+  import { CHART_KINDS, createPhysicsChart, updatePhysicsChart, destroyPhysicsChart, setChartHead, renderChartImage } from "../../ui/charts/index.js";
+  import { chartAriaLabel } from "../../lib/chart-text";
   import { downloadDataUrl, stampedName } from "../../ui/export";
   import type { SimulationConfig, SimulationState, Track, Verdict } from "../../lib/types";
 
@@ -15,7 +16,8 @@
     track,
     events,
     height = 240,
-    showHead = true
+    showHead = true,
+    head = null
   }: {
     kind: string;
     xAxis: "time" | "distance";
@@ -28,6 +30,8 @@
     height?: number;
     /** Sin encabezado cuando otro control ya nombra la gráfica. */
     showHead?: boolean;
+    /** Cabezal de la reproducción en la unidad del eje x; null, la gráfica entera sólida. */
+    head?: number | null;
   } = $props();
 
   let canvas: HTMLCanvasElement;
@@ -59,6 +63,12 @@
     });
   });
 
+  // Aparte: mover el cabezal no vuelve a diezmar ni a armar los datos.
+  $effect(() => {
+    if (!chart) return;
+    setChartHead(chart, head);
+  });
+
   /** La imagen se dibuja aparte a 1600 × 900: no depende del tamaño de la tarjeta. */
   async function download() {
     const image = await renderChartImage(kind, history, { xAxis, config, track, events, markers: showMarkers, sections: showSections }, undefined, definition.label);
@@ -74,8 +84,9 @@
     </div>
   {/if}
 
-  <div class="chart-area" style:height={`${height}px`}>
-    <canvas bind:this={canvas} aria-label={`Gráfica de ${definition.label}`}></canvas>
+  <!-- La figura se describe en el contenedor: el lienzo no admite el rol «img». -->
+  <div class="chart-area" style:height={`${height}px`} role="img" aria-label={chartAriaLabel(definition.label, xAxis, history)}>
+    <canvas bind:this={canvas} aria-hidden="true"></canvas>
   </div>
 </div>
 

@@ -28,6 +28,8 @@
 
   const J_PER_KJ = 1000;
   const CHART_HEIGHT_PX = 150;
+  /** Durante la reproducción, el cabezal de las gráficas se mueve a lo sumo cada tanto (ms de tiempo real). */
+  const CHART_HEAD_INTERVAL_MS = 100;
 
   /** Opciones del selector: el nombre de la magnitud y su unidad como detalle. */
   const KIND_OPTIONS = CHART_KINDS.map(item => ({ value: item.id, label: item.label, description: item.unit }));
@@ -45,6 +47,19 @@
   let sample = $derived(playback.viewState ?? initial);
   let history = $derived(result?.history ?? [initial]);
   let events = $derived(result?.final.events ?? []);
+
+  /** Cabezal de las gráficas en la unidad del eje: exacto en pausa, cada CHART_HEAD_INTERVAL_MS al reproducir. */
+  let head = $state<number | null>(null);
+  let headMovedAt = 0;
+  $effect(() => {
+    const state = result ? playback.viewState : null;
+    const value = state ? (xAxis === "time" ? state.time : state.distance) : null;
+    const now = performance.now();
+    if (playback.playing && value !== null && now - headMovedAt < CHART_HEAD_INTERVAL_MS) return;
+
+    head = value;
+    headMovedAt = now;
+  });
 
   const charts = workshopParts.charts;
   $effect(() => {
@@ -87,10 +102,10 @@
       {:then module}
         {#if module && expanded}
           {#each CHART_KINDS as item (item.id)}
-            <module.default kind={item.id} {xAxis} showMarkers showSections {history} {config} {track} {events} height={CHART_HEIGHT_PX} />
+            <module.default kind={item.id} {xAxis} showMarkers showSections {history} {config} {track} {events} {head} height={CHART_HEIGHT_PX} />
           {/each}
         {:else if module}
-          <module.default {kind} {xAxis} showMarkers showSections {history} {config} {track} {events} height={CHART_HEIGHT_PX} showHead={false} />
+          <module.default {kind} {xAxis} showMarkers showSections {history} {config} {track} {events} {head} height={CHART_HEIGHT_PX} showHead={false} />
         {/if}
       {:catch error}
         <LoadError message="No se pudieron descargar las gráficas." onRetry={() => charts.retry(error)} />

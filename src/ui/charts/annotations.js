@@ -2,6 +2,8 @@
  * Plugin de Chart.js que dibuja anotaciones sobre las gráficas físicas:
  * líneas horizontales de referencia, banda permitida, marcadores de
  * puntos críticos, marcadores de incumplimientos y bandas por tramo.
+ * Con un cabezal de reproducción, cada curva va sólida hasta él y tenue
+ * después, con una línea vertical en el cabezal.
  *
  * Qué dibujar se declara en `chart.options.plugins.coasterAnnotations`
  * (ver `annotation-types.d.ts`).
@@ -29,6 +31,25 @@ const DEFAULT_MARKER_COLOR = "#8a6ba5";
 const DEFAULT_EVENT_COLOR = "#c9444e";
 const DEFAULT_SECTION_COLOR = "rgba(128,80,200,0.06)";
 const LABEL_BACKGROUND = "rgba(255,255,255,0.85)";
+const HEAD_COLOR = "#3c2a55";
+const HEAD_LINE_WIDTH = 1.5;
+/** Opacidad de lo que falta recorrer, después del cabezal. */
+const FADED_ALPHA = 0.3;
+/** Margen del recorte de las curvas alrededor del área (px): el trazo de una curva en el borde no se corta. */
+const CLIP_MARGIN = 4;
+
+/** Cabezal de la reproducción de cada gráfica (en la unidad del eje x). */
+const heads = new WeakMap();
+
+/**
+ * Fija el cabezal de una gráfica; null la deja entera y sólida.
+ * @param {Chart} chart
+ * @param {number | null} head En la unidad del eje x.
+ */
+export function setAnnotationHead(chart, head) {
+  if (head === null) heads.delete(chart);
+  else heads.set(chart, head);
+}
 
 /**
  * Familia tipográfica de las etiquetas (la del sistema de diseño).
@@ -230,6 +251,52 @@ function drawVerticalMarkers(chart, ctx, markers, defaultColor, labelAtTop) {
   });
 }
 
+/**
+ * Píxel del cabezal, o null sin cabezal.
+ * @param {Chart} chart
+ * @returns {number | null}
+ */
+function headPixel(chart) {
+  const head = heads.get(chart);
+  if (head === undefined || !chart.scales.x) return null;
+  const x = chart.scales.x.getPixelForValue(head);
+  return Number.isFinite(x) ? x : null;
+}
+
+/**
+ * Recorta el lienzo a las columnas de `from` a `to`, con el alto del área (y un margen para el trazo).
+ * @param {Chart} chart
+ * @param {number} from
+ * @param {number} to
+ */
+function clipColumns(chart, from, to) {
+  const margin = CLIP_MARGIN * scaleOf(chart);
+  const { top, bottom } = chart.chartArea;
+  chart.ctx.beginPath();
+  chart.ctx.rect(from, top - margin, Math.max(0, to - from), bottom - top + 2 * margin);
+  chart.ctx.clip();
+}
+
+/**
+ * Línea vertical del cabezal de la reproducción, de arriba abajo del área.
+ * @param {Chart} chart
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function drawHead(chart, ctx) {
+  const x = headPixel(chart);
+  const { chartArea } = chart;
+  if (x === null || x < chartArea.left - 1 || x > chartArea.right + 1) return;
+
+  ctx.save();
+  ctx.strokeStyle = HEAD_COLOR;
+  ctx.lineWidth = HEAD_LINE_WIDTH * scaleOf(chart);
+  ctx.beginPath();
+  ctx.moveTo(x, chartArea.top);
+  ctx.lineTo(x, chartArea.bottom);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** @type {import("chart.js").Plugin<"line">} */
 export const coasterAnnotationsPlugin = {
   id: ANNOTATION_PLUGIN_ID,
@@ -239,11 +306,32 @@ export const coasterAnnotationsPlugin = {
     drawHorizontalBand(chart, chart.ctx);
   },
 
+  // Con cabezal, Chart.js dibuja cada curva solo hasta él; después del cabezal se dibuja otra vez, tenue.
+  beforeDatasetDraw(chart) {
+    const x = headPixel(chart);
+    if (x === null) return;
+    chart.ctx.save();
+    clipColumns(chart, chart.chartArea.left - CLIP_MARGIN * scaleOf(chart), x);
+  },
+
+  afterDatasetDraw(chart, args) {
+    const x = headPixel(chart);
+    if (x === null) return;
+    const ctx = chart.ctx;
+    ctx.restore();
+    ctx.save();
+    clipColumns(chart, x, chart.chartArea.right + CLIP_MARGIN * scaleOf(chart));
+    ctx.globalAlpha *= FADED_ALPHA;
+    args.meta.controller.draw();
+    ctx.restore();
+  },
+
   afterDatasetsDraw(chart) {
     const { markers = [], events = [] } = annotationsOf(chart);
 
     drawHorizontalLines(chart, chart.ctx);
     drawVerticalMarkers(chart, chart.ctx, markers, DEFAULT_MARKER_COLOR, true);
     drawVerticalMarkers(chart, chart.ctx, events, DEFAULT_EVENT_COLOR, false);
+    drawHead(chart, chart.ctx);
   }
 };

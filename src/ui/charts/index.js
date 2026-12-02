@@ -4,6 +4,7 @@
  * API pública consumida por la interfaz:
  *   createPhysicsChart(canvas, kind) → Chart
  *   updatePhysicsChart(chart, history, options)
+ *   setChartHead(chart, head)    cabezal de la reproducción (lo que falta, tenue)
  *   destroyPhysicsChart(chart)
  *   renderChartImage(kind, history, options, size?, title?) → data URL PNG de tamaño fijo
  */
@@ -15,6 +16,7 @@ export {
   createPhysicsChart,
   updatePhysicsChart,
   destroyPhysicsChart,
+  setChartHead,
   formatNumber
 } from "./physicsChart.js";
 

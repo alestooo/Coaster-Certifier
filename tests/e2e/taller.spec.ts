@@ -531,6 +531,66 @@ test.describe("Taller de diseño", () => {
     expect(text).toBe(true);
   });
 
+  test("las gráficas muestran el recorrido completo antes de reproducir", async ({ page }) => {
+    await openWorkshop(page);
+    const time = page.locator(".pill .time");
+    await expect(time).toHaveText(/^t = 0,0 \/ [\d,]+ s$/);
+    const [, duration] = /\/ ([\d,]+) s$/.exec((await time.textContent())?.trim() ?? "") ?? [];
+
+    const toggle = page.getByRole("button", { name: "Gráficas de telemetría" });
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+
+    await expect(page.locator(".telemetry").getByRole("img", { name: new RegExp(`en función del tiempo, de 0 a ${duration} s$`) }).first()).toBeVisible();
+  });
+
+  test("en la gráfica, lo recorrido va sólido y lo que falta tenue", async ({ page }) => {
+    await openWorkshop(page);
+    const toggle = page.getByRole("button", { name: "Gráficas de telemetría" });
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    const time = page.locator(".pill .time");
+    await expect(time).toHaveText(/^t = 0,0 \/ [\d,]+ s$/);
+    const duration = Number(/\/ ([\d,]+) s$/.exec((await time.textContent())?.trim() ?? "")?.[1].replace(",", "."));
+
+    await page.getByRole("slider", { name: "Línea de tiempo del recorrido" }).fill(String(duration / 2));
+
+    // Píxeles del color primario de la curva (dominante azul-violeta), sólidos o al 30 %, en una franja
+    // claramente antes del cabezal (10–40 % del ancho) y otra claramente después (60–90 %).
+    const pixels = () =>
+      page.locator(".telemetry canvas").first().evaluate(canvas => {
+        const { width, height } = canvas as HTMLCanvasElement;
+        const data = (canvas as HTMLCanvasElement).getContext("2d")!.getImageData(0, 0, width, height).data;
+        const count = (from: number, to: number) => {
+          const found = { solid: 0, faded: 0 };
+          for (let y = 0; y < height; y++) {
+            for (let x = Math.round(width * from); x < Math.round(width * to); x++) {
+              const [r, g, b, a] = data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4);
+              if (b < r + 40 || b < g + 60) continue;
+              if (a >= 230) found.solid++;
+              else if (a >= 40 && a <= 140) found.faded++;
+            }
+          }
+          return found;
+        };
+        return { played: count(0.1, 0.4), remaining: count(0.6, 0.9) };
+      });
+
+    await expect.poll(async () => (await pixels()).remaining.solid).toBe(0);
+    const { played, remaining } = await pixels();
+    expect(played.solid).toBeGreaterThan(20);
+    expect(remaining.faded).toBeGreaterThan(20);
+  });
+
+  test("las lecturas siguen al cabezal", async ({ page }) => {
+    await openWorkshop(page);
+    const speed = page.locator(".telemetry .readings div").filter({ hasText: "Rapidez" }).locator("dd");
+    const atA = await speed.textContent();
+
+    await page.getByRole("slider", { name: "Línea de tiempo del recorrido" }).fill("10");
+
+    await expect(page.locator(".pill .time")).toHaveText(/^t = 10,0 \//);
+    await expect(speed).not.toHaveText(atA ?? "");
+  });
+
   test("deshacer con el teclado quita la lectura de la pista vieja", async ({ page }) => {
     await openWorkshop(page);
     await dragBrakeEndTowardsEntry(page);

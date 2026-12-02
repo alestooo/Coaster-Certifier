@@ -10,7 +10,7 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, Legend, T
 
 import { chartDefinition, yAxisRange, CHART_PALETTE } from "./definitions.js";
 import { decimateHistory, DEFAULT_MAX_POINTS } from "./decimate.js";
-import { coasterAnnotationsPlugin } from "./annotations.js";
+import { coasterAnnotationsPlugin, setAnnotationHead } from "./annotations.js";
 import { readChartTheme, resolveColor } from "./chart-theme.js";
 
 /**
@@ -331,6 +331,20 @@ export function updatePhysicsChart(chart, history, options) {
 
   // "none" omite la animación tanto al cambiar de tipo como al añadir datos.
   chart.update("none");
+}
+
+/**
+ * Mueve el cabezal de la reproducción: lo recorrido sólido, lo que falta
+ * tenue y una línea vertical en el cabezal. Solo vuelve a dibujar: no arma
+ * ni recalcula datos, escalas ni diseño (con varias gráficas a la vez,
+ * `update` en cada movimiento no entra en un cuadro). Las imágenes del
+ * informe no lo usan: van enteras y sólidas.
+ * @param {PhysicsChart} chart
+ * @param {number | null} head En la unidad del eje x (s o m); null, sin cabezal.
+ */
+export function setChartHead(chart, head) {
+  setAnnotationHead(chart, head);
+  chart.draw();
 }
 
 /**
