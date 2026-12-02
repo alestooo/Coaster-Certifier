@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ChevronDown } from "lucide-svelte";
   import { nextIndex } from "../../lib/ui/roving";
-  import { placeBelow, LIST_MAX_HEIGHT_PX } from "../../lib/ui/popover-place";
+  import { placeBelow, fitLeft, LIST_MAX_HEIGHT_PX } from "../../lib/ui/popover-place";
   import type { IconComponent } from "../../lib/ui/icon";
 
   /**
@@ -50,9 +50,12 @@
 
   /** Con el teclado se abre en una fila; con el mouse, en ninguna. */
   function show(index = -1) {
-    place = placeBelow(trigger.getBoundingClientRect(), window.innerHeight);
+    const rect = trigger.getBoundingClientRect();
+    place = placeBelow(rect, window.innerHeight);
     active = index;
     menu.showPopover();
+    // Ya medida: si a la derecha no entra, se alinea al borde derecho del disparador.
+    place = { ...place, left: fitLeft(rect, Math.max(menu.offsetWidth, rect.width), window.innerWidth) };
     // Foco ya: una tecla pulsada justo después de abrir no debe caer en el botón.
     (entries[index] ?? menu).focus();
   }

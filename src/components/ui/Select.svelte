@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends string">
   import { ChevronDown } from "lucide-svelte";
   import { nextIndex } from "../../lib/ui/roving";
-  import { placeBelow, LIST_MAX_HEIGHT_PX } from "../../lib/ui/popover-place";
+  import { placeBelow, fitLeft, LIST_MAX_HEIGHT_PX } from "../../lib/ui/popover-place";
 
   /**
    * Lista desplegable propia (la lista nativa del sistema no sigue el diseño).
@@ -49,9 +49,12 @@
 
   /** Con el teclado se abre sobre la elegida; con el mouse, sin ninguna activa. */
   function show(fromKeyboard = false) {
-    place = placeBelow(trigger.getBoundingClientRect(), window.innerHeight);
+    const rect = trigger.getBoundingClientRect();
+    place = placeBelow(rect, window.innerHeight);
     active = fromKeyboard ? Math.max(0, options.findIndex(option => option.value === value)) : -1;
     list.showPopover();
+    // Ya medida: si a la derecha no entra, se alinea al borde derecho del disparador.
+    place = { ...place, left: fitLeft(rect, Math.max(list.offsetWidth, rect.width), window.innerWidth) };
     // Foco ya: una tecla pulsada justo después de abrir no debe caer en el disparador.
     list.focus();
   }

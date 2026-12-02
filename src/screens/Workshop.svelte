@@ -13,12 +13,14 @@
   import OptimizePanel from "../components/workshop/OptimizePanel.svelte";
   import Tour from "../components/workshop/Tour.svelte";
   import { tourSeen, markTourSeen } from "../lib/tour";
-  import { designName } from "../lib/report-text";
   import { SEATS_PER_CART } from "../game/passengers";
   import RulesPanel from "../components/workshop/RulesPanel.svelte";
   import TelemetryDrawer from "../components/workshop/TelemetryDrawer.svelte";
   import VerdictPanel from "../components/lab/VerdictPanel.svelte";
   import LoadError from "../components/LoadError.svelte";
+  import DownloadStatus from "../components/lab/DownloadStatus.svelte";
+  import type { DownloadNotice } from "../components/lab/download-notice";
+  import { createReportExporter } from "../lib/report/exporter";
   import { PANEL_TITLES, type PanelMode } from "../components/workshop/panel";
 
   import { DesignSession } from "../lib/design-session.svelte";
@@ -30,8 +32,7 @@
   import type { AreaId } from "../lib/audit";
   import { mapName, type MapId, mapTemplate } from "../game/maps";
   import type { Passenger } from "../game/passengers";
-  import { buildTrack, runSimulation, toCsv, DEFAULT_CONFIG } from "../physics/index.js";
-  import { downloadText, downloadJson, stampedName } from "../ui/export";
+  import { DEFAULT_CONFIG } from "../physics/index.js";
   import { formatNumber } from "../ui/format";
   import type { SimulationConfig } from "../lib/types";
 
@@ -168,6 +169,27 @@
 
   let runner = $derived(session.runner);
   let result = $derived(session.audit.result);
+
+  /** Aviso de la descarga en curso o de la última que falló (con «Reintentar»). */
+  let downloadNotice = $state<DownloadNotice | null>(null);
+  /** El informe abierto es modal: el aviso va dentro de él y no en el taller. */
+  let reportOpen = $state(false);
+
+  /** Las descargas del dictamen y del informe, siempre del último diseño auditado. */
+  const exporter = createReportExporter({
+    result: () => session.audit.result,
+    passengers: () => session.passengers,
+    onError: (message, retry) => (downloadNotice = { kind: "error", message, retry }),
+    onProgress: label => {
+      if (label) downloadNotice = { kind: "progress", message: label };
+      else if (downloadNotice?.kind === "progress") downloadNotice = null;
+    }
+  });
+
+  // Al abrir el Dictamen se precarga el motor del PDF: la descarga sale enseguida y sin red.
+  $effect(() => {
+    if (panel === "verdict") exporter.preload();
+  });
   let report = $derived(result?.report ?? null);
   let passengerSummary = $derived(
     `${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${formatNumber(runner.config.mass, 0)} kg`
@@ -413,26 +435,6 @@
     selectElement(null);
     session.redo();
   }
-
-  /** CSV a resolución completa (cada paso dt), idéntico al del script headless. */
-  function exportCsv() {
-    if (!result) return;
-    const run = runSimulation(result.config);
-    downloadText(stampedName(`coaster-${result.config.mapId}`, "csv"), toCsv(run.history), "text/csv");
-  }
-
-  /** Dictamen en JSON: configuración, dictamen y la vía (tramos y marcas A–F). */
-  function exportJson() {
-    if (!result) return;
-    const track = buildTrack(result.config);
-    downloadJson(stampedName(`dictamen-${result.config.mapId}`, "json"), {
-      generatedAt: new Date().toISOString(),
-      map: designName(result.config),
-      config: result.config,
-      verdict: result.verdict,
-      track: { sections: track.sections, markers: track.markers }
-    });
-  }
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -536,8 +538,7 @@
             status={session.audit.status}
             onShowIssue={showIssue}
             onOpenReport={openReport}
-            onExportCsv={exportCsv}
-            onExportJson={exportJson}
+            downloads={exporter.items}
             onWatch={() => {
               runner.reset();
               runner.start();
@@ -616,17 +617,20 @@
   {#await reportModule.promise then module}
     <module.default
       bind:this={reportDialog}
-      verdict={result.verdict}
-      config={result.config}
-      history={result.history}
-      passengers={session.passengers}
-      mapName={designName(result.config)}
+      {result}
+      {exporter}
+      notice={downloadNotice}
+      onDismissNotice={() => (downloadNotice = null)}
+      onOpenChange={(open: boolean) => (reportOpen = open)}
     />
   {/await}
 {/if}
 
 <!-- Si alguno no se pudo descargar, el aviso se apila abajo (sin tapar a otro) y se puede cerrar. -->
 <div class="toasts">
+  {#if downloadNotice && !reportOpen}
+    <DownloadStatus notice={downloadNotice} onDismiss={() => (downloadNotice = null)} />
+  {/if}
   {#if guideModule.promise && !hiddenErrors.guide}
     {#await guideModule.promise catch error}
       <LoadError

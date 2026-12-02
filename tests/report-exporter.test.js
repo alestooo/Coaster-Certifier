@@ -26,6 +26,24 @@ describe("exportador de descargas", () => {
     expect(errors).toEqual(Array(7).fill("Todavía no hay un dictamen para descargar."));
   });
 
+  test("avisa mientras prepara cada descarga y deja de avisar al terminar, aunque falle", async () => {
+    const result = await auditResultFor(scenarioConfig("certification"));
+    const progress = [];
+    const errors = [];
+    // En Node no hay documento: la descarga falla después de preparar los datos.
+    const exporter = createReportExporter({ result: () => result, passengers: () => [], onError: message => errors.push(message), onProgress: label => progress.push(label) });
+    await exporter.items.find(item => item.id === "csv").run();
+    expect(progress).toEqual(["Preparando los datos…", null]);
+    expect(errors).toEqual(["No se pudieron preparar los datos."]);
+  });
+
+  test("sin dictamen no hay aviso de progreso", async () => {
+    const progress = [];
+    const exporter = createReportExporter({ result: () => null, passengers: () => [], onError: () => {}, onProgress: label => progress.push(label) });
+    await exporter.items[0].run();
+    expect(progress).toEqual([]);
+  });
+
   test("el JSON trae el diseño, la configuración, el dictamen y la vía", async () => {
     const result = await auditResultFor(scenarioConfig("certification"));
     const json = reportJson(result, new Date(Date.UTC(2026, 11, 2, 15, 0)));

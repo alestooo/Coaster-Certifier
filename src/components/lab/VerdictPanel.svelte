@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CheckCircle2, XCircle, LoaderCircle, FileText, Download, Printer, AlertTriangle, Play, Sparkles } from "lucide-svelte";
+  import { CheckCircle2, XCircle, LoaderCircle, FileText, Download, AlertTriangle, Play, Sparkles } from "lucide-svelte";
   import type { AuditResult, AuditStatus } from "../../lib/live-audit.svelte";
   import CheckMark from "../ui/CheckMark.svelte";
   import Disclosure from "../ui/Disclosure.svelte";
@@ -10,14 +10,15 @@
   import ActionMenu from "../ui/ActionMenu.svelte";
   import { designCheckText } from "../../lib/design-checks-text";
   import { brakingCard as brakingCardFor } from "../../lib/braking-card";
+  import type { DownloadItem } from "../../lib/report/exporter";
+  import { downloadMenu } from "./download-menu";
 
   let {
     result,
     status,
     onShowIssue,
     onOpenReport,
-    onExportCsv,
-    onExportJson,
+    downloads,
     onWatch,
     onOptimize
   }: {
@@ -27,20 +28,12 @@
     onShowIssue: (index: number) => void;
     /** Abre el informe (puede tener que descargarse); la promesa dice si quedó abierto. */
     onOpenReport: () => Promise<boolean>;
-    onExportCsv: () => void;
-    onExportJson: () => void;
+    /** Las descargas comunes del dictamen y del informe (PDF, página web, datos, gráficas…). */
+    downloads: readonly DownloadItem[];
     onWatch: () => void;
     /** Abre el optimizador (objetivo, valores que se pueden cambiar, resultado verificado). */
     onOptimize: () => void;
   } = $props();
-
-  /** Duración de la espera antes de abrir el diálogo de impresión (ms). */
-  const PRINT_DELAY_MS = 300;
-
-  /** Imprime el informe recién cuando está abierto; si no se pudo abrir, no imprime una página vacía. */
-  async function printReport() {
-    if (await onOpenReport()) setTimeout(() => window.print(), PRINT_DELAY_MS);
-  }
 
   let report = $derived(result?.report ?? null);
   let config = $derived(result?.config ?? null);
@@ -48,12 +41,8 @@
 
   let brakingCard = $derived(report && result ? brakingCardFor(report.braking, result.final.status) : null);
 
-  /** Descargas del dictamen: una sola entrada en lugar de tres botones. */
-  const downloads = [
-    { id: "csv", label: "Datos de cada instante (CSV)", icon: Download, onSelect: () => onExportCsv() },
-    { id: "json", label: "Dictamen (JSON)", icon: Download, onSelect: () => onExportJson() },
-    { id: "print", label: "Imprimir o guardar PDF", icon: Printer, onSelect: () => void printReport() }
-  ];
+  /** Descargas del dictamen: una sola entrada en lugar de un botón por formato. */
+  let menu = $derived(downloadMenu(downloads));
 
   /** Tono del medidor según el del dato (fuera del límite = «over»). */
   function meterTone(tone: string): "ok" | "warn" | "over" {
@@ -160,7 +149,7 @@
 
     <div class="exports">
       <Button variant="primary" onclick={onOpenReport}><FileText size={15} /> Ver informe de certificación</Button>
-      <ActionMenu label="Descargar" icon={Download} items={downloads} />
+      <ActionMenu label="Descargar" icon={Download} items={menu} />
     </div>
   {:else}
     <div class="badge idle">

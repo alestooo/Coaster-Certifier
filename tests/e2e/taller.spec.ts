@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator, type Download } from "@playwright/test";
+import { unzipSync } from "fflate";
 
 /** Entra al taller desde el menú y espera el primer dictamen. */
 async function openWorkshop(page: Page) {
@@ -44,6 +45,11 @@ async function readDownload(download: Download): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+/** Páginas de un PDF: cuenta los objetos /Type /Page (no /Pages). */
+function pdfPages(bytes: Buffer): number {
+  return (bytes.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+}
+
 /** Ancho y alto de un PNG, leídos del encabezado IHDR (bytes 16–23). */
 function pngSize(bytes: Buffer) {
   expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
@@ -75,7 +81,7 @@ test.describe("Taller de diseño", () => {
     const panel = page.getByRole("complementary", { name: "Dictamen" });
     await expect(panel.locator(".badge", { hasText: "APROBADO" })).toBeVisible();
     await panel.getByRole("button", { name: "Ver informe de certificación" }).click();
-    await expect(page.getByRole("heading", { name: /Informe de certificación/ })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -694,7 +700,7 @@ test.describe("Taller de diseño", () => {
 
     await verdict(page).click();
     await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Ver informe de certificación" }).click();
-    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText(/2 carros · criterios sobre el peor carro/);
+    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("2 carros · 3 pasajeros");
   });
 
   test("se eligen cinco carros con dos pasajeros: los vacíos suman su masa y el informe lo dice", async ({ page }) => {
@@ -710,7 +716,7 @@ test.describe("Taller de diseño", () => {
 
     await verdict(page).click();
     await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Ver informe de certificación" }).click();
-    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText(/5 carros · criterios sobre el peor carro/);
+    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("5 carros · 2 pasajeros");
   });
 
   test("optimizar la altura del anexo: muestra el resultado verificado y qué lo limita, se aplica y se deshace", async ({ page }) => {
@@ -1036,22 +1042,86 @@ test.describe("Taller de diseño", () => {
     expect(toolbar && stage && toolbar.x >= stage.x && toolbar.x + toolbar.width <= stage.x + stage.width).toBe(true);
   });
 
-  test("el informe escribe el resultado con coma decimal y sus botones usan íconos, no glifos de texto", async ({ page }) => {
+  test("el informe en pantalla es una hoja con ficha, resumen, secciones numeradas y figuras de 1600 px", async ({ page }) => {
     await openWorkshop(page);
     await verdict(page).click();
     await page.getByRole("button", { name: "Ver informe de certificación" }).click();
     const report = page.getByRole("dialog", { name: /Informe de certificación/ });
     await expect(report).toBeVisible();
 
+    await expect(report).toContainText("Emitido");
+    await expect(report).toContainText("Elaborado con");
+    await expect(report).toContainText("Coaster-Certifier — Grupo A, Física I (FUN-18), Universidad CENFOTEC");
+    const headings = await report.getByRole("heading", { level: 3 }).allTextContents();
+    expect(headings.filter(text => /^\d+\. /.test(text))).toEqual([
+      "1. Resultado",
+      "2. Gráficas",
+      "3. Puntos de la pista",
+      "4. Extremos del recorrido",
+      "5. Frenado",
+      "6. Tramos",
+      "7. Condiciones de energía sin fricción",
+      "8. Parámetros",
+      "9. Método y supuestos"
+    ]);
+    await expect(report).not.toContainText("generado el");
+    await expect(report).not.toContainText("Proyecto de Física I (FUN-18), Universidad CENFOTEC · Grupo A");
+
     const result = report.locator("section").filter({ hasText: "1. Resultado" }).locator("ul");
     await expect(result).toContainText("quedó detenido a");
     expect(await result.textContent()).not.toMatch(/\d\.\d/);
 
-    for (const name of [/Imprimir o guardar PDF/]) {
-      const button = report.getByRole("button", { name });
-      await expect(button.locator("svg")).toHaveCount(1);
-      expect(await button.textContent()).not.toMatch(/[⤓🖨✕]/u);
-    }
+    const figures = report.locator("figure img");
+    await expect(figures).toHaveCount(3);
+    for (const width of await figures.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))) expect(width).toBe(1600);
+
+    const pdf = report.getByRole("button", { name: "Descargar PDF" });
+    await expect(pdf.locator("svg")).toHaveCount(1);
+    expect(await pdf.textContent()).not.toMatch(/[⤓🖨✕]/u);
+  });
+
+  test("«Descargar PDF» baja un PDF de varias páginas con el nombre del diseño", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    const report = page.getByRole("dialog", { name: /Informe de certificación/ });
+    await expect(report.locator("figure img")).toHaveCount(3);
+
+    const [download] = await Promise.all([page.waitForEvent("download"), report.getByRole("button", { name: "Descargar PDF" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^informe-trazado-del-anexo-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/);
+    const bytes = await readDownload(download);
+    expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(pdfPages(bytes)).toBeGreaterThanOrEqual(3);
+  });
+
+  test("«Imprimir…» imprime el documento del informe, no la ventana del taller", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.print = () => {
+        const key = window === window.top ? "workshopPrints" : "reportPrints";
+        const body = window.top?.document.body;
+        if (body) body.dataset[key] = String(Number(body.dataset[key] ?? "0") + 1);
+      };
+    });
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Descargar" }).click();
+    await page.getByRole("menuitem", { name: "Imprimir…" }).click();
+
+    await expect(page.locator("body")).toHaveAttribute("data-report-prints", "1", { timeout: 15_000 });
+    await expect(page.frameLocator("iframe[data-report-print]").getByRole("heading", { name: "1. Resultado" })).toHaveCount(1);
+    expect(await page.locator("body").getAttribute("data-workshop-prints")).toBeNull();
+  });
+
+  test("«Todo (ZIP)» trae el informe, los datos, el dictamen y las siete gráficas", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Descargar" }).click();
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), page.getByRole("menuitem", { name: "Todo (ZIP)" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^coaster-certifier-trazado-del-anexo-.*\.zip$/);
+
+    const names = Object.keys(unzipSync(new Uint8Array(await readDownload(download))));
+    for (const extension of [".pdf", ".html", ".csv", ".json"]) expect(names.filter(name => name.endsWith(extension)), extension).toHaveLength(1);
+    expect(names.filter(name => /^graficas\/grafica-.*\.png$/.test(name))).toHaveLength(7);
   });
 
   test("en el teléfono la guía se abre desde el selector de recorridos", async ({ page }) => {
@@ -1456,11 +1526,9 @@ const CODE_MARKERS = {
   charts: "Check that a complete date adapter is provided",
   workshop: "Tren y pasajeros",
   report: "Informe de certificación · ",
-  guide: "No aprueban (para comparar)"
+  guide: "No aprueban (para comparar)",
+  pdf: "addVirtualFileSystem"
 };
-
-/** Demora artificial de la descarga del informe (ms). */
-const REPORT_DELAY_MS = 1500;
 
 /** Junta el código de cada módulo JS que descarga la página. */
 function collectCode(page: Page) {
@@ -1487,22 +1555,68 @@ test.describe("Carga bajo demanda", () => {
     expect(await page.locator(".workshop").evaluate(element => getComputedStyle(element).position)).toBe("fixed");
   });
 
-  test("si el informe no se descarga, «Imprimir o guardar PDF» avisa y no imprime una página vacía", async ({ page }) => {
-    await page.route(/ReportDialog-[^/]*\.(js|css)/, route => route.abort());
+  test("sin red, el PDF avisa y «Reintentar» lo descarga cuando vuelve", async ({ page }) => {
+    const engine = /(pdfmake|vfs_fonts)[^/]*\.js/;
+    await page.route(engine, route => route.abort());
     await openWorkshop(page);
-    await page.evaluate(() => {
-      window.print = () => {
-        document.body.dataset.prints = String(Number(document.body.dataset.prints ?? "0") + 1);
-      };
-    });
-
     await verdict(page).click();
     await page.getByRole("button", { name: "Descargar" }).click();
-    await page.getByRole("menuitem", { name: "Imprimir o guardar PDF" }).click();
+    await page.getByRole("menuitem", { name: "Informe (PDF)" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: "No se pudo generar el PDF" });
+    await expect(alert).toBeVisible();
 
-    await expect(page.getByRole("alert")).toContainText("No se pudo descargar el informe");
-    await page.waitForTimeout(800);
-    expect(await page.evaluate(() => document.body.dataset.prints ?? "0")).toBe("0");
+    await page.unroute(engine);
+    const [download] = await Promise.all([page.waitForEvent("download"), alert.getByRole("button", { name: "Reintentar" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("con el informe abierto, si el PDF falla el aviso aparece dentro del informe y «Reintentar» lo descarga", async ({ page }) => {
+    const engine = /(pdfmake|vfs_fonts)[^/]*\.js/;
+    await page.route(engine, route => route.abort());
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    const report = page.getByRole("dialog", { name: /Informe de certificación/ });
+    await report.getByRole("button", { name: "Descargar PDF" }).click();
+
+    const alert = report.getByRole("alert").filter({ hasText: "No se pudo generar el PDF" });
+    await expect(alert).toBeVisible();
+    await page.unroute(engine);
+    const [download] = await Promise.all([page.waitForEvent("download"), alert.getByRole("button", { name: "Reintentar" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  });
+
+  test("Ctrl+P con el informe abierto imprime el documento del informe", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.print = () => {
+        const key = window === window.top ? "workshopPrints" : "reportPrints";
+        const body = window.top?.document.body;
+        if (body) body.dataset[key] = String(Number(body.dataset[key] ?? "0") + 1);
+      };
+    });
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toBeVisible();
+    await page.keyboard.press("Control+p");
+
+    await expect(page.locator("body")).toHaveAttribute("data-report-prints", "1", { timeout: 15_000 });
+    expect(await page.locator("body").getAttribute("data-workshop-prints")).toBeNull();
+  });
+
+  test("el motor del PDF no viaja con el taller; se precarga al abrir el Dictamen y el PDF sale sin red", async ({ page }) => {
+    const code = collectCode(page);
+    await openWorkshop(page);
+    await page.waitForTimeout(3000);
+    expect(code.has(CODE_MARKERS.pdf)).toBe(false);
+
+    await verdict(page).click();
+    await expect.poll(() => code.has(CODE_MARKERS.pdf), { timeout: 10_000 }).toBe(true);
+    await page.context().setOffline(true);
+    await page.getByRole("button", { name: "Descargar" }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Informe (PDF)" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
   });
 
   test("si el informe falla y vuelve la red, «Reintentar» lo abre con sus estilos", async ({ page }) => {
@@ -1624,29 +1738,6 @@ test.describe("Carga bajo demanda", () => {
       const bytes = await readDownload(download);
       expect(pngSize(bytes), `a ${viewport.width} px`).toEqual({ width: 1600, height: 900 });
     }
-  });
-
-  test("«PDF» abre el informe antes de imprimir aunque el informe todavía se esté descargando", async ({ page }) => {
-    // El informe tarda en llegar: cuando se toca «PDF» todavía no está.
-    await page.route(/ReportDialog-[^/]*\.js/, async route => {
-      await new Promise(resolve => setTimeout(resolve, REPORT_DELAY_MS));
-      await route.continue();
-    });
-    await page.goto("/");
-    await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
-    await expect(verdict(page)).toContainText(/Aprobado|Rechazado/, { timeout: 15_000 });
-    await page.evaluate(() => {
-      window.print = () => {
-        document.body.dataset.printedWithReport = String(Boolean(document.querySelector("dialog.report-dialog[open]")));
-      };
-    });
-
-    await verdict(page).click();
-    await page.getByRole("button", { name: "Descargar" }).click();
-    await page.getByRole("menuitem", { name: "Imprimir o guardar PDF" }).click();
-
-    await expect(page.locator("body")).toHaveAttribute("data-printed-with-report", "true");
-    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toBeVisible();
   });
 });
 

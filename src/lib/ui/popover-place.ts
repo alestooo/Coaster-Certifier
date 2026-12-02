@@ -16,3 +16,16 @@ export function placeBelow(rect: Pick<DOMRect, "top" | "bottom" | "left" | "widt
   const flip = rect.bottom + LIST_MAX_HEIGHT_PX > viewportHeight && rect.top > LIST_MAX_HEIGHT_PX;
   return { top: flip ? rect.top - GAP_PX : rect.bottom + GAP_PX, left: rect.left, minWidth: rect.width, flip };
 }
+
+/** Margen mínimo entre una lista y el borde de la ventana (px). */
+const EDGE_PX = 8;
+
+/**
+ * Borde izquierdo de una lista ya medida: alineada al disparador por la
+ * izquierda; si así se sale por la derecha, alineada por la derecha; nunca
+ * fuera de la ventana por la izquierda.
+ */
+export function fitLeft(rect: Pick<DOMRect, "left" | "width">, listWidth: number, viewportWidth: number): number {
+  if (rect.left + listWidth <= viewportWidth - EDGE_PX) return rect.left;
+  return Math.max(EDGE_PX, rect.left + rect.width - listWidth);
+}

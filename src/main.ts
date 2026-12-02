@@ -5,7 +5,6 @@ import "./app.css";
 import "./styles/shared.css";
 import "./styles/lists.css";
 import "./styles/credits.css";
-import "./styles/print.css";
 
 const target = document.getElementById("app");
 

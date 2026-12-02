@@ -4,7 +4,8 @@
  * y todo junto. Siempre del último diseño auditado, con su nombre.
  */
 import { buildTrack, runSimulation, toCsv } from "../../physics/index.js";
-import { CHART_KINDS, chartDefinition, renderChartImage } from "../../ui/charts/index.js";
+import { CHART_KINDS, chartDefinition } from "../../ui/charts/definitions.js";
+import { LazyModule } from "../lazy-module.svelte";
 import { downloadBlob, downloadJson, downloadText, printDocument } from "../../ui/export";
 import { designName } from "../report-text";
 import type { AuditResult } from "../live-audit.svelte";
@@ -41,6 +42,8 @@ export interface ExporterDeps {
   now?: () => Date;
   /** Aviso para la persona, con la acción para reintentar. */
   onError: (message: string, retry: () => void) => void;
+  /** Qué se está preparando (el PDF y los ZIP tardan unos segundos); null al terminar. */
+  onProgress?: (label: string | null) => void;
 }
 
 export interface ReportExporter {
@@ -66,7 +69,20 @@ const FAILURES: Readonly<Record<DownloadId, string>> = Object.freeze({
   all: RETRY_ZIP
 });
 
+const PROGRESS: Readonly<Record<DownloadId, string>> = Object.freeze({
+  pdf: "Generando el PDF del informe…",
+  html: "Preparando la página del informe…",
+  print: "Preparando el informe para imprimir…",
+  csv: "Preparando los datos…",
+  json: "Preparando el dictamen…",
+  charts: "Dibujando las gráficas…",
+  all: "Armando el ZIP con todo…"
+});
+
 const FIGURES: readonly FigureKind[] = ["load", "speed", "energy"];
+
+/** Chart.js viaja con las gráficas, no con el taller: se descarga al dibujar la primera imagen. */
+const chartImages = new LazyModule(() => import("../../ui/charts/image.js"));
 
 /** Datos de cada instante: el mismo CSV que el script headless (historial completo). */
 export function reportCsv(result: AuditResult): string {
@@ -105,9 +121,10 @@ export function createReportExporter(deps: ExporterDeps): ReportExporter {
     if (cached) return cached;
 
     const options = chartOptions(result);
-    const images = Promise.all(FIGURES.map(kind => renderChartImage(kind, result.history, options))).then(urls =>
-      Object.fromEntries(FIGURES.map((kind, index) => [kind, urls[index]]))
-    );
+    const images = chartImages
+      .load()
+      .then(({ renderChartImage }) => Promise.all(FIGURES.map(kind => renderChartImage(kind, result.history, options))))
+      .then(urls => Object.fromEntries(FIGURES.map((kind, index) => [kind, urls[index]])));
     figures.set(result, images);
     images.catch(() => figures.delete(result));
     return images;
@@ -115,6 +132,7 @@ export function createReportExporter(deps: ExporterDeps): ReportExporter {
 
   async function chartFiles(result: AuditResult, design: string, date: Date, folder = ""): Promise<BundleFile[]> {
     const options = chartOptions(result);
+    const { renderChartImage } = await chartImages.load();
     return Promise.all(
       CHART_KINDS.map(async ({ id }) => ({
         name: `${folder}${chartFileName(id, design, date)}`,
@@ -166,10 +184,13 @@ export function createReportExporter(deps: ExporterDeps): ReportExporter {
       deps.onError(NO_RESULT, retry);
       return;
     }
+    deps.onProgress?.(PROGRESS[id]);
     try {
       await actions[id](result, now());
     } catch {
       deps.onError(FAILURES[id], retry);
+    } finally {
+      deps.onProgress?.(null);
     }
   }
 

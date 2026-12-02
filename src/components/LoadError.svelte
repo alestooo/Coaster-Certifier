@@ -6,7 +6,7 @@
   /** Aviso cuando una parte de la app no se pudo descargar, con un botón para reintentar. */
   interface Props {
     message: string;
-    /** Qué hacer; por defecto, reintentar cuando vuelva la conexión. */
+    /** Qué hacer; por defecto, reintentar cuando vuelva la conexión. Vacío si el mensaje ya lo dice. */
     hint?: string;
     actionLabel?: string;
     onRetry: () => void;
@@ -20,7 +20,7 @@
 </script>
 
 <div class="load-error" class:floating role="alert">
-  <p>{message} {hint}</p>
+  <p>{hint ? `${message} ${hint}` : message}</p>
   <div class="actions">
     <Button size="sm" variant="secondary" onclick={onRetry}>{actionLabel}</Button>
     {#if onDismiss}
