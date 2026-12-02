@@ -1080,6 +1080,64 @@ test.describe("Taller de diseño", () => {
     expect(await pdf.textContent()).not.toMatch(/[⤓🖨✕]/u);
   });
 
+  test("cerrado, el informe no se vuelve a dibujar con cada cambio del diseño", async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL = function (...args: Parameters<HTMLCanvasElement["toDataURL"]>) {
+        if (this.width === 1600) document.documentElement.dataset.reportRenders = String(Number(document.documentElement.dataset.reportRenders ?? "0") + 1);
+        return original.apply(this, args);
+      };
+    });
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    const report = page.getByRole("dialog", { name: /Informe de certificación/ });
+    await expect(report.locator("figure img")).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    await expect(report).toBeHidden();
+    const renders = () => page.evaluate(() => document.documentElement.dataset.reportRenders ?? "0");
+    const before = await renders();
+
+    await page.getByRole("button", { name: /2 pasajeros, 582 kg/ }).click();
+    await page.getByRole("complementary", { name: "Tren y pasajeros" }).getByRole("radio", { name: "3 pasajeros" }).click();
+    await expect(page.getByRole("button", { name: /3 pasajeros, 1\s?071 kg/ })).toBeVisible();
+    await expect(verdict(page)).toContainText(/Aprobado|Rechazado/);
+    await page.waitForTimeout(1500);
+    expect(await renders()).toBe(before);
+  });
+
+  test("lo que se descarga desde el informe abierto lleva la misma emisión que la hoja", async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2026, 11, 3, 9, 15));
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    const report = page.getByRole("dialog", { name: /Informe de certificación/ });
+    await expect(report).toContainText("3 de diciembre de 2026, 09:15");
+
+    await page.clock.setFixedTime(new Date(2026, 11, 3, 9, 22));
+    const [download] = await Promise.all([page.waitForEvent("download"), report.getByRole("button", { name: "Descargar PDF" }).click()]);
+    expect(download.suggestedFilename()).toContain("2026-12-03-0915");
+  });
+
+  test("imprimir desde el menú del navegador con el informe abierto deja solo la hoja", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    const report = page.getByRole("dialog", { name: /Informe de certificación/ });
+    await expect(report.locator("figure img")).toHaveCount(3);
+    await page.emulateMedia({ media: "print" });
+    // Al imprimir, el diálogo mismo queda oculto (solo se ve la hoja): por rol ya no se lo encuentra.
+    const printed = page.locator("dialog.report-dialog");
+
+    expect(await page.locator(".workshop").evaluate(element => getComputedStyle(element).visibility)).toBe("hidden");
+    expect(await printed.locator("header").first().evaluate(element => getComputedStyle(element).visibility)).toBe("hidden");
+    const sheet = printed.locator("article");
+    expect(await sheet.evaluate(element => getComputedStyle(element).visibility)).toBe("visible");
+    // La hoja entera, no lo que entra en la caja del diálogo.
+    const body = await printed.evaluate(element => ({ overflow: getComputedStyle(element.querySelector(".body") ?? element).overflowY, maxHeight: getComputedStyle(element).maxHeight }));
+    expect(body).toEqual({ overflow: "visible", maxHeight: "none" });
+  });
+
   test("«Descargar PDF» baja un PDF de varias páginas con el nombre del diseño", async ({ page }) => {
     await openWorkshop(page);
     await verdict(page).click();
@@ -1343,6 +1401,21 @@ test.describe("Taller de diseño", () => {
     const item = page.getByRole("menu", { name: "Descargar" }).getByRole("menuitem").first();
     await expect(item).toBeVisible();
     expect(await rowStyle(item)).toEqual(selectRow);
+  });
+
+  test("abierto con el mouse, flecha abajo en un select va a la opción siguiente a la elegida", async ({ page }) => {
+    await openWorkshop(page);
+    const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });
+    const listbox = page.getByRole("listbox", { name: "Magnitud graficada" });
+    await trigger.click();
+    // El nombre de cada opción, sin su unidad (que va aparte, a la derecha).
+    const names = await listbox.getByRole("option").evaluateAll(rows => rows.map(row => row.firstChild?.textContent?.trim() ?? ""));
+    const selected = await listbox.getByRole("option").evaluateAll(rows => rows.findIndex(row => row.getAttribute("aria-selected") === "true"));
+    const next = names[(selected + 1) % names.length];
+
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(trigger).toHaveAccessibleName(`Magnitud graficada: ${next}`);
   });
 
   test("abrir «Descargar» con el mouse no resalta ninguna opción; con el teclado, la primera", async ({ page }) => {

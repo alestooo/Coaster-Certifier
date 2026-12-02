@@ -88,13 +88,14 @@ describe("definición del PDF", () => {
     expect(JSON.stringify(definition.header(2, 3))).toContain("Trazado del anexo");
   });
 
-  test("las tablas de datos repiten el encabezado y no parten filas", () => {
+  test("las tablas de datos repiten el encabezado, no lo dejan solo al pie de una página y no parten filas", () => {
     const definition = pdfDefinition(long.doc, IMAGES);
     const tables = nodes(definition.content).filter(node => node.style === "dataTable");
     const blocks = long.doc.sections.flatMap(part => part.blocks).filter(block => block.kind === "table");
     expect(tables).toHaveLength(blocks.length);
     for (const node of tables) {
       expect(node.table.headerRows).toBe(1);
+      expect(node.table.keepWithHeaderRows).toBe(1);
       expect(node.table.dontBreakRows).toBe(true);
     }
   });

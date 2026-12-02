@@ -30,6 +30,8 @@ export const COMMIT_THROTTLE_MS = 120;
 /** Pausa tras la cual una serie de cambios cuenta como un solo paso de deshacer (ms). */
 export const HISTORY_SETTLE_MS = 600;
 export const CART_MASS_LIMITS = [1, 10000] as const;
+/** Diseños auditados cuyos pasajeros se recuerdan (los resultados en curso son pocos). */
+const AUDITED_DESIGNS_KEPT = 32;
 
 /** Parámetros de forma que se reinician al cambiar de recorrido. */
 const GEOMETRY_KEYS = [
@@ -102,6 +104,11 @@ export class DesignSession {
   #historyTimer: ReturnType<typeof setTimeout> | null = null;
   /** Durante un gesto (arrastre) los cambios se acumulan en un solo paso de deshacer. */
   #inGesture = false;
+  /**
+   * Pasajeros de cada configuración pedida a la auditoría (por su clave): el
+   * informe de un resultado lista los suyos, no los que se están editando.
+   */
+  #auditedPassengers = new Map<string, Passenger[]>();
 
   constructor(config: ConfigInput, passengers: readonly Passenger[]) {
     this.passengers = copyPassengers(passengers);
@@ -109,7 +116,7 @@ export class DesignSession {
     this.draft = copyConfig(this.runner.config);
     this.#lastValid = this.#snapshot(this.runner.config);
     this.#history = createHistory(this.#lastValid);
-    this.audit.request(this.runner.config);
+    this.#requestAudit(this.runner.config);
   }
 
   get masses(): number[] {
@@ -259,6 +266,23 @@ export class DesignSession {
     this.audit.destroy();
   }
 
+  /** Los pasajeros con que se auditó la configuración de clave `auditKey` (la de `AuditResult.key`). */
+  passengersFor(auditKey: string): readonly Passenger[] {
+    return this.#auditedPassengers.get(auditKey) ?? this.#lastValid.passengers;
+  }
+
+  #requestAudit(config: SimulationConfig): void {
+    const key = JSON.stringify(config);
+    // Reinsertar la mueve al final: las más viejas se olvidan primero.
+    this.#auditedPassengers.delete(key);
+    this.#auditedPassengers.set(key, copyPassengers(this.passengers));
+    for (const old of this.#auditedPassengers.keys()) {
+      if (this.#auditedPassengers.size <= AUDITED_DESIGNS_KEPT) break;
+      this.#auditedPassengers.delete(old);
+    }
+    this.audit.request(config);
+  }
+
   #snapshot(config: SimulationConfig): Design {
     return { config: copyConfig(config), cartMass: this.cartMass, passengers: copyPassengers(this.passengers), trainCars: this.trainCars };
   }
@@ -297,7 +321,7 @@ export class DesignSession {
       }
 
       this.#lastValid = this.#snapshot(next);
-      this.audit.request(next);
+      this.#requestAudit(next);
       this.#scheduleHistory();
       return true;
     } catch (problem) {

@@ -72,14 +72,21 @@
   }
 
   function listKey(event: KeyboardEvent) {
-    const next = nextIndex(active, event.key, options.length);
+    // Sin ninguna activa (abierta con el mouse), las flechas parten de la elegida, como en un select nativo.
+    const from = active >= 0 ? active : options.findIndex(option => option.value === value);
+    const next = nextIndex(from, event.key, options.length);
 
     if (next !== null) {
       event.preventDefault();
       active = next;
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      if (active >= 0) choose(active);
+      if (active >= 0) {
+        choose(active);
+      } else {
+        list.hidePopover();
+        trigger.focus();
+      }
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

@@ -414,4 +414,22 @@
       min-width: 36rem;
     }
   }
+
+  /* Impresa desde el menú del navegador: figuras, filas e indicadores enteros; los títulos no quedan solos al pie. */
+  @media print {
+    figure,
+    tr,
+    .kpis li {
+      break-inside: avoid;
+    }
+
+    h3,
+    h4 {
+      break-after: avoid;
+    }
+
+    .table-scroll {
+      overflow: visible;
+    }
+  }
 </style>

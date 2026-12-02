@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { Download, FileDown } from "lucide-svelte";
   import type { AuditResult } from "../../lib/live-audit.svelte";
   import type { ReportExporter } from "../../lib/report/exporter";
@@ -14,8 +15,9 @@
 
   /**
    * El informe de certificación en pantalla, con sus descargas. Se emite al
-   * abrirlo (fecha y hora de la ficha). Ctrl+P imprime el documento del
-   * informe, no la ventana del taller.
+   * abrirlo (fecha y hora de la ficha), y lo que se descarga desde acá lleva
+   * esa misma emisión. Cerrado no se dibuja: no hay trabajo por cada cambio
+   * del diseño. Ctrl+P imprime el documento del informe, no la ventana.
    */
   let {
     result,
@@ -33,23 +35,36 @@
   } = $props();
 
   let dialog: ReturnType<typeof Dialog>;
+  let isOpen = $state(false);
   let issuedAt = $state<Date | null>(null);
   let images = $state<ReportImages>({});
   let imagesFailed = $state(false);
 
-  let doc = $derived(issuedAt ? exporter.document(result, issuedAt) : null);
-  let downloads = $derived(downloadMenu(exporter.items));
-  const item = (id: string) => exporter.items.find(entry => entry.id === id);
+  let doc = $derived(isOpen && issuedAt ? exporter.document(result, issuedAt) : null);
+  let downloads = $derived(downloadMenu(exporter.items, () => issuedAt ?? undefined));
+  const run = (id: string) => void exporter.items.find(entry => entry.id === id)?.run(issuedAt ?? undefined);
 
   export function open() {
     issuedAt = new Date();
+    isOpen = true;
     dialog.showModal();
     onOpenChange(true);
   }
 
-  // Las figuras del resultado que se muestra (se dibujan una vez por resultado).
+  function closed() {
+    isOpen = false;
+    images = {};
+    onOpenChange(false);
+  }
+
+  // Si se desmonta abierto (el resultado dejó de existir), los avisos vuelven al taller.
+  onDestroy(() => {
+    if (isOpen) onOpenChange(false);
+  });
+
+  // Las figuras del resultado que se muestra, solo con el informe abierto (se dibujan una vez por resultado).
   $effect(() => {
-    if (!issuedAt) return;
+    if (!isOpen) return;
     const shown = result;
     images = {};
     imagesFailed = false;
@@ -66,7 +81,7 @@
   function onKeydown(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
       event.preventDefault();
-      void item("print")?.run();
+      run("print");
     }
   }
 </script>
@@ -78,10 +93,10 @@
     class="report-dialog"
     title={`Informe de certificación · ${designName(result.config)}`}
     wide
-    onClose={() => onOpenChange(false)}
+    onClose={closed}
   >
     {#snippet actions()}
-      <Button size="sm" variant="primary" onclick={() => void item("pdf")?.run()}><FileDown size={15} /> Descargar PDF</Button>
+      <Button size="sm" variant="primary" onclick={() => run("pdf")}><FileDown size={15} /> Descargar PDF</Button>
       <ActionMenu label="Descargar" icon={Download} items={downloads} />
     {/snippet}
 
@@ -121,6 +136,58 @@
   @media (max-width: 700px) {
     .paper {
       padding: 0;
+    }
+  }
+
+  /*
+   * Imprimir desde el menú del navegador con el informe abierto: solo la hoja,
+   * entera. «Imprimir…» y Ctrl+P imprimen el documento del informe (mejor
+   * paginado); esto cubre el menú del navegador.
+   */
+  @media print {
+    /* Sin especificidad (:where), así la hoja vuelve a verse con una regla simple. */
+    :global(:where(body:has(dialog.report-dialog[open])) *) {
+      visibility: hidden;
+    }
+
+    :global(dialog.report-dialog[open]) {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 100%;
+      max-width: none;
+      height: auto;
+      max-height: none;
+      overflow: visible;
+      border: 0;
+      box-shadow: none;
+    }
+
+    :global(dialog.report-dialog[open] .body) {
+      overflow: visible;
+    }
+
+    :global(dialog.report-dialog[open]::backdrop) {
+      background: none;
+      backdrop-filter: none;
+    }
+
+    .paper {
+      padding: 0;
+      background: none;
+    }
+
+    .paper :global(article),
+    .paper :global(article *) {
+      visibility: visible;
+    }
+
+    .paper :global(article) {
+      max-width: none;
+      box-shadow: none;
+    }
+
+    .notice {
+      display: none;
     }
   }
 </style>

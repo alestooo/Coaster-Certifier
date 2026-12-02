@@ -237,4 +237,33 @@ describe("Sesión de diseño", () => {
     // Assert
     expect(session.preview).toBeNull();
   });
+
+  test("los pasajeros de un diseño auditado no cambian aunque después se edite uno con una masa inválida", () => {
+    // Arrange
+    const audited = JSON.stringify(session.runner.config);
+    const masses = session.passengers.map(passenger => passenger.mass);
+
+    // Act
+    session.setPassengerMass(0, 200);
+    vi.advanceTimersByTime(AFTER_COMMIT_MS);
+
+    // Assert
+    expect(session.passengers[0].mass).toBe(200);
+    expect(session.passengersFor(audited).map(passenger => passenger.mass)).toEqual(masses);
+  });
+
+  test("cada diseño auditado recuerda sus propios pasajeros", () => {
+    // Arrange
+    const first = JSON.stringify(session.runner.config);
+
+    // Act
+    session.setPassengers([1, 2, 3].map(id => createPassenger(id)));
+    vi.advanceTimersByTime(AFTER_COMMIT_MS);
+    const second = JSON.stringify(session.runner.config);
+
+    // Assert
+    expect(second).not.toBe(first);
+    expect(session.passengersFor(first)).toHaveLength(2);
+    expect(session.passengersFor(second)).toHaveLength(3);
+  });
 });

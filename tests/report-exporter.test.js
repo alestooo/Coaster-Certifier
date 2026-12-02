@@ -2,6 +2,8 @@ import { describe, test, expect } from "vitest";
 import { createReportExporter, DOWNLOAD_LABELS, reportJson } from "../src/lib/report/exporter.ts";
 import { scenarioConfig } from "./report-helpers.js";
 import { auditResultFor } from "./helpers.js";
+import { createPassenger } from "../src/game/passengers.ts";
+import { plain } from "../src/lib/report/rich.ts";
 
 describe("exportador de descargas", () => {
   test("ofrece las siete descargas en orden", () => {
@@ -35,6 +37,41 @@ describe("exportador de descargas", () => {
     await exporter.items.find(item => item.id === "csv").run();
     expect(progress).toEqual(["Preparando los datos…", null]);
     expect(errors).toEqual(["No se pudieron preparar los datos."]);
+  });
+
+  test("el informe lista los pasajeros del resultado auditado, no los que se están editando", async () => {
+    const result = await auditResultFor(scenarioConfig("certification"));
+    const audited = [createPassenger(1), createPassenger(2)];
+    const editing = [createPassenger(1), createPassenger(2), createPassenger(3)];
+    const exporter = createReportExporter({ result: () => result, passengers: of => (of === result ? audited : editing), onError: () => {} });
+    const tren = exporter.document(result, new Date(2026, 11, 2, 12, 0)).meta.find(item => item.label === "Tren");
+    expect(plain(tren.value)).toContain("2 pasajeros");
+  });
+
+  test("pedir otra vez una descarga que se está preparando no la repite", async () => {
+    const result = await auditResultFor(scenarioConfig("certification"));
+    const errors = [];
+    const exporter = createReportExporter({ result: () => result, passengers: () => [], onError: message => errors.push(message) });
+    const csv = exporter.items.find(item => item.id === "csv");
+    await Promise.all([csv.run(), csv.run()]);
+    // En Node no hay documento: la única que corrió falla al descargar.
+    expect(errors).toHaveLength(1);
+  });
+
+  test("con dos descargas a la vez, el aviso de progreso se quita recién cuando terminan las dos", async () => {
+    const result = await auditResultFor(scenarioConfig("certification"));
+    const progress = [];
+    const exporter = createReportExporter({ result: () => result, passengers: () => [], onError: () => {}, onProgress: label => progress.push(label) });
+    const [csv, json] = ["csv", "json"].map(id => exporter.items.find(item => item.id === id));
+    await Promise.all([csv.run(), json.run()]);
+    expect(progress).toEqual(["Preparando los datos…", "Preparando el dictamen…", null]);
+  });
+
+  test("la precarga del motor del PDF espera a que el navegador esté ocioso", () => {
+    const idle = [];
+    const exporter = createReportExporter({ result: () => null, passengers: () => [], onError: () => {}, whenIdle: task => idle.push(task) });
+    exporter.preload();
+    expect(idle).toHaveLength(1);
   });
 
   test("sin dictamen no hay aviso de progreso", async () => {

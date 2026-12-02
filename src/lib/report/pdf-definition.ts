@@ -101,6 +101,8 @@ function tableNode(block: Extract<Block, { kind: "table" }>): Node {
     margin: [0, 2, 0, 8],
     table: {
       headerRows: 1,
+      // El encabezado nunca queda solo al pie de una página: viaja con su primera fila.
+      keepWithHeaderRows: 1,
       dontBreakRows: true,
       widths: block.columns.map(column => (column.align === "right" ? "auto" : "*")),
       body: [header, ...block.rows.map(cells => row(cells, aligns))]

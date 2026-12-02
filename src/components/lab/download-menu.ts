@@ -1,6 +1,7 @@
 /**
  * La lista de descargas del exportador, con el ícono de cada una, lista para
- * el menú «Descargar» (Dictamen e informe).
+ * el menú «Descargar» (Dictamen e informe). Desde el informe abierto, cada
+ * descarga lleva la emisión de la hoja (`issuedAt`).
  */
 import { Braces, ChartLine, FileArchive, FileText, Globe, Printer, Sheet } from "lucide-svelte";
 import type { IconComponent } from "../../lib/ui/icon";
@@ -23,6 +24,6 @@ export interface DownloadMenuItem {
   onSelect: () => void;
 }
 
-export function downloadMenu(items: readonly DownloadItem[]): DownloadMenuItem[] {
-  return items.map(item => ({ id: item.id, label: item.label, icon: ICONS[item.id], onSelect: () => void item.run() }));
+export function downloadMenu(items: readonly DownloadItem[], issuedAt: () => Date | undefined = () => undefined): DownloadMenuItem[] {
+  return items.map(item => ({ id: item.id, label: item.label, icon: ICONS[item.id], onSelect: () => void item.run(issuedAt()) }));
 }

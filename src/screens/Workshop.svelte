@@ -178,7 +178,7 @@
   /** Las descargas del dictamen y del informe, siempre del último diseño auditado. */
   const exporter = createReportExporter({
     result: () => session.audit.result,
-    passengers: () => session.passengers,
+    passengers: audited => session.passengersFor(audited.key),
     onError: (message, retry) => (downloadNotice = { kind: "error", message, retry }),
     onProgress: label => {
       if (label) downloadNotice = { kind: "progress", message: label };

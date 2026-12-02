@@ -6,6 +6,7 @@
 import { buildTrack, runSimulation, toCsv } from "../../physics/index.js";
 import { CHART_KINDS, chartDefinition } from "../../ui/charts/definitions.js";
 import { LazyModule } from "../lazy-module.svelte";
+import { whenIdle as browserIdle } from "../idle";
 import { downloadBlob, downloadJson, downloadText, printDocument } from "../../ui/export";
 import { designName } from "../report-text";
 import type { AuditResult } from "../live-audit.svelte";
@@ -32,18 +33,25 @@ export const DOWNLOAD_LABELS: Readonly<Record<DownloadId, string>> = Object.free
 export interface DownloadItem {
   id: DownloadId;
   label: string;
-  /** Prepara y descarga; los errores van a `onError`, nunca se lanzan. */
-  run: () => Promise<void>;
+  /**
+   * Prepara y descarga; los errores van a `onError`, nunca se lanzan. Con
+   * `issuedAt`, el documento lleva esa emisión (la de la hoja abierta).
+   * Si la misma descarga ya se está preparando, no se repite.
+   */
+  run: (issuedAt?: Date) => Promise<void>;
 }
 
 export interface ExporterDeps {
   result: () => AuditResult | null;
-  passengers: () => readonly Passenger[];
+  /** Los pasajeros con que se auditó ese resultado (no los que se están editando). */
+  passengers: (result: AuditResult) => readonly Passenger[];
   now?: () => Date;
   /** Aviso para la persona, con la acción para reintentar. */
   onError: (message: string, retry: () => void) => void;
-  /** Qué se está preparando (el PDF y los ZIP tardan unos segundos); null al terminar. */
+  /** Qué se está preparando (el PDF y los ZIP tardan unos segundos); null cuando ya no queda ninguna. */
   onProgress?: (label: string | null) => void;
+  /** Cómo esperar a que el navegador esté ocioso (la precarga no debe trabar la interfaz). */
+  whenIdle?: (task: () => void) => void;
 }
 
 export interface ReportExporter {
@@ -52,7 +60,7 @@ export interface ReportExporter {
   document: (result: AuditResult, issuedAt: Date) => ReportDocument;
   /** Las tres figuras del informe a 1600 × 900 (se dibujan una vez por resultado). */
   reportImages: (result: AuditResult) => Promise<ReportImages>;
-  /** Descarga el motor del PDF en segundo plano. */
+  /** Descarga el motor del PDF en segundo plano, cuando el navegador está ocioso. */
   preload: () => void;
 }
 
@@ -80,6 +88,9 @@ const PROGRESS: Readonly<Record<DownloadId, string>> = Object.freeze({
 });
 
 const FIGURES: readonly FigureKind[] = ["load", "speed", "energy"];
+
+/** Espera máxima de la precarga si el navegador no avisa cuándo está ocioso (Safari), en ms. */
+const PRELOAD_FALLBACK_MS = 1500;
 
 /** Chart.js viaja con las gráficas, no con el taller: se descarga al dibujar la primera imagen. */
 const chartImages = new LazyModule(() => import("../../ui/charts/image.js"));
@@ -110,10 +121,13 @@ const zipBlob = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer
 
 export function createReportExporter(deps: ExporterDeps): ReportExporter {
   const now = deps.now ?? (() => new Date());
+  const idle = deps.whenIdle ?? (task => void browserIdle(task, PRELOAD_FALLBACK_MS));
+  /** Descargas que se están preparando. */
+  const inFlight = new Set<DownloadId>();
   const figures = new WeakMap<AuditResult, Promise<ReportImages>>();
 
   function document(result: AuditResult, issuedAt: Date): ReportDocument {
-    return buildReport({ result, passengers: deps.passengers(), design: designName(result.config), issuedAt });
+    return buildReport({ result, passengers: deps.passengers(result), design: designName(result.config), issuedAt });
   }
 
   function reportImages(result: AuditResult): Promise<ReportImages> {
@@ -177,28 +191,31 @@ export function createReportExporter(deps: ExporterDeps): ReportExporter {
     }
   };
 
-  async function run(id: DownloadId): Promise<void> {
+  async function run(id: DownloadId, issuedAt?: Date): Promise<void> {
+    if (inFlight.has(id)) return;
     const result = deps.result();
-    const retry = () => void run(id);
+    const retry = () => void run(id, issuedAt);
     if (!result) {
       deps.onError(NO_RESULT, retry);
       return;
     }
+    inFlight.add(id);
     deps.onProgress?.(PROGRESS[id]);
     try {
-      await actions[id](result, now());
+      await actions[id](result, issuedAt ?? now());
     } catch {
       deps.onError(FAILURES[id], retry);
     } finally {
-      deps.onProgress?.(null);
+      inFlight.delete(id);
+      if (inFlight.size === 0) deps.onProgress?.(null);
     }
   }
 
   const ids = Object.keys(DOWNLOAD_LABELS) as DownloadId[];
   return {
-    items: ids.map(id => ({ id, label: DOWNLOAD_LABELS[id], run: () => run(id) })),
+    items: ids.map(id => ({ id, label: DOWNLOAD_LABELS[id], run: (issuedAt?: Date) => run(id, issuedAt) })),
     document,
     reportImages,
-    preload: preloadPdf
+    preload: () => idle(preloadPdf)
   };
 }
