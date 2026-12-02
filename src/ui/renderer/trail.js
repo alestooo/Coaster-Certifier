@@ -1,4 +1,5 @@
 import { TRAIL_COLORS } from "./palette.js";
+import { timeIndex } from "../../physics/history.js";
 
 /** Máximo de puntos de la estela por cuadro. */
 const MAX_TRAIL_POINTS = 400;
@@ -50,17 +51,16 @@ function sampleHistory(history) {
 }
 
 /**
- * Estados hasta el instante elegido (`index` incluido): con la línea de
- * tiempo movida, la estela no se adelanta al tren. Sin índice, todo.
- * @template T
+ * Estados hasta el instante elegido (la última muestra con t ≤ `time`
+ * incluida): la estela no se adelanta al tren. Sin instante, todo.
+ * @template {{time: number}} T
  * @param {ReadonlyArray<T>} history
- * @param {number | null} index
+ * @param {number | null} time Instante (s).
  * @returns {ReadonlyArray<T>}
  */
-export function trailUntil(history, index) {
-  if (index === null) return history;
-  const last = Math.max(0, Math.min(history.length - 1, Math.round(index)));
-  return history.slice(0, last + 1);
+export function trailUntil(history, time) {
+  if (time === null) return history;
+  return history.slice(0, timeIndex(history, time) + 1);
 }
 
 /**

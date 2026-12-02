@@ -275,7 +275,7 @@
       config: live.config,
       track: live.track,
       passengers,
-      history: trailUntil(runner.history, runner.scrubIndex),
+      history: trailUntil(runner.history, runner.scrubIndex === null ? null : (runner.history[runner.scrubIndex]?.time ?? null)),
       camera: view,
       // Mientras la escala cambia en cada cuadro (animación o pellizco), no se cachea una capa por cuadro.
       options: animating || pinch || wheeling ? { ...options, cacheWorld: false } : options,
