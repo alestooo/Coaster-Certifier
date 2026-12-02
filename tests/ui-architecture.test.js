@@ -33,6 +33,13 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
     expect(offenders(/<select\b/)).toEqual([]);
   });
 
+  test("las listas desplegables y los menús usan la misma fila (.list-row)", () => {
+    const lists = COMPONENTS.filter(file => /ui\/(Select|ActionMenu)\.svelte$/.test(file.path));
+    expect(lists).toHaveLength(2);
+    for (const file of lists) expect(file.text, file.path).toContain('class="list-row"');
+    expect(offenders(/^\s*\.(option|item)\s*\{/m)).toEqual([]);
+  });
+
   test("no hay glifos de texto donde corresponde un ícono", () => {
     expect(offenders(/[✔✘⚠⤓🖨✕]/u)).toEqual([]);
   });

@@ -1247,6 +1247,53 @@ test.describe("Taller de diseño", () => {
     await expect(menu).toBeHidden();
   });
 
+  test("el select y el menú usan la misma fila: mismo alto, letra y sangría, sin check y con la unidad en la línea", async ({ page }) => {
+    await openWorkshop(page);
+    const rowStyle = (row: Locator) =>
+      row.evaluate(element => {
+        const style = getComputedStyle(element);
+        return { height: element.getBoundingClientRect().height, fontSize: style.fontSize, fontWeight: style.fontWeight, paddingLeft: style.paddingLeft };
+      });
+
+    await page.getByRole("button", { name: /^Magnitud graficada:/ }).click();
+    const option = page.getByRole("listbox", { name: "Magnitud graficada" }).getByRole("option").first();
+    await expect(option).toBeVisible();
+    const selectRow = await rowStyle(option);
+    await expect(page.getByRole("listbox", { name: "Magnitud graficada" }).locator("svg")).toHaveCount(0);
+    const detail = await option.locator(".list-detail").boundingBox();
+    const box = await option.boundingBox();
+    if (!detail || !box) throw new Error("Fila sin caja");
+    expect(detail.y).toBeGreaterThanOrEqual(box.y);
+    expect(detail.y + detail.height).toBeLessThanOrEqual(box.y + box.height);
+    expect(box.height).toBeLessThanOrEqual(36);
+    await page.keyboard.press("Escape");
+
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Descargar" }).click();
+    const item = page.getByRole("menu", { name: "Descargar" }).getByRole("menuitem").first();
+    await expect(item).toBeVisible();
+    expect(await rowStyle(item)).toEqual(selectRow);
+  });
+
+  test("abrir «Descargar» con el mouse no resalta ninguna opción; con el teclado, la primera", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    const trigger = page.getByRole("button", { name: "Descargar" });
+    const menu = page.getByRole("menu", { name: "Descargar" });
+
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await expect(menu.locator(".list-row.is-active")).toHaveCount(0);
+    const backgrounds = await menu.getByRole("menuitem").evaluateAll(rows => rows.map(row => getComputedStyle(row).backgroundColor));
+    expect(new Set(backgrounds)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+
+    await trigger.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem").first()).toHaveClass(/is-active/);
+  });
+
   test("la guía tiene pestañas accesibles", async ({ page }) => {
     await openWorkshop(page);
     await page.getByRole("button", { name: /^Guía/ }).click();

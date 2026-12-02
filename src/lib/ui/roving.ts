@@ -1,7 +1,8 @@
 /**
  * Próximo elemento al moverse con el teclado por un grupo de opciones
  * (listbox, segmentado, pestañas): flechas con vuelta, Home y End, saltando
- * los deshabilitados. Otra tecla, o ninguna opción habilitada → null.
+ * los deshabilitados. `current` = -1 si ninguna está activa. Otra tecla, o
+ * ninguna opción habilitada → null.
  */
 const STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
@@ -19,7 +20,8 @@ export function nextIndex(current: number, key: string, count: number, disabled:
   const step = STEP[key];
   if (!step) return null;
 
-  let index = current;
+  // Sin ninguna activa (-1): hacia abajo empieza por la primera, hacia arriba por la última.
+  let index = current < 0 ? (step > 0 ? -1 : count) : current;
   do index = (index + step + count) % count;
   while (!enabled(index));
   return index;

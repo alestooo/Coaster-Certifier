@@ -1,0 +1,75 @@
+/*
+ * Listas desplegables y menús: un solo panel y una sola fila para el select,
+ * el menú de acciones y los menús de la barra. Abrir con el mouse no marca
+ * ninguna fila; con el teclado, la activa lleva `.is-active`. La elegida de
+ * un select se tiñe (sin check).
+ */
+.list-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--space-1);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
+
+.list-panel.flip {
+  translate: 0 -100%;
+}
+
+.list-panel:focus-visible {
+  outline: none;
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-13);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.list-row:focus {
+  outline: none;
+}
+
+.list-row.is-active {
+  background: var(--surface-muted);
+}
+
+.list-row[aria-selected="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.list-row[aria-selected="true"].is-active {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.list-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-soft);
+}
+
+.list-row[aria-selected="true"] .list-icon {
+  color: inherit;
+}
+
+.list-detail {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--text-12);
+  font-weight: var(--weight-regular);
+  color: var(--muted);
+}
