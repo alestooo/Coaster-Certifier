@@ -5,7 +5,7 @@ import { findScenario } from "../src/physics/scenarios.js";
 import { liftPath, pointOnLift, liftHeightAt, liftLength } from "../src/ui/renderer/lift.js";
 import { buildLift, liftGeometryAt, LIFT_LEAD_IN_M, LIFT_MAX_CREST_RISE_M } from "../src/physics/index.js";
 import { createCamera } from "../src/ui/renderer/camera.js";
-import { cartPlacements } from "../src/ui/renderer/train.js";
+import { cartPoses } from "../src/ui/renderer/train.js";
 import { MAPS } from "../src/game/maps.ts";
 
 
@@ -73,15 +73,17 @@ describe("Subida única hasta A", () => {
     ["teléfono, anexo", 390, 520, TRACKS[0][1]],
     ["escritorio, H = 2 m", 1440, 900, buildTrack(resolveConfig({ mapId: "slope", initialHeight: 2, trackWidth: 60 }))],
     ["teléfono, H = 2 m", 390, 520, buildTrack(resolveConfig({ mapId: "slope", initialHeight: 2, trackWidth: 60 }))]
-  ])("con el tren en A, los 4 carros dibujados quedan sobre la subida (%s)", (_, width, height, track) => {
-    const state = { distance: 0, position: geometryAt(track, 0), time: 0 };
+  ])("con el tren saliendo de A, los ejes de los 6 carros apoyan en la subida dibujada (%s)", (_, width, height, track) => {
+    const state = { distance: 2, position: geometryAt(track, 2), time: 0 };
     const camera = createCamera(width, height, { track, state, camera: { mode: "fit", zoom: 1 } });
-    const carts = cartPlacements(camera, track, state, 4);
+    const carts = cartPoses(camera, track, state, 6, 3.25);
 
     for (const [index, cart] of carts.entries()) {
-      if (index === 0) continue;
-      const point = { x: camera.fromX(cart.x), y: camera.fromY(cart.y) };
-      expect(distanceToPolyline(camera.lift.points, point), `carro ${index + 1}`).toBeLessThan(0.05);
+      for (const axle of [cart.front, cart.rear]) {
+        const point = { x: camera.fromX(axle.x), y: camera.fromY(axle.y) };
+        const rail = axle.distance < 0 ? distanceToPolyline(camera.lift.points, point) : Math.hypot(point.x - geometryAt(track, axle.distance).x, point.y - geometryAt(track, axle.distance).y);
+        expect(rail, `carro ${index + 1}, eje en s = ${axle.distance.toFixed(2)}`).toBeLessThan(0.01);
+      }
     }
   });
 

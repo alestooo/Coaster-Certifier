@@ -93,3 +93,11 @@ export const MIN_CONCAVE_CAR_RADIUS_M = 3;
  * levanta entre los dos ejes, toque el chasis (1,21 m).
  */
 export const MIN_CONVEX_CAR_RADIUS_M = 1.25;
+
+/**
+ * Diferencia máxima entre la distancia de la pose rígida dibujada y la del
+ * modelo (s − i·d), redondeada hacia arriba: en el anexo con 6 carros, el
+ * último en la cima del loop se aparta 10,65 cm (la suma de cinco enganches
+ * de unos 2 cm).
+ */
+export const MAX_POSE_DRIFT_M = 0.107;

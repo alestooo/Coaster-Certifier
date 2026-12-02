@@ -4,6 +4,7 @@
  * número se asigna al final, según cuáles correspondan.
  */
 import { formatNumber, formatScientific, formatSeconds, kmh } from "../../ui/format";
+import { MAX_POSE_DRIFT_M } from "../../physics/index.js";
 import { resultLines, elementRows, liftText, energyRows } from "../report-text";
 import { designCheckText } from "../design-checks-text";
 import { visibleGroups, type FieldDefinition } from "../field-definitions";
@@ -217,7 +218,9 @@ export function parametersSection({ config }: AuditResult, passengers: readonly 
 export function methodSection({ config }: AuditResult): Draft {
   const train =
     config.trainCars > 1
-      ? `Tren articulado de ${config.trainCars} carros unidos por enganches rígidos: cada carro es una masa puntual sobre la vía y los criterios se evalúan sobre el carro más exigido.`
+      ? `Tren articulado de ${config.trainCars} carros unidos por enganches rígidos: cada carro es una masa puntual sobre la vía y los criterios se evalúan sobre el carro más exigido. ` +
+        `En el dibujo, cada carro se apoya en sus dos ejes y los carros se unen con barras de largo fijo; esa pose rígida se aparta de la del modelo en pocos centímetros ` +
+        `(hasta ${formatNumber(MAX_POSE_DRIFT_M * 100, 1)} cm en el último de 6 carros en la cima del loop del anexo).`
       : "El tren es una masa puntual m que recorre la vía, como en el anexo.";
 
   const items = [

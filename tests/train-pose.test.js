@@ -12,6 +12,7 @@ import {
   CAR_ROOF_LENGTH_M,
   CAR_BODY_BOTTOM_M,
   CAR_BODY_TOP_M,
+  MAX_POSE_DRIFT_M,
   DEFAULT_LIFT
 } from "../src/physics/index.js";
 import { findScenario } from "../src/physics/scenarios.js";
@@ -20,12 +21,7 @@ import { MAPS } from "../src/game/maps.ts";
 const MM = 0.001;
 /** Carrocería en el marco del carro: a lo largo de la cuerda y sobre su normal izquierda (m). */
 const BODY = Object.freeze({ base: CAR_LENGTH_M / 2, roof: CAR_ROOF_LENGTH_M / 2, bottom: CAR_BODY_BOTTOM_M, top: CAR_BODY_TOP_M });
-/**
- * Diferencia máxima medida entre la distancia de la pose y la de la física
- * en el anexo con 6 carros (m): 10,65 cm en el último carro en la cima del
- * loop, la suma de cinco enganches de unos 2 cm.
- */
-const MAX_DRIFT_M = 0.11;
+
 
 const TRACKS = [
   ...MAPS.filter(map => map.available).map(map => [map.name, map.template]),
@@ -162,7 +158,8 @@ describe("Pose rígida del tren", () => {
       });
     }
 
-    expect(drift).toBeLessThanOrEqual(MAX_DRIFT_M);
+    expect(drift).toBeLessThanOrEqual(MAX_POSE_DRIFT_M);
+    expect(drift).toBeGreaterThan(MAX_POSE_DRIFT_M - 0.01);
   });
 
   test("calcular la pose es rápido", () => {

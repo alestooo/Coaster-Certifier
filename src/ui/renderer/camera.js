@@ -47,9 +47,8 @@ export function stationSpan(track) {
   return { left: Math.max(track.brakeX, track.endX - STATION_LENGTH_M) - 4, right: track.endX + 6 };
 }
 
-/** Dimensiones del tren en metros. */
-export const CART_LENGTH_M = 2.8;
-export const CART_GAP_M = 0.45;
+/** Largo de un carro (m), el de la librería. */
+export { CAR_LENGTH_M as CART_LENGTH_M } from "../../physics/constants.js";
 
 
 /** Espacio de mundo reservado alrededor del trazado (m). */

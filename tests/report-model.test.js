@@ -138,4 +138,13 @@ describe("modelo del informe", () => {
   test("tren de 6 carros", () => {
     expect(plain(value(sixCarsDoc, "Tren"))).toBe("6 carros · 2 pasajeros");
   });
+
+  test("con varios carros, «Método y supuestos» dice cómo se dibuja el tren", () => {
+    const text = doc => section(doc, "Método y supuestos").blocks[0].items.map(plain).join(" ");
+
+    expect(text(sixCarsDoc)).toContain("se apoya en sus dos ejes");
+    expect(text(sixCarsDoc)).toContain("barras de largo fijo");
+    expect(text(sixCarsDoc)).toContain("hasta 10,7 cm");
+    expect(text(anexoDoc)).not.toContain("barras de largo fijo");
+  });
 });

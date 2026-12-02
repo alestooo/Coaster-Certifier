@@ -2,8 +2,8 @@ import { describe, test, expect } from "vitest";
 import { buildTrack, resolveConfig } from "../src/physics/index.js";
 import { findScenario } from "../src/physics/scenarios.js";
 import { createCamera } from "../src/ui/renderer/camera.js";
-import { cartPlacements, DESIGN_PX_PER_METRE, CART } from "../src/ui/renderer/train.js";
-import { CAR_LENGTH_M, CAR_BOGIE_SPACING_M, CAR_HINGE_OFFSET_M } from "../src/physics/index.js";
+import { cartPoses, DESIGN_PX_PER_METRE, CART } from "../src/ui/renderer/train.js";
+import { CAR_LENGTH_M, CAR_BOGIE_SPACING_M, CAR_HINGE_OFFSET_M, CAR_ROOF_LENGTH_M, CAR_BODY_TOP_M, CAR_BODY_BOTTOM_M, couplingLength } from "../src/physics/index.js";
 import { HEAD, TORSO } from "../src/ui/renderer/passenger-geometry.js";
 
 /** Distancia entre centros de carros consecutivos: largo + unión (m). */
@@ -21,7 +21,7 @@ describe("Tren a escala real", () => {
     ["teléfono", 390, 520, { mode: "fit", zoom: 1 }]
   ])("el tren se dibuja a escala real en toda vista (%s)", (_, width, height, view) => {
     const camera = createCamera(width, height, { track, state, camera: view });
-    const carts = cartPlacements(camera, track, state, 4);
+    const carts = cartPoses(camera, track, state, 4, CAR_PITCH_M);
 
     for (let index = 1; index < carts.length; index++) {
       const gap = Math.hypot(carts[index].x - carts[index - 1].x, carts[index].y - carts[index - 1].y);
@@ -31,10 +31,33 @@ describe("Tren a escala real", () => {
     expect(camera).not.toHaveProperty("trainScale");
   });
 
+  test("el dibujo usa la separación de la configuración", () => {
+    const camera = createCamera(1440, 900, { track, state, camera: { mode: "fit", zoom: 4 } });
+    const [first, second] = cartPoses(camera, track, state, 2, 4);
+
+    expect(Math.hypot(second.x - first.x, second.y - first.y) / camera.scale).toBeCloseTo(4, 6);
+  });
+
+  test("las barras dibujadas miden lo mismo en todo el recorrido", () => {
+    const camera = createCamera(1440, 900, { track, state, camera: { mode: "fit", zoom: 4 } });
+    const bar = couplingLength({ carSpacing: CAR_PITCH_M });
+
+    for (let lead = 0; lead <= track.totalLength; lead += 2) {
+      const carts = cartPoses(camera, track, { ...state, distance: lead }, 6, CAR_PITCH_M);
+      for (let index = 1; index < carts.length; index++) {
+        const length = Math.hypot(carts[index].frontHinge.x - carts[index - 1].rearHinge.x, carts[index].frontHinge.y - carts[index - 1].rearHinge.y);
+        expect(Math.abs(length / camera.scale - bar), `s = ${lead}, barra ${index}`).toBeLessThan(0.001);
+      }
+    }
+  });
+
   test("el carro dibujado mide lo mismo que el de la librería", () => {
     expect((CART.halfLength * 2) / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_LENGTH_M, 9);
     expect((CART.bogieOffset * 2) / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_BOGIE_SPACING_M, 9);
     expect((CART.halfLength - 2) / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_HINGE_OFFSET_M, 9);
+    expect((CART.roofHalfLength * 2) / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_ROOF_LENGTH_M, 9);
+    expect(-CART.bodyTop / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_BODY_TOP_M, 9);
+    expect(-CART.bodyBottom / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_BODY_BOTTOM_M, 9);
   });
 
   test("el pasajero tiene proporciones humanas", () => {

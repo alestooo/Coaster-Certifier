@@ -1,8 +1,9 @@
-import { geometryAt } from "../../physics/track/geometry.js";
+import { railGeometryAt } from "../../physics/track/lift.js";
+import { trainPose } from "../../physics/dynamics/train-pose.js";
+import { DEFAULT_CONFIG } from "../../physics/config.js";
 import { PALETTE } from "./palette.js";
 import { box, circle, ellipse } from "./draw.js";
-import { CART_LENGTH_M, CART_GAP_M } from "./camera.js";
-import { pointOnLift } from "./lift.js";
+import { CART_LENGTH_M } from "./camera.js";
 import { drawPassenger } from "./passengers.js";
 
 /** Asientos por carrito (coincide con SEATS_PER_CART del juego). */
@@ -11,9 +12,15 @@ export const SEATS_PER_CART = 2;
 /** Píxeles de diseño por metro: el carrito mide 2,8 m = 84 unidades. */
 export const DESIGN_PX_PER_METRE = 30;
 
-/** Geometría del carrito en unidades de diseño (y hacia abajo, origen en el riel). */
+/**
+ * Geometría del carrito en unidades de diseño (y hacia abajo, origen en la
+ * línea del chasis, que pasa por los puntos de apoyo de las ruedas). La
+ * carrocería es un trapecio: base de `halfLength` y techo de `roofHalfLength`,
+ * como en la librería (CAR_LENGTH_M, CAR_ROOF_LENGTH_M).
+ */
 export const CART = Object.freeze({
   halfLength: 42,
+  roofHalfLength: 30,
   bodyTop: -33,
   bodyBottom: -11,
   panelTop: -29,
@@ -21,10 +28,19 @@ export const CART = Object.freeze({
   wheelRadius: 5,
   wheelY: -5,
   bogieOffset: 26,
-  seatOffset: 19,
-  lapBarY: -37,
-  couplingY: -20
+  seatOffset: 16,
+  lapBarY: -37
 });
+
+/**
+ * Media anchura de la carrocería a la altura `y` (unidades de diseño): el
+ * lado inclinado va de la base al techo.
+ * @param {number} y
+ */
+function bodyHalfWidth(y) {
+  const fromTop = (y - CART.bodyTop) / (CART.bodyBottom - CART.bodyTop);
+  return CART.roofHalfLength + (CART.halfLength - CART.roofHalfLength) * fromTop;
+}
 
 /** Radio real de las ruedas (m): 5 unidades de diseño a 30 por metro. */
 const WHEEL_RADIUS_M = 5 / 30;
@@ -77,36 +93,44 @@ function drawCartBody(ctx, index, isLead, isLast, wheelAngle = 0) {
   body.addColorStop(0.35, PALETTE.cart);
   body.addColorStop(1, PALETTE.cartDark);
 
+  // Trapecio con las esquinas del techo redondeadas: la trompa y la cola se inclinan hacia adentro.
+  const roof = CART.roofHalfLength;
+  const slope = (CART.halfLength - roof) / (CART.bodyBottom - CART.bodyTop);
+  const corner = 4;
   ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.moveTo(-CART.halfLength + 4, CART.bodyTop);
-  ctx.lineTo(CART.halfLength - 10, CART.bodyTop);
-  ctx.quadraticCurveTo(CART.halfLength + 2, CART.bodyTop + 2, CART.halfLength, CART.bodyTop + 12);
-  ctx.lineTo(CART.halfLength - 2, CART.bodyBottom);
-  ctx.lineTo(-CART.halfLength + 2, CART.bodyBottom);
-  ctx.lineTo(-CART.halfLength, CART.bodyTop + 6);
-  ctx.quadraticCurveTo(-CART.halfLength, CART.bodyTop, -CART.halfLength + 4, CART.bodyTop);
+  ctx.moveTo(-roof + corner, CART.bodyTop);
+  ctx.lineTo(roof - corner, CART.bodyTop);
+  ctx.quadraticCurveTo(roof, CART.bodyTop, roof + slope * corner, CART.bodyTop + corner);
+  ctx.lineTo(CART.halfLength, CART.bodyBottom);
+  ctx.lineTo(-CART.halfLength, CART.bodyBottom);
+  ctx.lineTo(-roof - slope * corner, CART.bodyTop + corner);
+  ctx.quadraticCurveTo(-roof, CART.bodyTop, -roof + corner, CART.bodyTop);
   ctx.closePath();
   ctx.fill();
 
-  box(ctx, -CART.halfLength + 8, CART.panelTop, CART.halfLength * 2 - 20, CART.panelBottom - CART.panelTop, PALETTE.cartPanel, 3);
-  box(ctx, -CART.halfLength + 4, CART.bodyTop - 1.5, CART.halfLength * 2 - 14, 3, PALETTE.cartTrim, 1.5);
+  const panel = bodyHalfWidth(CART.panelTop) - 5;
+  box(ctx, -panel, CART.panelTop, panel * 2, CART.panelBottom - CART.panelTop, PALETTE.cartPanel, 3);
+  box(ctx, -roof + 2, CART.bodyTop - 1.5, (roof - 2) * 2, 3, PALETTE.cartTrim, 1.5);
 
-  circle(ctx, -CART.halfLength + 17, (CART.panelTop + CART.panelBottom) / 2, 5.5, PALETTE.cartTrim);
+  const badgeX = -panel + 9;
+  circle(ctx, badgeX, (CART.panelTop + CART.panelBottom) / 2, 5.5, PALETTE.cartTrim);
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 7px Nunito, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(String(index + 1), -CART.halfLength + 17, (CART.panelTop + CART.panelBottom) / 2 + 0.5);
+  ctx.fillText(String(index + 1), badgeX, (CART.panelTop + CART.panelBottom) / 2 + 0.5);
 
+  const lightY = CART.bodyTop + 14;
   if (isLead) {
-    circle(ctx, CART.halfLength - 3, CART.bodyTop + 14, 5, PALETTE.headlightGlow);
-    circle(ctx, CART.halfLength - 3, CART.bodyTop + 14, 2.6, PALETTE.headlight);
-    circle(ctx, CART.halfLength - 3, CART.bodyTop + 14, 1, "#ffffff");
+    const lightX = bodyHalfWidth(lightY) - 3;
+    circle(ctx, lightX, lightY, 5, PALETTE.headlightGlow);
+    circle(ctx, lightX, lightY, 2.6, PALETTE.headlight);
+    circle(ctx, lightX, lightY, 1, "#ffffff");
   }
 
   if (isLast) {
-    box(ctx, -CART.halfLength - 1, CART.bodyBottom - 8, 2.5, 5, PALETTE.danger, 1);
+    box(ctx, -bodyHalfWidth(CART.bodyBottom - 6) + 0.5, CART.bodyBottom - 8, 2.5, 5, PALETTE.danger, 1);
   }
 }
 
@@ -118,12 +142,13 @@ function drawLapBar(ctx) {
   ctx.strokeStyle = PALETTE.lapBar;
   ctx.lineWidth = 3.2;
   ctx.lineCap = "round";
+  const ends = [-CART.roofHalfLength + 3, CART.roofHalfLength - 5];
   ctx.beginPath();
-  ctx.moveTo(-CART.halfLength + 10, CART.lapBarY);
-  ctx.lineTo(CART.halfLength - 12, CART.lapBarY);
+  ctx.moveTo(ends[0], CART.lapBarY);
+  ctx.lineTo(ends[1], CART.lapBarY);
   ctx.stroke();
 
-  for (const x of [-CART.halfLength + 10, 0, CART.halfLength - 12]) {
+  for (const x of [ends[0], 0, ends[1]]) {
     box(ctx, x - 1.6, CART.lapBarY, 3.2, CART.bodyTop - CART.lapBarY + 2, PALETTE.lapBar, 1);
   }
 }
@@ -159,28 +184,29 @@ function drawCart(ctx, passengers, motion, index, count) {
 }
 
 /**
- * Posición y rotación en pantalla de cada carrito del tren.
+ * Pose de cada carrito del tren en pantalla: la pose rígida de la librería
+ * (ejes sobre el riel, carrocería sobre la cuerda entre ejes y enganches de
+ * largo fijo entre articulaciones), con la separación de la configuración.
  * @param {import("./camera.js").Camera} camera
  * @param {any} track
  * @param {any} state
  * @param {number} count
+ * @param {number} carSpacing Separación entre centros (m).
  */
-export function cartPlacements(camera, track, state, count) {
-  const spacing = CART_LENGTH_M + CART_GAP_M;
+export function cartPoses(camera, track, state, count, carSpacing) {
+  const screen = (/** @type {{x: number, y: number}} */ point) => ({ x: camera.toX(point.x), y: camera.toY(point.y) });
 
-  return Array.from({ length: count }, (_, index) => {
-    const distance = state.distance - index * spacing;
-    // Detrás de A el carro va sobre la subida, no sobre una prolongación de la caída.
-    const geometry = distance < 0 ? { ...pointOnLift(camera.lift, -distance), kind: "lift" } : geometryAt(track, distance);
-
-    return {
-      x: camera.toX(geometry.x),
-      y: camera.toY(geometry.y),
-      height: geometry.y,
-      rotation: -geometry.angle,
-      kind: geometry.kind
-    };
-  });
+  return trainPose(track, camera.lift.geometry, state.distance, { trainCars: count, carSpacing }).map(car => ({
+    ...screen(car.center),
+    height: car.center.y,
+    rotation: -car.angle,
+    kind: railGeometryAt(track, car.distance, camera.lift.geometry).kind,
+    wheelDistance: car.front.distance,
+    front: { ...screen(car.front), distance: car.front.distance },
+    rear: { ...screen(car.rear), distance: car.rear.distance },
+    frontHinge: screen(car.frontHinge),
+    rearHinge: screen(car.rearHinge)
+  }));
 }
 
 /**
@@ -210,31 +236,14 @@ function drawTrainMarker(ctx, lead) {
 }
 
 /**
- * Convierte una posición local del carrito a coordenadas de pantalla.
- * @param {{x: number, y: number, rotation: number}} cart
- * @param {number} localX
- * @param {number} localY
- * @param {number} unit Píxeles por unidad de diseño.
- */
-function attachment(cart, localX, localY, unit) {
-  const cos = Math.cos(cart.rotation);
-  const sin = Math.sin(cart.rotation);
-
-  return {
-    x: cart.x + (localX * cos - localY * sin) * unit,
-    y: cart.y + (localX * sin + localY * cos) * unit
-  };
-}
-
-/**
- * Tren completo: sombras, uniones y carritos de atrás hacia adelante.
+ * Tren completo: sombras, enganches y carritos de atrás hacia adelante.
  * @param {import("./index.js").Frame} frame
  */
 export function drawTrain({ ctx, camera, scene }) {
   const passengers = scene.passengers ?? [];
   // Los carros del tren simulado (pueden ir vacíos); sin tren articulado, los que piden los pasajeros.
   const count = Math.max(scene.state.cars?.length ?? 0, cartCountFor(passengers));
-  const carts = cartPlacements(camera, scene.track, scene.state, count);
+  const carts = cartPoses(camera, scene.track, scene.state, count, scene.config?.carSpacing ?? DEFAULT_CONFIG.carSpacing);
   const unit = camera.scale / DESIGN_PX_PER_METRE;
 
   for (const cart of carts) {
@@ -249,13 +258,14 @@ export function drawTrain({ ctx, camera, scene }) {
   ctx.lineWidth = 4 * unit;
   ctx.lineCap = "round";
 
+  // Barra de largo fijo entre la articulación trasera de un carro y la delantera del siguiente.
   for (let index = 1; index < carts.length; index++) {
-    const front = attachment(carts[index - 1], -CART.halfLength + 2, CART.couplingY, unit);
-    const back = attachment(carts[index], CART.halfLength - 2, CART.couplingY, unit);
+    const { rearHinge } = carts[index - 1];
+    const { frontHinge } = carts[index];
 
     ctx.beginPath();
-    ctx.moveTo(front.x, front.y);
-    ctx.lineTo(back.x, back.y);
+    ctx.moveTo(rearHinge.x, rearHinge.y);
+    ctx.lineTo(frontHinge.x, frontHinge.y);
     ctx.stroke();
   }
 
@@ -275,7 +285,7 @@ export function drawTrain({ ctx, camera, scene }) {
         tangentialAcceleration: scene.state.tangentialAcceleration,
         // Con el tren articulado, cada carro siente su propia fuerza g.
         load: scene.state.cars?.[index]?.load ?? scene.state.load,
-        wheelAngle: (scene.state.distance - index * (CART_LENGTH_M + CART_GAP_M)) / WHEEL_RADIUS_M,
+        wheelAngle: cart.wheelDistance / WHEEL_RADIUS_M,
         speed: scene.state.speed,
         time: scene.state.time,
         inLoop: cart.kind === "loop"
