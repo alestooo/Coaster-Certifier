@@ -56,6 +56,7 @@ tests/                       vitest: analytical, track, config, engine, scenario
 tests/e2e/                   Playwright: flujo completo del taller en Chrome
 scripts/headless.js          ejecución sin interfaz → CSV + JSON + reporte en consola
 src/ui/                      renderizado Canvas 2D (renderer/), gráficas Chart.js (charts/), exportación
+src/lib/report/              informe: un modelo del documento (model, sections) que leen la hoja en pantalla, el PDF (pdfmake) y la página web; descargas y ZIP (exporter, bundle)
 src/components/, src/screens/, src/lib/, src/game/   interfaz Svelte 5 (consume la librería; nunca implementa ecuaciones)
 docs/                        arquitectura y borrador de la entrega
 ```
@@ -277,7 +278,7 @@ Si la configuración no trae `track`, se traduce de `mapId` con sus parámetros 
 | Subida por cadena | `L = H/sin α`, `t = L/v_c`, `P = (m·g·sin α + μ·m·g·cos α)·v_c/η` | 1e-9 |
 | Tren articulado | con 1 carro la corrida es idéntica a la partícula, estado por estado; con 2 la fuerza g máxima difiere < 5 % | exacto / 5 % |
 
-Además, `npm run e2e` recorre la aplicación compilada en Chrome: menú → taller con el anexo aprobado, edición por elementos sobre la pista (puntos y crestas en 2D, E que solo mueve la recta final, agregar y borrar con deshacer), franja de fuerza g y pin del loop circular con correcciones verificadas, lanzador y frenos de ajuste, subida por cadena, estimación, optimizador (aplicar y deshacer), recorrido guiado de la primera visita, menú vertical del punto que no tapa otras manijas, pasajeros y tren de varios carros, informe y PDF, carga bajo demanda (también con descargas fallidas) y teléfono. Una prueba de equivalencia (24 casos capturados antes del modelo por elementos, a 1e-9) garantiza que las configuraciones viejas dan lo mismo. Y en la librería: pureza (el estado de entrada congelado no se modifica), determinismo (dos ejecuciones idénticas), geometría (longitud `2π·R_ref`, altura `h_L`, radios en cima y base, continuidad de posición y ángulo en cada unión, `ρ_c = w²/(6h_c)`), validación de configuración (todos los rangos, enumerados, forma del loop, puntos personalizados), criterios (cada código de incumplimiento con su registro completo), dictamen, CSV, recomendaciones, optimizador (mejora verificada a dt 0,01 s, valores por defecto, rangos del anexo, presupuesto, factibilidad desde un diseño rechazado, qué limita) y los 12 escenarios de referencia con su dictamen esperado.
+Además, `npm run e2e` recorre la aplicación compilada en Chrome: menú → taller con el anexo aprobado, edición por elementos sobre la pista (puntos y crestas en 2D, E que solo mueve la recta final, agregar y borrar con deshacer), franja de fuerza g y pin del loop circular con correcciones verificadas, lanzador y frenos de ajuste, subida por cadena, estimación, optimizador (aplicar y deshacer), recorrido guiado de la primera visita, menú vertical del punto que no tapa otras manijas, pasajeros y tren de varios carros, el informe en pantalla y sus descargas (PDF de varias páginas, página web, impresión del documento, ZIP con todo, gráficas a 1600 × 900 en cualquier ventana, avisos y «Reintentar» sin red), carga bajo demanda (también con descargas fallidas) y teléfono. Una prueba de equivalencia (24 casos capturados antes del modelo por elementos, a 1e-9) garantiza que las configuraciones viejas dan lo mismo. Y en la librería: pureza (el estado de entrada congelado no se modifica), determinismo (dos ejecuciones idénticas), geometría (longitud `2π·R_ref`, altura `h_L`, radios en cima y base, continuidad de posición y ángulo en cada unión, `ρ_c = w²/(6h_c)`), validación de configuración (todos los rangos, enumerados, forma del loop, puntos personalizados), criterios (cada código de incumplimiento con su registro completo), dictamen, CSV, recomendaciones, optimizador (mejora verificada a dt 0,01 s, valores por defecto, rangos del anexo, presupuesto, factibilidad desde un diseño rechazado, qué limita) y los 12 escenarios de referencia con su dictamen esperado.
 
 La cobertura puede medirse mediante `npm run test:coverage`; su porcentaje debe tomarse del informe generado en la versión del código que se entregue.
 
@@ -354,12 +355,27 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
 5. **Escala real y escena.** Tren, pasajeros, vía, soportes, estación (30 m al final de la zona de frenado) y feria se dibujan a escala real; cuando el tren mide menos de 12 px, un halo con flecha lo señala sin agrandarlo. La subida por cadena es una sola vía del suelo hasta A, y A es su cima: la siguen los rieles, la cadena y sus eslabones, los soportes, el motor y los carros que todavía están detrás de A.
 6. **Cámara.** El encuadre va del pie de la subida a F; se acerca con la rueda, con dos dedos o con los botones y se desplaza arrastrando el fondo. Doble clic fuera de la vía vuelve al encuadre, y hay un modo para seguir al tren. Al soltar una manija la vista no cambia mientras el trazado siga entrando en ella. La reproducción (reproducir, volver a A, saltar al final, línea de tiempo, velocidad) flota sobre el lienzo.
 7. **Telemetría plegable** (Chart.js, ejes con unidades): lecturas de rapidez, fuerza g, energía y tramo, y una gráfica en tiempo real elegible entre siete magnitudes, o las siete a la vez. El eje horizontal puede ser tiempo o posición, con marcadores A–F, tramos e incumplimientos.
-8. **Informe de certificación** imprimible («Imprimir o guardar PDF»). El menú «Descargar» del dictamen ofrece los datos de cada instante en CSV (resolución completa, igual que `npm run headless`), el dictamen en JSON (con la vía) y el PDF.
+8. **Informe de certificación**, un documento propio y no una captura de la pantalla:
+   - **Contenido:** ficha (diseño, fecha y hora de emisión, tren, masa total, criterios y autores), cinco indicadores y nueve secciones numeradas: resultado, gráficas, puntos de la pista, extremos, frenado, tramos, energía, parámetros y método. Las tres figuras (fuerza g, rapidez y energías) se dibujan a 1600 × 900.
+   - **En pantalla:** se ve como una hoja.
+   - **PDF:** «Descargar PDF» baja un A4 de varias páginas, con encabezado y pie numerados; las tablas repiten su encabezado en cada página.
+   - **Página web:** se descarga como un archivo autónomo.
+   - **Imprimir:** «Imprimir…» (o Ctrl+P con el informe abierto) imprime ese documento, no la ventana del taller.
+   - **Descargas:** el menú «Descargar» es el mismo en el dictamen y en el informe:
+     - informe en PDF y como página web;
+     - datos de cada instante en CSV (resolución completa, igual que `npm run headless`);
+     - dictamen en JSON (con la vía);
+     - las siete gráficas en PNG dentro de un ZIP;
+     - todo junto en un ZIP.
+
+     Cada gráfica también se descarga sola a 1600 × 900, mida lo que mida la ventana. Mientras se prepara una descarga, un aviso lo dice; si falla (por ejemplo, sin red), el aviso ofrece «Reintentar».
 9. **Recursos.**
    - El lienzo se redibuja solo cuando algo cambia, y el historial y las gráficas se publican a ≤ 10 Hz durante la reproducción.
    - El menú solo trae su propio código. Mientras se mira el menú, el taller baja en segundo plano. Cuando el taller ya está a la vista, se precargan en reposo:
      - las gráficas (Chart.js registra solo líneas, escala lineal, leyenda y tooltip);
      - el informe, la guía, el editor de pasajeros y el popover de correcciones.
+
+     El motor del PDF (pdfmake con la fuente Roboto, dos scripts aparte) se precarga al abrir el Dictamen, así el PDF sale enseguida y también sin red. fflate se descarga al armar el primer ZIP.
 
      Así abren al instante y siguen andando si después se corta la red. Cada pieza trae sus estilos dentro de su JS. Si una descarga falla, la app lo dice y ofrece «Reintentar»; si el que no llega es el taller, «Recargar la página».
    - El menú usa un logo WebP de 512 px y un video MP4 de fondo con póster. Con movimiento reducido queda solo el póster.
@@ -368,9 +384,11 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
 
    | | Antes del rediseño | Ahora |
    |---|---|---|
-   | JS + CSS que baja el menú | 178,5 KB (todo) | 30,9 KB |
-   | Al entrar al taller (escritorio, con telemetría y el worker de auditoría) | +10,4 KB (solo el worker) | +175,2 KB |
-   | Precarga en reposo (informe, guía, pasajeros, correcciones) | — | +23,6 KB |
+   | JS + CSS que baja el menú | 178,5 KB (todo) | 30,5 KB |
+   | Al entrar al taller (escritorio, con telemetría y el worker de auditoría) | +10,4 KB (solo el worker) | +202,0 KB |
+   | Precarga en reposo (informe, guía, pasajeros, correcciones) | — | +22,7 KB |
+   | Al abrir el Dictamen (motor del PDF: pdfmake y Roboto) | — | +760,6 KB |
+   | Al armar el primer ZIP (fflate) | — | +12,2 KB |
    | Imágenes y video del menú | 2,7 MB (PNG de 2 MB + GIF de 712 KB) | 216 KB |
 
    CPU del hilo principal (métricas de Chrome por CDP, 1440 × 900). Antes se midió en el servidor de desarrollo; ahora da lo mismo en desarrollo y en el build de producción:
@@ -380,7 +398,7 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
    | En reposo en el taller | 22,7 % | 0 % |
    | Reproduciendo | 47,9 % | ≈ 30 % |
 
-![Informe de certificación con puntos críticos y extremos del recorrido](docs/img/reporte.png)
+![Informe de certificación en pantalla: ficha, indicadores, secciones numeradas y figuras](docs/img/reporte.png)
 
 ## 8. Supuestos, dominio de validez y decisiones numéricas
 
