@@ -3,11 +3,13 @@
  * delantero está en s y el carro i en s − i·d. Cada carro tiene su peso, su
  * normal (y por lo tanto su fuerza g y su rodadura) y recibe las fuerzas de
  * la zona en la que está; el aire actúa una vez, sobre el tren. Los carros
- * que todavía están detrás de A van por la rampa de la subida (o esperan en
- * el andén si no hay subida), y mientras alguno está en la cadena el tren no
- * baja de la rapidez de la cadena: la cadena lo sostiene y tira.
+ * que todavía están detrás de A van por la subida, con la curvatura de sus
+ * empalmes (o esperan en el andén si no hay subida), y mientras alguno está
+ * en la cadena el tren no baja de la rapidez de la cadena: la cadena lo
+ * sostiene y tira.
  */
 import { geometryAt } from "../track/geometry.js";
+import { buildLift, liftGeometryAt } from "../track/lift.js";
 import { REST_SPEED_EPSILON } from "../constants.js";
 import { boosterForce } from "./booster.js";
 import {
@@ -33,25 +35,15 @@ import {
  */
 
 /**
- * Geometría de un carro. Detrás de A (s < 0) va por la rampa recta de la
- * subida, con su ángulo, o por el andén horizontal a la altura de A.
+ * Geometría de un carro. Detrás de A (s < 0) va por la subida, con la
+ * curvatura de sus empalmes, o por el andén horizontal a la altura de A.
  * @param {any} track
- * @param {import("../config.js").SimulationConfig} config
+ * @param {import("../config.js").SimulationConfig} _config
  * @param {number} distance
  */
-function carGeometry(track, config, distance) {
+function carGeometry(track, _config, distance) {
   if (distance >= 0) return geometryAt(track, distance);
-
-  const behind = -distance;
-  const a = geometryAt(track, 0);
-  const lift = track.lift;
-
-  if (!lift) return { x: a.x - behind, y: a.y, angle: 0, curvature: 0, kind: "platform", section: "Estación", segmentIndex: -1 };
-
-  const y = a.y - behind * Math.sin(lift.angle);
-  // Más allá del pie de la rampa, el tramo de embarque a nivel del suelo.
-  if (y <= 0) return { x: a.x - behind * Math.cos(lift.angle), y: 0, angle: 0, curvature: 0, kind: "lift", section: "Subida", segmentIndex: -1 };
-  return { x: a.x - behind * Math.cos(lift.angle), y, angle: lift.angle, curvature: 0, kind: "lift", section: "Subida", segmentIndex: -1 };
+  return liftGeometryAt(buildLift(track), -distance);
 }
 
 /**

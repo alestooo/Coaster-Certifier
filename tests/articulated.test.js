@@ -4,6 +4,8 @@ import { energyRows } from "../src/lib/report-text.ts";
 import { loadProfile } from "../src/lib/load-profile.ts";
 import { estimateRide, findScenario } from "../src/physics/index.js";
 import { mapTemplate } from "../src/game/maps.ts";
+import { trainForces } from "../src/physics/dynamics/train.js";
+import { buildLift, liftGeometryAt, normalForce, loadFactor } from "../src/physics/index.js";
 
 /** Trazado del anexo con N carros (masa total 600 kg). */
 const annex = (cars, extra = {}) => resolveConfig({ mapId: "reference", mass: 600, trainCars: cars, ...extra });
@@ -18,6 +20,19 @@ describe("Tren articulado", () => {
     expect(single.verdict.summary.maxLoad.value).toBe(particle.verdict.summary.maxLoad.value);
   });
 
+  test("un carro detrás de A va por el empalme de la cima, con su curvatura", () => {
+    const config = annex(2);
+    const track = buildTrack(config);
+    const speed = 6;
+    const { cars } = trainForces(track, config, config.carSpacing - 1, speed);
+    const crest = liftGeometryAt(buildLift(track), 1);
+    const mass = config.mass / 2;
+
+    expect(crest.curvature).toBeLessThan(0);
+    expect(cars[1].y).toBeCloseTo(crest.y, 9);
+    expect(cars[1].load).toBeCloseTo(loadFactor(normalForce(mass, config.gravity, crest.angle, crest.curvature, speed), mass, config.gravity), 9);
+  });
+
   test("con dos carros la diferencia de fuerza g máxima es chica", () => {
     const particle = runSimulation(annex(1)).verdict.summary.maxLoad.value;
     const two = runSimulation(annex(2)).verdict.summary.maxLoad.value;
@@ -26,7 +41,8 @@ describe("Tren articulado", () => {
   });
 
   test("con seis carros la fuerza g cambia a lo largo del tren: el delantero es el más cargado en la base del loop", () => {
-    const run = runSimulation(annex(6, { initialSpeed: 2 }));
+    // Con v₀ = 2 m/s el último carro cruza la cima curva de la subida con n < 0: las ruedas anti-levantamiento lo retienen.
+    const run = runSimulation(annex(6, { initialSpeed: 2, contactModel: "safety-wheels" }));
     const peak = index => Math.max(...run.history.map(state => state.cars[index].load));
 
     expect(run.final.status).toBe("finished");
@@ -92,7 +108,8 @@ describe("Tren articulado", () => {
   });
 
   test("el trabajo de la cadena va aparte: no se cuenta como energía de lanzadores", () => {
-    const config = resolveConfig({ ...mapTemplate("reference"), mass: 1071, trainCars: 2 });
+    // Con dos carros, el de atrás arranca en la cima curva y casi no frena al tren: con cuatro, dos van por la rampa y la cadena trabaja.
+    const config = resolveConfig({ ...mapTemplate("reference"), mass: 2142, trainCars: 4 });
     const run = runSimulation(config);
     const summary = run.verdict.summary;
 
