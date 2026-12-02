@@ -4,7 +4,7 @@
 ┌──────────────────────────── Interfaz (Svelte 5) ─────────────────────────────┐
 │ screens/Menu ··· screens/Workshop  (taller de una sola pantalla)             │
 │   lib/design-session.svelte.ts   borrador, commit ≤ 120 ms, deshacer, masas  │
-│     ├─ lib/simulation-runner     reproducción (historial a ≤ 10 Hz)          │
+│     ├─ lib/playback        reproducción: cabezal sobre la auditoría          │
 │     └─ lib/live-audit ─────────► ui/audit.worker.js (Web Worker)             │
 │   components/ui/  controles comunes (ParamSlider, SliderField, NumberField,  │
 │     Select, Segmented, Tabs, Disclosure, Dialog, ActionMenu, Button, ...     │
@@ -12,7 +12,7 @@
 │   components/workshop/                                                       │
 │     ├─ WorkshopBar + TemplatePicker   trazados, escenarios, dictamen         │
 │     ├─ Stage ──────────────────► ui/renderer/* (Canvas 2D, bajo demanda)     │
-│     │    ├─ (subida) ──────────► ui/renderer/lift (una polilínea hasta A)    │
+│     │    ├─ (subida, tren) ─► physics: railGeometryAt · trainPose            │
 │     │    ├─ HandleLayer ───────► lib/handles (A, v₀ y F, en metros)          │
 │     │    ├─ LoadLegend · franja ► lib/load-profile (fuerza g por tramo)      │
 │     │    │    └─ PointLegend ──► lib/point-legend (qué es cada letra A–F)    │
@@ -27,9 +27,10 @@
 └──────────────────────────────────────────┬───────────────────────────────────┘
                                            ▼
 ┌──────────────────────── Librería de física (src/physics) ────────────────────┐
-│ config ─► track/{elements,layouts,builder,hermite,loop,line,geometry}        │
-│        ─► dynamics/{kinematics,forces,energy,booster,lift,train} ─► estimate │
-│        ─► integration/{rk4,step}   ─► evaluation/{criteria,summary,verdict}  │
+│ config ─► track/{elements,layouts,builder,hermite,loop,line,geometry,lift}   │
+│        ─► dynamics/{kinematics,forces,energy,booster,lift,train,train-pose}  │
+│        ─► integration/{rk4,step} ─► evaluation/{criteria,summary,verdict,    │
+│           car-fit} ─► history ─► estimate                                    │
 │        ─► run.js  ─► export/csv.js ─► recommendations/* ─► optimization/*    │
 │        ─► scenarios.js                                                       │
 └──────────────────────────────────────────┬───────────────────────────────────┘
@@ -55,13 +56,16 @@ campo del panel ─────────────────┐          
    DesignSession.patch / setTrack(borrador) ──► preview = buildTrack(borrador)  (pista y manijas al instante)
                                  │ ≤ 120 ms
                                  ▼
-                resolveConfig ──► buildTrack ──válido──► runner.apply + LiveAudit ──► audit.worker: runSimulation
+                resolveConfig ──► buildTrack ──válido──► session.config + LiveAudit ──► audit.worker: runSimulation
                                  │ inválido                                                   │
                                  └─► mensaje junto al campo; se conserva el último válido     ▼
                                                                         buildAudit (lenguaje claro)
          deshacer / rehacer (design-history, un paso por gesto)                     │
                                                                                     ▼
                          píldora de dictamen · panel de la parte · VerdictPanel · ReportDialog · CSV/JSON
+
+auditoría vigente (su clave = la configuración) ──► Playback (cabezal t) ──► stateAt(historial, trazado, t)
+   ──► Stage (tren con trainPose, estela) · PlaybackPill · TelemetryDrawer (lecturas y cabezal de las gráficas, ≤ 10 Hz al reproducir)
 
 createFrameLoop: requestAnimationFrame solo mientras se reproduce, se arrastra o se anima la cámara;
 cualquier otro cambio pide un único cuadro ─► renderSimulation(canvas, escena) ─► Camera
@@ -75,11 +79,12 @@ cualquier otro cambio pide un único cuadro ─► renderSimulation(canvas, esce
 - **Loop en lágrima parametrizado por (h_L, R)**: reproduce los parámetros del anexo y permite demostrar numéricamente que un loop circular siempre supera 5 g (Tabla 5 del anexo: 6,6 g) mientras una lágrima de igual altura aprueba.
 - **Colina construida a partir de (h_c, ρ_c)**: el radio en la cresta es exacto (`ρ_c = w²/6h_c`), por lo que `n_D = 1 − v_D²/(g·ρ_c)` se puede comprobar analíticamente.
 - **Dos reglas de contacto**: «siempre apoyado» (`N > 0`, plan del Avance 1) y «ruedas anti-levantamiento» (anexo: `N` puede ser negativa fuera del loop, `n ≥ −1 g`).
-- **Auditoría en vivo en lugar de «Aplicar»**: un recorrido completo tarda 30–45 ms, así que cada cambio se simula entero en un Web Worker (solo uno en curso; los cambios intermedios se descartan). El dictamen, el informe y las exportaciones salen siempre del recorrido completo, no de lo que alcanzó a reproducir la animación.
+- **Auditoría en vivo en lugar de «Aplicar»**: un recorrido completo tarda 30–45 ms, así que cada cambio se simula entero en un Web Worker (solo uno en curso; los cambios intermedios se descartan). El dictamen, el informe y las exportaciones salen siempre del recorrido completo.
+- **Reproductor sobre la auditoría** (`lib/playback.svelte.ts`, `lib/playback-state.ts`): la reproducción no vuelve a simular; recorre el historial que ya calculó la auditoría, como un video. El cabezal es un instante (s) que avanza con el reloj por la velocidad elegida (a lo sumo 0,05 s de tiempo real por cuadro), y `stateAt` interpola entre las dos muestras que lo rodean (búsqueda binaria con `timeIndex`; la posición, el ángulo y la curvatura salen de la geometría). Así hay una sola fuente de verdad, las gráficas tienen el recorrido completo desde el principio, y se puede ir a cualquier punto, saltar al final o repetir. Su fuente es la auditoría cuya clave es la configuración vigente: mientras el diseño cambia no hay qué reproducir («Auditando…») y se muestra el tren parado en A. Las gráficas dibujan lo que falta tenue recortando cada curva en el cabezal dentro del plugin de anotaciones, así mover el cabezal solo redibuja (con `update` en cada movimiento, siete gráficas no entraban en un cuadro).
 - **Trazado por elementos** (`track/elements.js`): la geometría es una lista de elementos en metros (`start`, `point` con loop opcional, `hill`, `end`) que se compila a los nodos que ya usaba el constructor. Una configuración sin `track` se traduce con las fórmulas de antes (`legacyElements`), y una prueba de equivalencia contra un fixture capturado antes del cambio (24 casos, a 1e-9) garantiza que los escenarios, los JSON y el CSV de `npm run headless` dan lo mismo. Cada tramo construido sabe a qué elemento pertenece (`section.element`): así un clic en la vía elige el elemento y las correcciones apuntan al loop o la colina que falla.
 - **Edición sobre el lienzo con manijas DOM**: A, v₀ y F tienen una manija de un solo grado de libertad (`lib/handles.ts`); los elementos, manijas libres en 2D (puntos y crestas) o de un eje (cima y radio del loop, radio de la cresta, E), todas de `lib/track-edit.ts`. Las ediciones son funciones puras sobre la lista: cada una devuelve una lista nueva y, si la geometría no se puede construir, busca por bisección el último valor construible y explica por qué. Son botones (los de un eje, con `role="slider"`), así que se enfocan, se mueven con el teclado y se prueban con Playwright sin pruebas de impacto en el canvas. Mover E solo cambia la x del final: el resto del trazado queda igual. Agregar, borrar o poner un loop es un paso de deshacer propio (`setTrack(…, { step: true })`).
 - **Tramos con función** (fase 7): el aire es una fuerza más (`−½·ρ·C_dA·v²`); el lanzador (`min(m·a_máx, P/v)`) y los frenos de ajuste (`−c·v`) son elementos rectos y horizontales, y el trazado construido expone sus `zones`. El vector de estado suma el trabajo de entrada (`[s, v, E_dis, W_entrada]`) y el balance pasa a `E_m + E_dis = E₀ + W_entrada`. Los bordes de zona son eventos en los dos sentidos y el paso que llega a uno se integra con la fuerza del lado donde está el tren, así el lanzador y los frenos siguen sus soluciones analíticas (pruebas a < 1e-4). La subida por cadena es una propiedad de A (`start.lift`): no cambia el recorrido evaluado, pero da su potencia y su dibujo; sin subida, el primer tramo puede ir en plano.
-- **Tren articulado** (`dynamics/train.js`, fase 8): con `trainCars > 1`, `calculateForces` suma las fuerzas de cada carro (s − i·d), con su normal, su zona y su fuerza g; los criterios usan el peor carro y la zona de frenado se integra con RK4 (frenos solo sobre los carros que entraron). Los carros detrás de A van por la rampa de la subida, y la cadena sostiene al tren a v_c mientras tenga carros enganchados (su trabajo entra al balance). Con un carro, el camino es exactamente el de la partícula.
+- **Tren articulado** (`dynamics/train.js`, fase 8): con `trainCars > 1`, `calculateForces` suma las fuerzas de cada carro (s − i·d), con su normal, su zona y su fuerza g; los criterios usan el peor carro y la zona de frenado se integra con RK4 (frenos solo sobre los carros que entraron). Los carros detrás de A van por la subida (su cima curva y la rampa), y la cadena sostiene al tren a v_c mientras tenga carros enganchados (su trabajo entra al balance). Con un carro, el camino es exactamente el de la partícula.
 - **Optimizador** (`optimization/`, fase 8): generador puro como el de las correcciones (`variables` con sus rangos y la Tabla 2, `objectives`, `search` con factibilidad, semillas, coordenadas con sección áurea y verificación, `limit` que prueba un paso más para decir qué frena la mejora). `lib/generator-job` lo corre en un Worker o, si no hay, en el hilo principal de a pedazos.
 - **Estimador** (`estimate/`, fase 8): función pura sobre una corrida auditada (recorrido, tiempos y capacidad, fuerza g, energía, estructura) con supuestos editables; el panel «Estimación» la llama con la masa del tren del taller.
 - **Cámara quieta al editar** (`lib/view-fit.ts`): al soltar una manija la vista no cambia mientras el trazado siga entrando en ella (`needsReframe`); si ya no entra, o si después se abre un panel y el trazado queda afuera, se vuelve a encuadrar.
@@ -97,6 +102,7 @@ cualquier otro cambio pide un único cuadro ─► renderSimulation(canvas, esce
 - **Sistema de diseño**: los colores, tipos, espacios, radios y alturas de control son tokens (`src/styles/tokens.css`); los componentes no llevan colores sueltos salvo el arte (avatares, miniaturas, paleta de piel y pelo). Cada tipo de control existe una sola vez en `components/ui/` con su lógica pura en `lib/ui/`, y `tests/ui-architecture.test.js` impide que vuelvan los `<select>` nativos, los campos `type=number`, los glifos de texto y los colores hexadecimales. Las gráficas leen sus colores y su fuente de los mismos tokens (`ui/charts/chart-theme.js`).
 - **Números con coma**: todo número que se muestra pasa por `formatNumber` (coma decimal y espacio de miles; `formatSigned` agrega el signo «−»), y todo campo lo lee con `parseDecimal`, que acepta coma o punto. Lo ilegible no cambia el diseño.
 - **Escala real**: el tren, los pasajeros (cabeza de 0,23 m, 0,9 m del asiento a la coronilla), la vía, la estación (30 m al final de la zona de frenado) y la feria se dibujan con `camera.scale`, sin mínimos en píxeles. Solo las capas de información (franja de fuerza g, estela, pines) tienen tamaño fijo en pantalla, y rieles y larguero un piso de 1 px para que la vía no desaparezca en el teléfono. Si el tren mide menos de 12 px, un halo con flecha lo señala sin agrandarlo. El suelo dibujado queda 1 m bajo la vía: la vía a nivel apoya en zapatas y el andén queda a la altura del riel.
-- **Una sola subida hasta A** (`ui/renderer/lift.js`): una polilínea del suelo hasta A, con un empalme de hasta 2,5 m de radio que no sube más de 0,3 m sobre A. La usan los rieles, la cadena, los trinquetes, los eslabones (a 2 m/s), los soportes, la casa de máquinas, el despeje de los árboles, el encuadre y los carros que todavía están detrás de A.
+- **Una sola subida hasta A** (`physics/track/lift.js`): la geometría es de la librería, con cuatro piezas tangentes (embarque, empalme cóncavo del pie, rampa y empalme convexo de la cima, de radio `min(0,3/(1 − cos θ_A), 50)` m, que no sobresale más de 0,3 m sobre A). La usan la física, para los carros que todavía no pasaron A (que sienten la curvatura de la cima), y el dibujo (`ui/renderer/lift.js` la guarda como polilínea): rieles, cadena, trinquetes, eslabones (a 2 m/s), soportes, casa de máquinas, despeje de los árboles, encuadre y carros.
+- **Pose rígida para dibujar el tren** (`physics/dynamics/train-pose.js`): la física separa los carros una distancia d sobre la vía; el dibujo resuelve la pose rígida equivalente (los dos ejes de cada carro sobre el riel, barras de enganche de largo fijo entre articulaciones sobre el chasis) con raíces por secante y bisección. La diferencia con la física está acotada y medida (`MAX_POSE_DRIFT_M` = 10,7 cm en el anexo). En curvas más cerradas que el carro se usa la pose más próxima, sin saltos, y `carFitCheck` lo avisa en el Dictamen.
 - **Recursos livianos**: Chart.js registra solo lo que usan las gráficas (líneas, escala lineal, leyenda y tooltip). El menú usa un logo WebP de 512 px y un video MP4 con póster en lugar del PNG de 2 MB y el GIF de 712 KB. `tests/assets.test.js` impide que lo que descarga el menú vuelva a pasar de 300 KB.
 - **Recomendaciones verificadas**: las alternativas se calculan con la física del fallo (energía, curvatura, frenado) y luego se comprueban simulando el recorrido completo; nunca se ofrece una sin verificar. Cada escenario de referencia que falla recibe al menos una (prueba en `tests/engine.test.js`).

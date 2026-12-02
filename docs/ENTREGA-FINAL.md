@@ -32,8 +32,8 @@ Requiere Node.js ≥ 18.17. Sin motores físicos de terceros: la librería vive 
 ## 5. Qué entrega
 
 - **Librería de física propia:**
-  - trazado por elementos en metros (puntos con loop en lágrima, colinas con ρ_c exacto, lanzadores LSM, frenos de ajuste, subida por cadena);
-  - partícula o tren articulado de N carros con el peor carro en los criterios;
+  - trazado por elementos en metros (puntos con loop en lágrima, colinas con ρ_c exacto, lanzadores LSM, frenos de ajuste, subida por cadena con empalmes, cuya cima sienten los carros que todavía no pasaron A);
+  - partícula o tren articulado de N carros con el peor carro en los criterios, dibujado con su pose rígida (diferencia con la física medida: hasta 10,7 cm) y con aviso de radio mínimo para carros de 2,8 m;
   - fricción de Coulomb, aire cuadrático, frenos de estación y resorte con amortiguador;
   - RK4 con subpaso de 1 ms y localización de eventos por bisección;
   - balance E_m + E_dis = E₀ + W_entrada.
@@ -44,7 +44,8 @@ Requiere Node.js ≥ 18.17. Sin motores físicos de terceros: la librería vive 
 - **Taller web:**
   - edición libre sobre la pista (cualquier trazado, en 2D, con deshacer);
   - auditoría en vivo con dictamen, franja de fuerza g sobre la vía y correcciones verificadas por simulación;
-  - siete gráficas en tiempo real con ejes y unidades;
+  - reproducción del recorrido auditado como un video (desde cualquier punto, con el teclado, saltar al final y repetir);
+  - siete gráficas con ejes y unidades, con el recorrido completo: lo recorrido sólido, lo que falta tenue y el cabezal;
   - estimador de capacidad, energía y estructura;
   - optimizador con objetivo y valores elegibles (rangos de la Tabla 2), resultado verificado como pista fantasma y qué limita la mejora;
   - informe de certificación en PDF de varias páginas, página web, CSV, JSON, gráficas y ZIP.
