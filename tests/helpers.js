@@ -64,3 +64,25 @@ export function deepFreeze(value) {
 
   return value;
 }
+
+/**
+ * Resultado de auditoría como el que arma `LiveAudit`: la configuración
+ * resuelta, el dictamen, el estado final, el historial muestreado y el
+ * informe en lenguaje claro.
+ * @param {Record<string, unknown>} input
+ */
+export async function auditResultFor(input) {
+  const { resolveConfig } = await import("../src/physics/index.js");
+  const { sampleHistory } = await import("../src/lib/sampling.ts");
+  const { buildAudit } = await import("../src/lib/audit.ts");
+  const config = resolveConfig(input);
+  const run = runSimulation(config);
+  return {
+    key: JSON.stringify(config),
+    config,
+    verdict: run.verdict,
+    final: run.final,
+    history: sampleHistory(run.history),
+    report: buildAudit(run.verdict, config)
+  };
+}
