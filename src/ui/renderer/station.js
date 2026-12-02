@@ -3,7 +3,8 @@ import { box, circle, hash } from "./draw.js";
 import { drawPerson } from "./scenery.js";
 import { drawRails } from "./track.js";
 import { formatNumber } from "../format.ts";
-import { liftHeightAt, liftLength, pointFromBase, LIFT_LEAD_IN_M } from "./lift.js";
+import { liftHeightAt, liftLength, pointFromBase } from "./lift.js";
+import { LIFT_LEAD_IN_M } from "../../physics/constants.js";
 import { stationSpan } from "./camera.js";
 
 /**

@@ -2,13 +2,12 @@ import { describe, test, expect } from "vitest";
 import { buildTrack, resolveConfig } from "../src/physics/index.js";
 import { geometryAt } from "../src/physics/track/geometry.js";
 import { findScenario } from "../src/physics/scenarios.js";
-import { liftPath, pointOnLift, liftHeightAt, LIFT_RUN_PER_RISE } from "../src/ui/renderer/lift.js";
+import { liftPath, pointOnLift, liftHeightAt, liftLength } from "../src/ui/renderer/lift.js";
+import { buildLift, liftGeometryAt, LIFT_LEAD_IN_M, LIFT_MAX_CREST_RISE_M } from "../src/physics/index.js";
 import { createCamera } from "../src/ui/renderer/camera.js";
 import { cartPlacements } from "../src/ui/renderer/train.js";
 import { MAPS } from "../src/game/maps.ts";
 
-/** Pico máximo del empalme sobre A (m). */
-const MAX_FILLET_RISE_M = 0.35;
 
 const TRACKS = [
   ...MAPS.filter(map => map.available).map(map => [map.name, map.template]),
@@ -37,17 +36,26 @@ describe("Subida única hasta A", () => {
 
     expect(last.x).toBeCloseTo(a.x, 9);
     expect(last.y).toBeCloseTo(a.y, 9);
-    expect(path.crest).toEqual(last);
-    expect(Math.max(...path.points.map(point => point.y))).toBeLessThanOrEqual(a.y + MAX_FILLET_RISE_M);
+    expect(path.crest.x).toBeCloseTo(last.x, 9);
+    expect(path.crest.y).toBeCloseTo(last.y, 9);
+    expect(Math.max(...path.points.map(point => point.y))).toBeLessThanOrEqual(a.y + LIFT_MAX_CREST_RISE_M + 1e-9);
     expect(path.points[0].y).toBe(0);
     expect(path.base).toEqual(path.points[0]);
   });
 
-  test("la rampa conserva su pendiente: 1,35 m de avance por metro de altura", () => {
-    const path = liftPath(TRACKS[0][1]);
-    const [, foot, next] = path.points;
+  test.each(TRACKS)("el dibujo de la subida es la subida de la física (%s)", (_, track) => {
+    const path = liftPath(track);
+    const lift = buildLift(track);
 
-    expect((next.x - foot.x) / (next.y - foot.y)).toBeCloseTo(LIFT_RUN_PER_RISE, 6);
+    expect(path.geometry).toBe(lift);
+    expect(path.chain).toBe(lift.kind === "chain");
+    for (let behind = 0; behind <= lift.length + 3; behind += 0.37) {
+      const drawn = pointOnLift(path, behind);
+      const physical = liftGeometryAt(lift, behind);
+      expect(drawn).toEqual(physical);
+      if (behind <= lift.length) expect(distanceToPolyline(path.points, physical), `a ${behind.toFixed(2)} m de A`).toBeLessThan(0.001);
+    }
+    expect(liftLength(path)).toBe(lift.length);
   });
 
   test("los carros detrás de A quedan sobre la subida", () => {
@@ -81,15 +89,15 @@ describe("Subida única hasta A", () => {
     const path = liftPath(TRACKS[0][1]);
 
     expect(path.foot.y).toBe(0);
-    expect(path.foot.x - path.base.x).toBeGreaterThanOrEqual(13);
-    expect(path.points[1]).toEqual(path.foot);
+    expect(path.foot.x - path.base.x).toBe(LIFT_LEAD_IN_M);
+    expect(LIFT_LEAD_IN_M).toBeGreaterThanOrEqual(13);
+    for (const point of path.points.filter(candidate => candidate.x <= path.foot.x)) expect(point.y).toBe(0);
   });
 
   test("pointOnLift parte de A con la dirección de la subida y sigue por el suelo más allá de la base", () => {
     const path = liftPath(TRACKS[0][1]);
     const atA = pointOnLift(path, 0);
-    const length = path.points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - path.points[index].x, point.y - path.points[index].y), 0);
-    const beyond = pointOnLift(path, length + 5);
+    const beyond = pointOnLift(path, liftLength(path) + 5);
 
     expect(atA.x).toBeCloseTo(path.crest.x, 9);
     expect(atA.y).toBeCloseTo(path.crest.y, 9);
@@ -104,6 +112,6 @@ describe("Subida única hasta A", () => {
     expect(liftHeightAt(path, path.base.x - 1)).toBe(0);
     expect(liftHeightAt(path, path.crest.x)).toBeCloseTo(path.crest.y, 6);
     expect(liftHeightAt(path, middle)).toBeGreaterThan(0);
-    expect(liftHeightAt(path, middle)).toBeLessThan(path.crest.y + MAX_FILLET_RISE_M);
+    expect(liftHeightAt(path, middle)).toBeLessThan(path.crest.y + LIFT_MAX_CREST_RISE_M);
   });
 });

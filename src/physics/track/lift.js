@@ -25,6 +25,9 @@ import {
 /** Iteraciones de bisección para hallar la abscisa sobre la subida. */
 const HEIGHT_ITERATIONS = 60;
 
+/** Flecha máxima entre la polilínea dibujada y los arcos de la subida (m). */
+const POLYLINE_SAG_M = 0.0005;
+
 /**
  * @typedef {{x: number, y: number}} Point
  * @typedef {{start: Point, from: number, angle: number, curvature: number, length: number}} LiftPiece
@@ -240,17 +243,27 @@ export function railGeometryAt(track, distance) {
 }
 
 /**
- * Puntos de la subida, de la base a A, cada `step` metros (A incluida).
+ * Puntos de la subida, de la base a A (A incluida): cada `step` metros como
+ * mucho, y más juntos en los empalmes para que la polilínea no se aparte de
+ * los arcos más de POLYLINE_SAG_M.
  * @param {Lift} lift
  * @param {number} [step]
  * @returns {Point[]}
  */
 export function liftPolyline(lift, step = 0.25) {
-  const count = Math.max(1, Math.ceil(lift.length / step));
-  return Array.from({ length: count + 1 }, (_, index) => {
-    const point = liftGeometryAt(lift, lift.length - Math.min(lift.length, index * step));
-    return { x: point.x, y: point.y };
-  });
+  /** @type {Point[]} */
+  const points = [];
+  for (const piece of lift.pieces) {
+    const spacing = piece.curvature === 0 ? step : Math.min(step, Math.sqrt((8 * POLYLINE_SAG_M) / Math.abs(piece.curvature)));
+    const count = Math.max(1, Math.ceil(piece.length / spacing));
+    for (let index = 0; index < count; index++) {
+      const shift = displacement(piece.angle, piece.curvature, (piece.length * index) / count);
+      points.push({ x: piece.start.x + shift.x, y: piece.start.y + shift.y });
+    }
+  }
+  const end = liftGeometryAt(lift, 0);
+  points.push({ x: end.x, y: end.y });
+  return points;
 }
 
 /**
