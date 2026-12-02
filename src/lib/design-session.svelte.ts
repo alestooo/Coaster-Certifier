@@ -1,14 +1,15 @@
 /**
  * Sesión de diseño del taller.
  *
- * Reúne el borrador editable, la validación, la simulación interactiva,
- * la auditoría en vivo y el historial de deshacer. Cada cambio pausa la
- * reproducción, se valida y se audita tras una breve espera (los arrastres
- * se agrupan); un valor inválido nunca reemplaza al último diseño válido.
+ * Reúne el borrador editable, la validación, la auditoría en vivo, la
+ * reproducción del recorrido auditado y el historial de deshacer. Cada
+ * cambio pausa la reproducción, se valida y se audita tras una breve espera
+ * (los arrastres se agrupan); un valor inválido nunca reemplaza al último
+ * diseño válido. Al cambiar el diseño, el cabezal vuelve a A.
  */
 import { resolveConfig, buildTrack, ConfigError, DEFAULT_CONFIG, mergeConfigPatch, copyElement } from "../physics/index.js";
 import { mapTemplate } from "../game/maps";
-import { SimulationRunner } from "./simulation-runner.svelte";
+import { Playback, type PlaybackSource } from "./playback.svelte";
 import { LiveAudit } from "./live-audit.svelte";
 import { createHistory, record, undo, redo, canUndo, canRedo, type DesignHistory } from "./design-history";
 import { friendlyConfigMessage } from "./field-definitions";
@@ -73,8 +74,19 @@ function geometryDefaults(): Partial<SimulationConfig> {
 }
 
 export class DesignSession {
-  readonly runner: SimulationRunner;
   readonly audit = new LiveAudit();
+
+  /** Diseño vigente: el último válido, el que se audita y se reproduce. */
+  config = $state.raw<SimulationConfig>(resolveConfig());
+  track = $state.raw<Track>(buildTrack(this.config));
+
+  /** El recorrido auditado del diseño vigente; null mientras se audita o si la auditoría falló. */
+  #playbackSource = $derived.by((): PlaybackSource | null => {
+    const result = this.audit.result;
+    return result && result.key === JSON.stringify(this.config) ? { history: result.history, track: this.track } : null;
+  });
+
+  readonly playback = new Playback(() => this.#playbackSource);
 
   draft = $state.raw<SimulationConfig>(resolveConfig());
   cartMass = $state(CART_MASS);
@@ -112,11 +124,12 @@ export class DesignSession {
 
   constructor(config: ConfigInput, passengers: readonly Passenger[]) {
     this.passengers = copyPassengers(passengers);
-    this.runner = new SimulationRunner({ ...config, mass: this.#totalMass() });
-    this.draft = copyConfig(this.runner.config);
-    this.#lastValid = this.#snapshot(this.runner.config);
+    this.config = resolveConfig({ ...config, mass: this.#totalMass() });
+    this.track = buildTrack(this.config);
+    this.draft = copyConfig(this.config);
+    this.#lastValid = this.#snapshot(this.config);
     this.#history = createHistory(this.#lastValid);
-    this.#requestAudit(this.runner.config);
+    this.#requestAudit(this.config);
   }
 
   get masses(): number[] {
@@ -142,7 +155,7 @@ export class DesignSession {
    * el cambio se aplica sobre el último diseño válido en lugar de bloquearse.
    */
   patch(partial: Partial<SimulationConfig>, options: { discardInvalid?: boolean } = {}): void {
-    this.runner.pause();
+    this.playback.pause();
 
     if (options.discardInvalid && this.errorMessage) {
       this.cartMass = this.#lastValid.cartMass;
@@ -196,7 +209,7 @@ export class DesignSession {
    */
   loadTemplate(mapId: MapId): void {
     this.#flushPending();
-    this.runner.pause();
+    this.playback.pause();
     // Cada trazado carga su propio diseño (el de su miniatura): el del anexo, con los valores del anexo.
     this.draft = copyConfig(resolveConfig(mergeConfigPatch(this.draft, { ...geometryDefaults(), ...mapTemplate(mapId), mapId })));
     this.#commitAndRecord();
@@ -205,7 +218,7 @@ export class DesignSession {
   /** Carga un escenario de referencia de la librería con las masas por defecto. */
   loadScenario(id: ScenarioId): void {
     this.#flushPending();
-    this.runner.pause();
+    this.playback.pause();
     this.draft = copyConfig(resolveConfig(scenarioConfig(id)));
     this.cartMass = CART_MASS;
     this.passengers = this.passengers.map(passenger => ({ ...passenger, mass: DEFAULT_PASSENGER_MASS }));
@@ -214,33 +227,33 @@ export class DesignSession {
 
   applyRecommendation(next: SimulationConfig): void {
     this.#flushPending();
-    this.runner.pause();
+    this.playback.pause();
     this.draft = copyConfig(next);
     this.#commitAndRecord();
   }
 
   /** Elige la cantidad de carros (entero entre 1 y MAX_TRAIN_CARS). */
   setTrainCars(value: number): void {
-    this.runner.pause();
+    this.playback.pause();
     this.trainCars = Number.isFinite(value) ? Math.min(MAX_TRAIN_CARS, Math.max(1, Math.round(value))) : 1;
     this.#scheduleCommit();
   }
 
   setCartMass(value: number): void {
-    this.runner.pause();
+    this.playback.pause();
     this.cartMass = value;
     this.#scheduleCommit();
   }
 
   setPassengerMass(index: number, value: number): void {
-    this.runner.pause();
+    this.playback.pause();
     this.passengers = this.passengers.map((passenger, position) => (position === index ? { ...passenger, mass: value } : passenger));
     this.#scheduleCommit();
   }
 
   /** Reemplaza a los pasajeros (cantidad, avatares y masas). */
   setPassengers(passengers: readonly Passenger[]): void {
-    this.runner.pause();
+    this.playback.pause();
     this.passengers = copyPassengers(passengers);
     this.#scheduleCommit();
   }
@@ -311,13 +324,15 @@ export class DesignSession {
       this.#assertMasses();
 
       const next = resolveConfig({ ...this.draft, mass: this.#totalMass(), trainCars: this.cartCount });
-      buildTrack(next);
+      const track = buildTrack(next);
 
       this.errorField = "";
       this.errorMessage = "";
 
-      if (JSON.stringify(next) !== JSON.stringify(this.runner.config)) {
-        this.runner.apply(next);
+      if (JSON.stringify(next) !== JSON.stringify(this.config)) {
+        this.config = next;
+        this.track = track;
+        this.playback.reset();
       }
 
       this.#lastValid = this.#snapshot(next);
@@ -380,7 +395,7 @@ export class DesignSession {
   }
 
   #restore(design: Design): void {
-    this.runner.pause();
+    this.playback.pause();
     this.draft = copyConfig(design.config);
     this.cartMass = design.cartMass;
     this.passengers = copyPassengers(design.passengers);

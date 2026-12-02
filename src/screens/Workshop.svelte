@@ -167,7 +167,7 @@
     return openLazyDialog("guide", guideModule, () => guide);
   }
 
-  let runner = $derived(session.runner);
+  let playback = $derived(session.playback);
   let result = $derived(session.audit.result);
 
   /** Aviso de la descarga en curso o de la última que falló (con «Reintentar»). */
@@ -192,7 +192,7 @@
   });
   let report = $derived(result?.report ?? null);
   let passengerSummary = $derived(
-    `${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${formatNumber(runner.config.mass, 0)} kg`
+    `${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${formatNumber(session.config.mass, 0)} kg`
   );
   let selectionGroup = $derived(FIELD_GROUPS.find(group => group.id === selectedArea));
 
@@ -200,7 +200,7 @@
    * Configuración con su trazado por elementos (el borrador, o la vigente mientras se vuelve a derivar) y la
    * masa real del tren: la del borrador no sigue a los pasajeros (se suma recién al simular).
    */
-  let elementConfig = $derived({ ...(session.draft.track ? session.draft : runner.config), mass: runner.config.mass, trainCars: runner.config.trainCars });
+  let elementConfig = $derived({ ...(session.draft.track ? session.draft : session.config), mass: session.config.mass, trainCars: session.config.trainCars });
 
   // Un elemento que ya no existe (otro recorrido, elemento borrado o deshecho) deja de estar elegido.
   $effect(() => {
@@ -269,13 +269,14 @@
 
   // Empezar a reproducir también lo cierra; que la reproducción termine, no.
   $effect(() => {
-    if (runner.running) untrack(dropIssue);
+    if (playback.playing) untrack(dropIssue);
   });
 
-  // Si la reproducción termina en un incumplimiento, el pin avisa dónde.
+  // Si la reproducción llega al final de un recorrido rechazado, el pin avisa dónde.
   $effect(() => {
-    const status = runner.state.status;
-    if (!endedRejected(status)) return;
+    if (playback.endings === 0) return;
+    const status = untrack(() => (playback.ready ? result?.final.status : undefined));
+    if (!status || !endedRejected(status)) return;
 
     untrack(() => {
       ping = true;
@@ -405,7 +406,7 @@
 
     if (event.key === " " && !typing && (event.target === document.body || event.target instanceof HTMLCanvasElement)) {
       event.preventDefault();
-      runner.toggle();
+      playback.toggle();
       return;
     }
 
@@ -451,7 +452,7 @@
       invalid={!!session.errorMessage}
       {panel}
       onHome={() => {
-        runner.pause();
+        playback.pause();
         onHome();
       }}
       onTemplate={chooseTemplate}
@@ -497,7 +498,7 @@
   </div>
 
   <div class="telemetry-area">
-    <TelemetryDrawer {runner} bind:open={telemetryOpen} />
+    <TelemetryDrawer {playback} result={playback.ready ? result : null} config={session.config} track={session.track} bind:open={telemetryOpen} />
   </div>
 
   {#if panel}
@@ -540,8 +541,8 @@
             onOpenReport={openReport}
             downloads={exporter.items}
             onWatch={() => {
-              runner.reset();
-              runner.start();
+              playback.toStart();
+              playback.play();
             }}
             onOptimize={() => openPanel("optimize")}
           />
@@ -575,7 +576,7 @@
       {:else if panel === "passengers"}
         <SidePanel
           title={PANEL_TITLES.passengers}
-          subtitle={`${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${session.cartCount} ${session.cartCount === 1 ? "carrito" : "carritos"} · ${formatNumber(runner.config.mass, 0)} kg`}
+          subtitle={`${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${session.cartCount} ${session.cartCount === 1 ? "carrito" : "carritos"} · ${formatNumber(session.config.mass, 0)} kg`}
           onClose={closePanel}
         >
           <!-- El editor de avatares se carga recién cuando se abre el panel. -->

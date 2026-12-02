@@ -23,7 +23,7 @@
   import { nearestTrackPoint, areaAtDistance, areaBounds, elementAtDistance } from "../../lib/track-hit";
   import { focusRanges, elementRanges } from "../../lib/track-focus";
   import { needsReframe } from "../../lib/view-fit";
-  import { geometryAt, buildTrack } from "../../physics/index.js";
+  import { geometryAt, buildTrack, createInitialState } from "../../physics/index.js";
   import { loadProfile, ribbonRuns } from "../../lib/load-profile";
   import type { AuditResult } from "../../lib/live-audit.svelte";
   import type { SimulationConfig, Track } from "../../lib/types";
@@ -141,8 +141,8 @@
    */
   let keptFromFit = false;
 
-  let runner = $derived(session.runner);
-  let live = $derived(!runner.running && session.preview ? session.preview : { config: runner.config, track: runner.track });
+  let playback = $derived(session.playback);
+  let live = $derived(!playback.playing && session.preview ? session.preview : { config: session.config, track: session.track });
 
   // Un aviso de «no se puede agregar» vale hasta que el trazado cambia.
   $effect(() => {
@@ -163,7 +163,7 @@
   // Las letras van en las manijas; durante la reproducción las manijas se ocultan y quedan solo las letras.
   let markers = $derived(
     live.track.markers
-      .filter(marker => runner.running || !handleLetters.has(marker.label))
+      .filter(marker => playback.playing || !handleLetters.has(marker.label))
       .map(marker => {
         const point = geometryAt(live.track, marker.distance);
         return { label: marker.label, x: point.x, y: point.y };
@@ -215,9 +215,13 @@
     return auditCurrent ? result : null;
   }
   let profile = $derived(result ? loadProfile(result.history, buildTrack(result.config)) : []);
+  /** El tren en el cabezal si el recorrido auditado es el que se ve; si no, parado en A. */
+  let trainState = $derived((auditCurrent ? playback.viewState : null) ?? createInitialState(live.config));
+  /** La estela del recorrido auditado hasta el cabezal. */
+  let trail = $derived(auditCurrent && result ? trailUntil(result.history, playback.time) : []);
   let ribbon = $derived(showRibbon && auditCurrent && result ? ribbonRuns(profile, live.track, live.config) : []);
   let probe = $derived.by(() => {
-    if (!hover || !result || !auditCurrent || runner.running || dragging || panning) return null;
+    if (!hover || !result || !auditCurrent || playback.playing || dragging || panning) return null;
 
     const readout = probeAt(result.history, live.track, hover.distance);
     const stopped = stoppedByViolation(result.final.status) && hover.distance > result.final.distance;
@@ -237,20 +241,20 @@
   let reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   $effect(() => {
-    void [live, runner.viewState, runner.history, passengers, issues, focus, view, ribbon, ghostTrack];
+    void [live, trainState, trail, passengers, issues, focus, view, ribbon, ghostTrack];
     loop?.invalidate();
   });
 
   $effect(() => {
     // Se lee antes de usar `loop`: con `loop?.` el argumento no se evaluaría y el efecto
     // quedaría sin dependencias mientras el bucle aún no existe.
-    const active = runner.running || animating || dragging;
+    const active = playback.playing || animating || dragging;
     loop?.setActive(active);
   });
 
   onMount(() => {
     loop = createFrameLoop(draw);
-    loop.setActive(runner.running || animating || dragging);
+    loop.setActive(playback.playing || animating || dragging);
     loop.invalidate();
 
     const resize = new ResizeObserver(() => loop?.invalidate());
@@ -267,15 +271,15 @@
   });
 
   function draw(elapsed: number) {
-    runner.tick(elapsed);
+    playback.tick(elapsed);
     if (animation) stepAnimation(performance.now());
 
     const used = renderSimulation(canvas, {
-      state: runner.viewState,
+      state: trainState,
       config: live.config,
       track: live.track,
       passengers,
-      history: trailUntil(runner.history, runner.scrubIndex === null ? null : (runner.history[runner.scrubIndex]?.time ?? null)),
+      history: trail,
       camera: view,
       // Mientras la escala cambia en cada cuadro (animación o pellizco), no se cachea una capa por cuadro.
       options: animating || pinch || wheeling ? { ...options, cacheWorld: false } : options,
@@ -307,7 +311,7 @@
   /** Pose de una vista pedida, resolviendo los centros por defecto. */
   function poseFor(target: CameraView): Pose {
     const probe = createCamera(camera?.width ?? canvas.clientWidth, camera?.height ?? canvas.clientHeight, {
-      state: runner.viewState,
+      state: trainState,
       track: live.track,
       camera: target
     });
@@ -666,7 +670,7 @@
     }
 
     // Se queda donde está, con la escala expresada como zoom del nuevo encuadre.
-    const fitScale = createCamera(camera.width, camera.height, { state: runner.viewState, track: live.track, camera: FIT_VIEW }).fitScale;
+    const fitScale = createCamera(camera.width, camera.height, { state: trainState, track: live.track, camera: FIT_VIEW }).fitScale;
     const zoom = camera.scale / fitScale;
     const kept: CameraView = {
       mode: "fit",
@@ -742,7 +746,7 @@
       {handles}
       {markers}
       {selectedArea}
-      hidden={runner.running}
+      hidden={playback.playing}
       config={live.config}
       {onDragState}
       onPatch={patch => session.patch(patch, { discardInvalid: true })}
@@ -754,7 +758,7 @@
       handles={trackHandles}
       config={live.config}
       selected={selectedElement}
-      hidden={runner.running}
+      hidden={playback.playing}
       {onDragState}
       onTrack={(track, step) => session.setTrack(track, { step })}
       onSelect={onSelectElement}
@@ -764,7 +768,7 @@
 
   {#if camera}
     <div class="pins">
-      <IssuePins {camera} issues={auditCurrent ? issues : []} hidden={runner.running || dragging} {openIssue} {ping} onOpen={onOpenIssue} />
+      <IssuePins {camera} issues={auditCurrent ? issues : []} hidden={playback.playing || dragging} {openIssue} {ping} onOpen={onOpenIssue} />
     </div>
   {/if}
 
@@ -819,7 +823,7 @@
   </div>
 
   <div class="overlay bottom-left" data-tour="playback">
-    <PlaybackPill {runner} />
+    <PlaybackPill {playback} />
   </div>
 
   <div class="overlay bottom-right">

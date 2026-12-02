@@ -1,21 +1,18 @@
 <script lang="ts">
   import { Play, Pause, RotateCcw, FastForward } from "lucide-svelte";
-  import { PLAYBACK_SPEEDS, type SimulationRunner, type PlaybackSpeed } from "../../lib/simulation-runner.svelte";
+  import { PLAYBACK_SPEEDS, type Playback, type PlaybackSpeed } from "../../lib/playback.svelte";
   import { formatNumber } from "../../ui/format";
   import IconButton from "../ui/IconButton.svelte";
 
-  let { runner }: { runner: SimulationRunner } = $props();
+  let { playback }: { playback: Playback } = $props();
 
   const SPEED_LABELS: Record<number, string> = { 0.25: "¼×", 0.5: "½×", 1: "1×", 2: "2×", 4: "4×" };
 
-  let lastIndex = $derived(Math.max(0, runner.history.length - 1));
-  let scrubValue = $derived(runner.scrubIndex ?? lastIndex);
-  let view = $derived(runner.viewState);
-  let canPlay = $derived(runner.running || !runner.isFinished);
+  let view = $derived(playback.viewState);
 
   function cycleSpeed() {
-    const index = PLAYBACK_SPEEDS.indexOf(runner.playbackSpeed);
-    runner.playbackSpeed = PLAYBACK_SPEEDS[(index + 1) % PLAYBACK_SPEEDS.length] as PlaybackSpeed;
+    const index = PLAYBACK_SPEEDS.indexOf(playback.speed);
+    playback.speed = PLAYBACK_SPEEDS[(index + 1) % PLAYBACK_SPEEDS.length] as PlaybackSpeed;
   }
 </script>
 
@@ -23,34 +20,34 @@
   <button
     type="button"
     class="play"
-    disabled={!canPlay}
-    aria-label={runner.running ? "Pausar" : "Reproducir"}
-    title={runner.running ? "Pausar (espacio)" : "Reproducir (espacio)"}
-    onclick={() => runner.toggle()}
+    disabled={!playback.ready}
+    aria-label={playback.playing ? "Pausar" : "Reproducir"}
+    title={playback.playing ? "Pausar (espacio)" : "Reproducir (espacio)"}
+    onclick={() => playback.toggle()}
   >
-    {#if runner.running}<Pause size={18} />{:else}<Play size={18} />{/if}
+    {#if playback.playing}<Pause size={18} />{:else}<Play size={18} />{/if}
   </button>
 
-  <IconButton label="Volver al punto A" icon={RotateCcw} onclick={() => runner.reset()} />
-  <IconButton label="Saltar al final" icon={FastForward} disabled={runner.isFinished} onclick={() => runner.runToEnd()} />
+  <IconButton label="Volver al punto A" icon={RotateCcw} onclick={() => playback.toStart()} />
+  <IconButton label="Saltar al final" icon={FastForward} disabled={!playback.ready || playback.atEnd} onclick={() => playback.toEnd()} />
 
   <label class="timeline">
     <span class="visually-hidden">Línea de tiempo del recorrido</span>
     <input
       type="range"
       min="0"
-      max={lastIndex}
-      step="1"
-      value={scrubValue}
-      disabled={runner.history.length < 2}
-      oninput={event => runner.scrubTo((event.currentTarget as HTMLInputElement).valueAsNumber)}
+      max={playback.duration}
+      step="any"
+      value={playback.time}
+      disabled={!playback.ready}
+      oninput={event => playback.seek((event.currentTarget as HTMLInputElement).valueAsNumber)}
     />
   </label>
 
-  <span class="time" title={view.section}>t = {formatNumber(view.time, 1)} s</span>
+  <span class="time" title={view?.section ?? ""}>t = {formatNumber(playback.time, 1)} s</span>
 
-  <button type="button" class="speed" aria-label={`Velocidad de reproducción: ${SPEED_LABELS[runner.playbackSpeed]}`} title="Velocidad de reproducción" onclick={cycleSpeed}>
-    {SPEED_LABELS[runner.playbackSpeed]}
+  <button type="button" class="speed" aria-label={`Velocidad de reproducción: ${SPEED_LABELS[playback.speed]}`} title="Velocidad de reproducción" onclick={cycleSpeed}>
+    {SPEED_LABELS[playback.speed]}
   </button>
 </div>
 

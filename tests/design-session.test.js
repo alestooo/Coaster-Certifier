@@ -28,12 +28,12 @@ describe("Sesión de diseño", () => {
   test("un cambio se simula tras 120 ms", () => {
     // Act
     session.patch({ brakingLength: 30 });
-    const before = session.runner.config.brakingLength;
+    const before = session.config.brakingLength;
     vi.advanceTimersByTime(AFTER_COMMIT_MS);
 
     // Assert
     expect(before).toBe(DEFAULT_CONFIG.brakingLength);
-    expect(session.runner.config.brakingLength).toBe(30);
+    expect(session.config.brakingLength).toBe(30);
   });
 
   test("un valor fuera de rango deja el último diseño válido y explica el error", () => {
@@ -44,7 +44,7 @@ describe("Sesión de diseño", () => {
     // Assert
     expect(session.errorField).toBe("loopHeight");
     expect(session.errorMessage).toMatch(/Altura del loop/);
-    expect(session.runner.config.loopHeight).toBe(DEFAULT_CONFIG.loopHeight);
+    expect(session.config.loopHeight).toBe(DEFAULT_CONFIG.loopHeight);
   });
 
   test("varios cambios seguidos se deshacen en un solo paso", () => {
@@ -59,23 +59,23 @@ describe("Sesión de diseño", () => {
     session.undo();
 
     // Assert
-    expect(session.runner.config.brakingLength).toBe(DEFAULT_CONFIG.brakingLength);
+    expect(session.config.brakingLength).toBe(DEFAULT_CONFIG.brakingLength);
     expect(session.canRedo).toBe(true);
   });
 
   test("loadTemplate cambia el recorrido, conserva las masas y se puede deshacer", () => {
     // Arrange
-    const massBefore = session.runner.config.mass;
+    const massBefore = session.config.mass;
 
     // Act
     session.loadTemplate("loop");
-    const afterLoad = session.runner.config.mapId;
+    const afterLoad = session.config.mapId;
     session.undo();
 
     // Assert
     expect(afterLoad).toBe("loop");
-    expect(session.runner.config.mass).toBe(massBefore);
-    expect(session.runner.config.mapId).toBe("reference");
+    expect(session.config.mass).toBe(massBefore);
+    expect(session.config.mapId).toBe("reference");
   });
 
   test("el trazado del anexo se carga con los valores del anexo", () => {
@@ -87,7 +87,7 @@ describe("Sesión de diseño", () => {
     session.loadTemplate("reference");
 
     // Assert
-    expect(session.runner.config).toMatchObject({
+    expect(session.config).toMatchObject({
       mapId: "reference",
       initialHeight: 30,
       trackWidth: 320,
@@ -100,7 +100,7 @@ describe("Sesión de diseño", () => {
   });
 
   test("la masa total suma carritos y pasajeros", () => {
-    expect(session.runner.config.mass).toBe(calculateTotalMass([createPassenger(1), createPassenger(2)]));
+    expect(session.config.mass).toBe(calculateTotalMass([createPassenger(1), createPassenger(2)]));
   });
 
   test("cambiar la cantidad de pasajeros ajusta masas y carritos", () => {
@@ -113,7 +113,7 @@ describe("Sesión de diseño", () => {
 
     // Assert
     expect(session.masses).toHaveLength(3);
-    expect(session.runner.config.mass).toBe(calculateTotalMass(three));
+    expect(session.config.mass).toBe(calculateTotalMass(three));
   });
 
   test("se pueden elegir más carros que los que piden los pasajeros: los vacíos suman su masa y se deshace", () => {
@@ -123,11 +123,11 @@ describe("Sesión de diseño", () => {
 
     // Assert
     expect(session.cartCount).toBe(5);
-    expect(session.runner.config.trainCars).toBe(5);
-    expect(session.runner.config.mass).toBe(5 * CART_MASS + session.masses.reduce((sum, mass) => sum + mass, 0));
+    expect(session.config.trainCars).toBe(5);
+    expect(session.config.mass).toBe(5 * CART_MASS + session.masses.reduce((sum, mass) => sum + mass, 0));
 
     session.undo();
-    expect(session.runner.config.trainCars).toBe(1);
+    expect(session.config.trainCars).toBe(1);
   });
 
   test("los pasajeros nunca quedan sin asiento: con más pasajeros el tren crece aunque se haya elegido menos", () => {
@@ -136,7 +136,7 @@ describe("Sesión de diseño", () => {
     vi.advanceTimersByTime(AFTER_COMMIT_MS);
 
     expect(session.cartCount).toBe(2);
-    expect(session.runner.config.trainCars).toBe(2);
+    expect(session.config.trainCars).toBe(2);
   });
 
   test("la cantidad de carros elegida se recorta al rango del taller", () => {
@@ -160,7 +160,7 @@ describe("Sesión de diseño", () => {
     expect(valid.config.brakingLength).toBe(30);
     expect(valid.track.endX - valid.track.brakeX).toBeCloseTo(30, 9);
     expect(invalid).toBeNull();
-    expect(session.runner.config.brakingLength).toBe(DEFAULT_CONFIG.brakingLength);
+    expect(session.config.brakingLength).toBe(DEFAULT_CONFIG.brakingLength);
   });
 
   test("un gesto con pausas largas cuenta como un solo paso de deshacer", () => {
@@ -176,7 +176,7 @@ describe("Sesión de diseño", () => {
     session.undo();
 
     // Assert
-    expect(session.runner.config.brakingLength).toBe(DEFAULT_CONFIG.brakingLength);
+    expect(session.config.brakingLength).toBe(DEFAULT_CONFIG.brakingLength);
   });
 
   test("dos gestos seguidos, aunque estén a menos de 600 ms, son dos pasos", () => {
@@ -193,12 +193,12 @@ describe("Sesión de diseño", () => {
     session.undo();
 
     // Assert
-    expect(session.runner.config.brakingLength).toBe(70);
+    expect(session.config.brakingLength).toBe(70);
   });
 
   test("dos cambios discretos del trazado (agregar y borrar) seguidos son dos pasos de deshacer", () => {
     // Arrange: agregar un punto y enseguida borrarlo, a menos de 600 ms.
-    const original = session.runner.config.track;
+    const original = session.config.track;
     const added = [...original.slice(0, -1), { type: "point", x: original.at(-1).x - 6, y: 0 }, original.at(-1)];
     session.setTrack(added, { step: true });
     vi.advanceTimersByTime(50);
@@ -208,9 +208,9 @@ describe("Sesión de diseño", () => {
     session.undo();
 
     // Assert
-    expect(session.runner.config.track).toHaveLength(original.length + 1);
+    expect(session.config.track).toHaveLength(original.length + 1);
     session.undo();
-    expect(session.runner.config.track).toHaveLength(original.length);
+    expect(session.config.track).toHaveLength(original.length);
   });
 
   test("una manija descarta un valor inválido de otro campo en lugar de quedar bloqueada", () => {
@@ -226,8 +226,71 @@ describe("Sesión de diseño", () => {
     // Assert
     expect(blocked).toBe("maxLoad");
     expect(session.errorField).toBe("");
-    expect(session.runner.config.brakingLength).toBe(60);
-    expect(session.runner.config.maxLoad).toBe(DEFAULT_CONFIG.maxLoad);
+    expect(session.config.brakingLength).toBe(60);
+    expect(session.config.maxLoad).toBe(DEFAULT_CONFIG.maxLoad);
+  });
+
+  describe("reproducción", () => {
+    /** Espera a que el auditor (en el hilo principal: Node no tiene Worker) entregue el recorrido del diseño vigente. */
+    const audited = () => vi.waitFor(() => expect(session.playback.ready).toBe(true));
+
+    /** Reproduce un poco, para que el cabezal no esté en A. */
+    async function playing() {
+      await audited();
+      session.playback.play();
+      session.playback.tick(0.05);
+      expect(session.playback.time).toBeGreaterThan(0);
+    }
+
+    test("el reproductor recorre la auditoría del diseño vigente", async () => {
+      await audited();
+
+      expect(session.playback.duration).toBe(session.audit.result.history.at(-1).time);
+      expect(session.playback.viewState.distance).toBe(0);
+    });
+
+    test("cambiar el diseño mientras se reproduce vuelve el cabezal a A y pausa", async () => {
+      await playing();
+
+      session.patch({ brakingLength: 30 });
+      expect(session.playback.playing).toBe(false);
+      vi.advanceTimersByTime(AFTER_COMMIT_MS);
+
+      expect(session.playback.time).toBe(0);
+    });
+
+    test("deshacer mientras se reproduce también vuelve el cabezal a A y pausa", async () => {
+      session.patch({ brakingLength: 30 });
+      vi.advanceTimersByTime(AFTER_SETTLE_MS);
+      await playing();
+
+      session.undo();
+
+      expect(session.config.brakingLength).toBe(DEFAULT_CONFIG.brakingLength);
+      expect(session.playback.playing).toBe(false);
+      expect(session.playback.time).toBe(0);
+    });
+
+    test("cargar un escenario mientras se reproduce también vuelve el cabezal a A y pausa", async () => {
+      await playing();
+
+      session.loadScenario("circular-loop");
+
+      expect(session.playback.playing).toBe(false);
+      expect(session.playback.time).toBe(0);
+    });
+
+    test("mientras el diseño se audita, el reproductor no está listo", async () => {
+      await audited();
+
+      session.patch({ brakingLength: 30 });
+      vi.advanceTimersByTime(AFTER_COMMIT_MS);
+
+      expect(session.playback.ready).toBe(false);
+      expect(session.playback.viewState).toBeNull();
+      await audited();
+      expect(JSON.parse(session.audit.result.key).brakingLength).toBe(30);
+    });
   });
 
   test("con una masa inválida no hay vista previa", () => {
@@ -240,7 +303,7 @@ describe("Sesión de diseño", () => {
 
   test("los pasajeros de un diseño auditado no cambian aunque después se edite uno con una masa inválida", () => {
     // Arrange
-    const audited = JSON.stringify(session.runner.config);
+    const audited = JSON.stringify(session.config);
     const masses = session.passengers.map(passenger => passenger.mass);
 
     // Act
@@ -254,12 +317,12 @@ describe("Sesión de diseño", () => {
 
   test("cada diseño auditado recuerda sus propios pasajeros", () => {
     // Arrange
-    const first = JSON.stringify(session.runner.config);
+    const first = JSON.stringify(session.config);
 
     // Act
     session.setPassengers([1, 2, 3].map(id => createPassenger(id)));
     vi.advanceTimersByTime(AFTER_COMMIT_MS);
-    const second = JSON.stringify(session.runner.config);
+    const second = JSON.stringify(session.config);
 
     // Assert
     expect(second).not.toBe(first);

@@ -110,18 +110,23 @@ describe("Estado del recorrido en cualquier instante", () => {
     });
   });
 
-  test("con 30 000 muestras, 10 000 consultas tardan menos de 50 ms", () => {
-    const long = Array.from({ length: 30000 }, (_, index) => ({ ...annexRun.history[index % annexRun.history.length], time: index * 0.001 }));
-    const query = call => stateAt(long, track, ((call * 7919) % 30000) * 0.001 + 0.0004);
-    // Calentamiento y la mejor de 5 rondas: se mide la consulta en régimen (una por cuadro), no el compilador
-    // ni la carga de los otros procesos de la suite.
-    for (let call = 0; call < 1000; call++) query(call);
-    const rounds = Array.from({ length: 5 }, () => {
+  test("consultar no recorre el historial: con 30 000 muestras cuesta casi lo mismo que con 300", () => {
+    const build = length => Array.from({ length }, (_, index) => ({ ...annexRun.history[index % annexRun.history.length], time: index * 0.001 }));
+    const [long, short] = [build(30000), build(300)];
+    const CALLS = 5000;
+    const timeOf = history => {
       const started = performance.now();
-      for (let call = 0; call < 10000; call++) query(call);
+      for (let call = 0; call < CALLS; call++) stateAt(history, track, ((call * 7919) % history.length) * 0.001 + 0.0004);
       return performance.now() - started;
-    });
+    };
+    // Calentamiento y rondas alternadas: la carga de los otros procesos de la suite afecta a los dos por igual.
+    timeOf(long);
+    timeOf(short);
+    const rounds = Array.from({ length: 5 }, () => [timeOf(long), timeOf(short)]);
+    const best = column => Math.min(...rounds.map(round => round[column]));
 
-    expect(Math.min(...rounds)).toBeLessThan(50);
+    expect(best(0)).toBeLessThan(3 * best(1));
+    // Y cada consulta cabe de sobra en un cuadro (16 ms): en reposo tarda unos 2,5 µs.
+    expect((best(0) / CALLS) * 1000).toBeLessThan(50);
   });
 });

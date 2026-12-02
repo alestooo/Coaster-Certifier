@@ -8,15 +8,23 @@
   import { workshopParts } from "../../lib/workshop-parts";
   // Solo las definiciones: Chart.js viaja con ChartCard, que se precarga en reposo o al abrir la telemetría.
   import { CHART_KINDS } from "../../ui/charts/definitions.js";
-  import type { SimulationRunner } from "../../lib/simulation-runner.svelte";
+  import type { Playback } from "../../lib/playback.svelte";
+  import type { AuditResult } from "../../lib/live-audit.svelte";
+  import type { SimulationConfig, Track } from "../../lib/types";
   import { formatNumber } from "../../ui/format";
+  import { createInitialState } from "../../physics/index.js";
 
   interface Props {
-    runner: SimulationRunner;
+    playback: Playback;
+    /** Dictamen del diseño vigente (null mientras se audita). */
+    result: AuditResult | null;
+    /** Diseño vigente: el tren parado en A cuando todavía no hay recorrido. */
+    config: SimulationConfig;
+    track: Track;
     open: boolean;
   }
 
-  let { runner, open = $bindable() }: Props = $props();
+  let { playback, result, config, track, open = $bindable() }: Props = $props();
 
   const J_PER_KJ = 1000;
   const CHART_HEIGHT_PX = 150;
@@ -32,9 +40,11 @@
   let xAxis = $state<"time" | "distance">("time");
   let expanded = $state(false);
 
-  /** Último estado publicado (≤ 10 Hz durante la reproducción) o el instante elegido en la línea de tiempo. */
-  let sample = $derived(runner.scrubIndex !== null ? runner.viewState : (runner.history.at(-1) ?? runner.state));
-  let events = $derived(runner.state.events);
+  let initial = $derived(createInitialState(config));
+  /** El estado en el cabezal o, sin recorrido auditado, el tren parado en A. */
+  let sample = $derived(playback.viewState ?? initial);
+  let history = $derived(result?.history ?? [initial]);
+  let events = $derived(result?.final.events ?? []);
 
   const charts = workshopParts.charts;
   $effect(() => {
@@ -77,10 +87,10 @@
       {:then module}
         {#if module && expanded}
           {#each CHART_KINDS as item (item.id)}
-            <module.default kind={item.id} {xAxis} showMarkers showSections history={runner.history} config={runner.config} track={runner.track} {events} height={CHART_HEIGHT_PX} />
+            <module.default kind={item.id} {xAxis} showMarkers showSections {history} {config} {track} {events} height={CHART_HEIGHT_PX} />
           {/each}
         {:else if module}
-          <module.default {kind} {xAxis} showMarkers showSections history={runner.history} config={runner.config} track={runner.track} {events} height={CHART_HEIGHT_PX} showHead={false} />
+          <module.default {kind} {xAxis} showMarkers showSections {history} {config} {track} {events} height={CHART_HEIGHT_PX} showHead={false} />
         {/if}
       {:catch error}
         <LoadError message="No se pudieron descargar las gráficas." onRetry={() => charts.retry(error)} />
