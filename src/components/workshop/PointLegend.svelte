@@ -2,13 +2,13 @@
   import { pointLegend } from "../../lib/point-legend";
   import type { Track } from "../../lib/types";
 
-  /** Qué significa cada letra A–F del anexo; las que este trazado no tiene, con el motivo. */
+  /** Qué significa cada letra A–F del anexo y los puntos comunes (P2…); los que este trazado no tiene, con el motivo. */
   let { track }: { track: Track } = $props();
 
   let items = $derived(pointLegend(track));
 </script>
 
-<ul class="points" aria-label="Puntos críticos A–F">
+<ul class="points" aria-label="Puntos de la pista">
   {#each items as item (item.letter)}
     <li class:absent={!item.present}>
       <span class="letter" aria-hidden="true">{item.letter}</span>

@@ -7,9 +7,12 @@
   import SidePanel from "../components/workshop/SidePanel.svelte";
   import SelectionPanel from "../components/workshop/SelectionPanel.svelte";
   import ElementPanel from "../components/workshop/ElementPanel.svelte";
+  import ElementActions from "../components/workshop/ElementActions.svelte";
   import LiftControls from "../components/workshop/LiftControls.svelte";
   import EstimatePanel from "../components/workshop/EstimatePanel.svelte";
   import OptimizePanel from "../components/workshop/OptimizePanel.svelte";
+  import Tour from "../components/workshop/Tour.svelte";
+  import { tourSeen, markTourSeen } from "../lib/tour";
   import { designName } from "../lib/report-text";
   import { SEATS_PER_CART } from "../game/passengers";
   import RulesPanel from "../components/workshop/RulesPanel.svelte";
@@ -61,6 +64,25 @@
   /** Problema abierto sobre la pista, corrección en vista previa y aviso al terminar rechazado. */
   let openIssue = $state<number | null>(null);
   let ghost = $state.raw<SimulationConfig | null>(null);
+  /** Recorrido guiado: se ofrece una vez, cuando llega el primer dictamen; después, desde la Guía. */
+  let touring = $state(false);
+  let tourOffered = false;
+  $effect(() => {
+    if (tourOffered || !result) return;
+    tourOffered = true;
+    if (!tourSeen()) untrack(startTour);
+  });
+
+  function startTour() {
+    if (panel !== null) closePanel();
+    touring = true;
+  }
+
+  function closeTour() {
+    markTourSeen();
+    touring = false;
+  }
+
   /** Resultado del optimizador que se previsualiza (solo con su panel abierto). */
   let optimizerGhost = $state.raw<SimulationConfig | null>(null);
   let ping = $state(false);
@@ -487,6 +509,10 @@
             onTrack={track => session.setTrack(track)}
             onGesture={gesture}
           />
+          <!-- En el teléfono no hay lugar para el menú sobre la pista: sus acciones van acá, en la hoja. -->
+          <div class="sheet-actions">
+            <ElementActions config={elementConfig} index={selectedElement} onTrack={(track, step) => session.setTrack(track, { step })} onSelect={selectElement} />
+          </div>
         </SidePanel>
       {:else if panel === "selection" && selectedArea}
         <SidePanel onSheet={height => (sheetHeight = height)} title={selectionGroup?.title ?? PANEL_TITLES.selection} subtitle={selectionGroup?.points ?? ""} onClose={closePanel}>
@@ -576,9 +602,13 @@
 </main>
 
 <!-- La guía y el informe viajan aparte (ver lib/workshop-parts). -->
+{#if touring}
+  <Tour onClose={closeTour} />
+{/if}
+
 {#if guideModule.promise}
   {#await guideModule.promise then module}
-    <module.default bind:this={guide} onPreset={id => session.loadScenario(id)} />
+    <module.default bind:this={guide} onPreset={id => session.loadScenario(id)} onTour={startTour} />
   {/await}
 {/if}
 
@@ -697,6 +727,19 @@
         "bar"
         "stage"
         "telemetry";
+    }
+  }
+
+  .sheet-actions {
+    display: none;
+  }
+
+  @media (max-width: 700px) {
+    .sheet-actions {
+      display: block;
+      margin-top: var(--space-3);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--border);
     }
   }
 </style>

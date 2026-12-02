@@ -103,7 +103,7 @@
       </section>
 
       <section>
-        <h2>2. Puntos críticos</h2>
+        <h2>2. Puntos de la pista</h2>
         <div class="table-scroll">
         <table>
           <thead>

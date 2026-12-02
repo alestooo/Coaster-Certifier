@@ -1,16 +1,22 @@
 /**
- * Dónde va la mini barra del punto elegido del personalizado (px del lienzo).
+ * Dónde va el menú vertical del elemento elegido (px del lienzo).
  *
- * Centrada en el punto y sin salir por los costados. En orden de preferencia:
- * arriba de lo más alto (el punto o la cima de su loop); debajo del punto; y,
- * si tampoco entra ahí (loop alto con zoom), arriba del punto aunque tape el loop.
- * `y` es el ancla: la barra queda encima de ella o, con `below`, debajo.
+ * Nunca tapa la caja que ocupa el elemento (el punto, su loop y sus
+ * manijas). Se prueban, en este orden:
+ * - a la derecha;
+ * - a la izquierda;
+ * - arriba de la caja;
+ * - debajo.
+ * Gana el primero que entra en el lienzo sin tapar manijas de otros
+ * elementos; si todos tapan alguna, el que tapa menos. A los costados queda
+ * centrado en el punto. `x` e `y` son la esquina de arriba a la izquierda.
  */
-export interface ToolbarAnchor {
-  x: number;
-  pointY: number;
-  /** Lo más alto del punto: su cima de loop, o el propio punto. */
-  topY: number;
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface Size {
@@ -18,20 +24,49 @@ export interface Size {
   height: number;
 }
 
-/** Margen con los bordes del lienzo y separación con el punto (px). */
+export type MenuSide = "right" | "left" | "above" | "below";
+
+interface Placement {
+  x: number;
+  y: number;
+  side: MenuSide;
+}
+
+/** Margen con los bordes del lienzo y separación con el elemento (px). */
 export const EDGE_MARGIN_PX = 8;
-export const TOOLBAR_GAP_PX = 18;
+export const MENU_GAP_PX = 14;
 
-export function toolbarPlacement(anchor: ToolbarAnchor, toolbar: Size, canvas: Size): { x: number; y: number; below: boolean } {
-  const half = toolbar.width / 2;
-  const x = Math.min(canvas.width - half - EDGE_MARGIN_PX, Math.max(half + EDGE_MARGIN_PX, anchor.x));
-  const fitsAbove = (y: number) => y - TOOLBAR_GAP_PX - toolbar.height >= EDGE_MARGIN_PX;
-  const fitsBelow = (y: number) => y + TOOLBAR_GAP_PX + toolbar.height <= canvas.height - EDGE_MARGIN_PX;
+/** `value` dentro de [min, max]; si no hay lugar, en `min`. */
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-  if (fitsAbove(anchor.topY)) return { x, y: anchor.topY, below: false };
-  if (fitsBelow(anchor.pointY)) return { x, y: anchor.pointY, below: true };
+const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-  // Último recurso: arriba del punto, sin pasar del borde de arriba.
-  const lowest = EDGE_MARGIN_PX + TOOLBAR_GAP_PX + toolbar.height;
-  return { x, y: Math.max(anchor.pointY, lowest), below: false };
+export function menuPlacement(box: Box, pointY: number, menu: Size, canvas: Size, obstacles: readonly Box[] = []): Placement {
+  const sideY = clamp(pointY - menu.height / 2, EDGE_MARGIN_PX, canvas.height - EDGE_MARGIN_PX - menu.height);
+  const centeredX = clamp((box.left + box.right) / 2 - menu.width / 2, EDGE_MARGIN_PX, canvas.width - EDGE_MARGIN_PX - menu.width);
+
+  const candidates: Placement[] = [
+    { x: box.right + MENU_GAP_PX, y: sideY, side: "right" },
+    { x: box.left - MENU_GAP_PX - menu.width, y: sideY, side: "left" },
+    { x: centeredX, y: box.top - MENU_GAP_PX - menu.height, side: "above" },
+    { x: centeredX, y: box.bottom + MENU_GAP_PX, side: "below" }
+  ];
+
+  const fits = (at: Placement) =>
+    at.x >= EDGE_MARGIN_PX && at.x + menu.width <= canvas.width - EDGE_MARGIN_PX && at.y >= EDGE_MARGIN_PX && at.y + menu.height <= canvas.height - EDGE_MARGIN_PX;
+  const covered = (at: Placement) => {
+    const area = { left: at.x, top: at.y, right: at.x + menu.width, bottom: at.y + menu.height };
+    return obstacles.filter(obstacle => overlaps(area, obstacle)).length;
+  };
+
+  const fitting = candidates.filter(fits);
+  if (fitting.length) {
+    // El primero que no tapa nada; si no hay, el que tapa menos (a igual cantidad, el de mayor preferencia).
+    return fitting.reduce((best, at) => (covered(at) < covered(best) ? at : best));
+  }
+
+  // Último recurso (elemento enorme con zoom): arriba o abajo, del lado con más lugar, sin salir del lienzo.
+  return box.top > canvas.height - box.bottom
+    ? { x: centeredX, y: EDGE_MARGIN_PX, side: "above" }
+    : { x: centeredX, y: canvas.height - EDGE_MARGIN_PX - menu.height, side: "below" };
 }

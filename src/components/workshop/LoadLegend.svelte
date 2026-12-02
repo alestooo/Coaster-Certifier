@@ -41,9 +41,9 @@
       {/each}
     </ul>
   {/if}
-  <button type="button" class="points-toggle" aria-label="Puntos A–F" aria-expanded={showPoints} aria-controls="point-legend" title="Qué significa cada letra" onclick={() => (showPoints = !showPoints)}>
+  <button type="button" class="points-toggle" aria-label="Puntos de la pista" aria-expanded={showPoints} aria-controls="point-legend" title="Qué significa cada letra y cada número" onclick={() => (showPoints = !showPoints)}>
     <MapPin size={14} />
-    <span>Puntos A–F</span>
+    <span>Puntos</span>
   </button>
   {#if showPoints}
     <div class="points-card" id="point-legend">

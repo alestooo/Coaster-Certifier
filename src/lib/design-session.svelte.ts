@@ -149,7 +149,7 @@ export class DesignSession {
   }
 
   /**
-   * Reemplaza el trazado por elementos (manijas, mini barra, panel del
+   * Reemplaza el trazado por elementos (manijas, menú del elemento, panel del
    * elemento). Como las manijas, no se bloquea si otro campo quedó inválido.
    * Con `step` (agregar, borrar, poner o quitar un loop) es un paso de
    * deshacer propio aunque llegue enseguida de otro cambio.

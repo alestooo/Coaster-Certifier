@@ -980,6 +980,37 @@ test.describe("Taller de diseño", () => {
     });
   }
 
+  for (const [device, width, height] of [["escritorio", 1440, 900], ["teléfono", 390, 844]] as const) {
+    test(`el menú del punto es vertical y no tapa las manijas de los demás puntos (${device})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openWorkshop(page);
+      await chooseInPicker(page, /^Personalizado Hasta/);
+      await page.getByRole("button", { name: /^Punto 2:/ }).click();
+      await page.getByRole("button", { name: "Agregar loop" }).click();
+      const menu = page.getByRole("toolbar", { name: "Punto 2" });
+      await expect(menu).toHaveAttribute("aria-orientation", "vertical");
+      await page.waitForTimeout(300);
+
+      const box = await menu.boundingBox();
+      if (!box) throw new Error("Sin menú");
+      // Una columna: cada acción debajo de la anterior, alineadas a la izquierda.
+      const first = await menu.getByRole("button", { name: "Agregar punto" }).boundingBox();
+      const second = await menu.getByRole("button", { name: "Agregar colina" }).boundingBox();
+      if (!first || !second) throw new Error("Sin acciones");
+      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
+      expect(Math.abs(second.x - first.x)).toBeLessThan(2);
+      for (const name of [/^Punto 3:/, /^Punto 4:/, /^Cima de la subida A/, /^Inicio de la zona de frenado E/, /^Fin de la zona de frenado/]) {
+        const target = name.source.startsWith("^Punto") ? page.getByRole("button", { name }) : handle(page, name);
+        if (!(await target.isVisible())) continue;
+        const at = await center(target);
+        const inside = at.x > box.x && at.x < box.x + box.width && at.y > box.y && at.y < box.y + box.height;
+        expect(inside, `el menú tapa ${name}`).toBe(false);
+      }
+      // En el teléfono, el menú va dentro de la hoja del panel (no flota sobre la pista).
+      if (device === "teléfono") await expect(page.locator("aside.side").getByRole("toolbar", { name: "Punto 2" })).toBeVisible();
+    });
+  }
+
   test("Personalizado: en el teléfono la mini barra entra completa en el lienzo", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkshop(page);
@@ -1235,9 +1266,10 @@ test.describe("Taller de diseño", () => {
     // B va en la manija del punto del loop; la insignia aparece solo cuando las manijas se ocultan.
     await expect(page.getByRole("button", { name: /^Punto 2:/ })).toHaveAttribute("title", /^B: Entrada al loop/);
 
-    await page.getByRole("button", { name: "Puntos A–F" }).click();
-    const legend = page.getByRole("list", { name: "Puntos críticos A–F" });
-    await expect(legend.getByRole("listitem")).toHaveCount(6);
+    await page.getByRole("button", { name: "Puntos de la pista" }).click();
+    const legend = page.getByRole("list", { name: "Puntos de la pista" });
+    await expect(legend.getByRole("listitem")).toHaveCount(7);
+    await expect(legend).toContainText("este trazado no tiene puntos de paso");
     await expect(legend).toContainText("Inicio de la zona de frenado");
 
     await chooseInPicker(page, /^Bajada simple ¿/);
@@ -1541,3 +1573,38 @@ test.describe("Carga bajo demanda", () => {
     await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toBeVisible();
   });
 });
+
+test.describe("Primera visita", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("aparece el recorrido guiado: siete pasos que resaltan cada parte, no vuelve a aparecer y la Guía lo reabre", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
+
+    const first = page.getByRole("dialog", { name: "La pista" });
+    await expect(first).toBeVisible({ timeout: 15_000 });
+    await expect(first).toContainText("Paso 1 de 7");
+    await expect(page.getByText(/Arrastrá los círculos .* tocá un punto para ver sus opciones/)).toHaveCount(0);
+
+    for (let step = 1; step < 7; step++) await page.getByRole("button", { name: "Siguiente" }).click();
+    const last = page.getByRole("dialog", { name: "Pasajeros y carros" });
+    await expect(last).toContainText("Paso 7 de 7");
+    await expect(last).toContainText("Guía");
+    await page.getByRole("button", { name: "Empezar a diseñar" }).click();
+    await expect(page.getByRole("dialog", { name: "Pasajeros y carros" })).toHaveCount(0);
+
+    // Ya se vio: al volver no aparece.
+    await page.reload();
+    await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
+    await expect(verdict(page)).toContainText(/Aprobado|Rechazado/, { timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
+
+    // Desde la Guía se vuelve a abrir; Esc lo cierra.
+    await page.getByRole("button", { name: "Guía", exact: true }).click();
+    await page.getByRole("button", { name: "Ver el recorrido guiado" }).click();
+    await expect(page.getByRole("dialog", { name: "La pista" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
+  });
+});
+

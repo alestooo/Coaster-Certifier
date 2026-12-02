@@ -125,7 +125,7 @@
       {onGesture}
     />
   {:else}
-    <p class="tip">El loop y el borrado están en la barra que aparece sobre el punto, en la pista.</p>
+    <p class="tip">Agregar a su lado, poner el loop o borrarlo: en el menú del punto (junto al punto en la pista; en el teléfono, acá abajo).</p>
   {/if}
 {:else if element?.type === "hill"}
   {@const hill = element}

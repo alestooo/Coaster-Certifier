@@ -1,8 +1,6 @@
 <script lang="ts">
   import { stoppedByViolation } from "../../lib/run-status";
   import { onMount, untrack } from "svelte";
-  import { X } from "lucide-svelte";
-  import IconButton from "../ui/IconButton.svelte";
   import HandleLayer from "./HandleLayer.svelte";
   import PlaybackPill from "./PlaybackPill.svelte";
   import ZoomControls from "./ZoomControls.svelte";
@@ -118,7 +116,6 @@
   /** Punto de la vía bajo el cursor, para la lectura de v, g y N. */
   let hover = $state.raw<{ x: number; y: number; distance: number } | null>(null);
   let panning = $state(false);
-  let showHint = $state(true);
   /** Motivo por el que no se pudo agregar un punto con doble clic. */
   let pointMessage = $state("");
   let pendingSelect: ReturnType<typeof setTimeout> | null = null;
@@ -618,7 +615,6 @@
       const area = areaAtDistance(live.track, hit.distance);
       const choose = () => {
         pendingSelect = null;
-        showHint = false;
         if (element !== null) {
           onSelectElement(element);
           return;
@@ -648,7 +644,6 @@
       keptFromFit = false;
       cancelAnimation();
       session.beginGesture();
-      showHint = false;
       const pose = poseOf(camera);
       view = { mode: "fit", zoom: pose.zoom, centerX: pose.centerX, centerY: pose.centerY, scale: camera.scale };
       dragging = true;
@@ -720,7 +715,7 @@
   }
 </script>
 
-<div class="stage">
+<div class="stage" data-tour="track">
   <canvas
     bind:this={canvas}
     class:pointer={hoverTrack && !panning}
@@ -763,6 +758,7 @@
       {onDragState}
       onTrack={(track, step) => session.setTrack(track, { step })}
       onSelect={onSelectElement}
+      bottomCover={sheetInset ? coveredBottom() : 0}
     />
   {/if}
 
@@ -812,13 +808,9 @@
   {/if}
 
   <div class="overlay top-left">
+    <!-- Los avisos responden a lo que se acaba de hacer; la ayuda general está en el recorrido guiado. -->
     {#if pointMessage}
       <p class="hint warn" role="status">{pointMessage}</p>
-    {:else if showHint && !runner.running && !panelOpen}
-      <p class="hint">
-        Arrastrá los círculos <span class="dot" aria-hidden="true"></span> para cambiar la forma · doble clic en la vía agrega un punto · tocá un punto para ver sus opciones
-        <IconButton label="Ocultar ayuda" icon={X} size="sm" onclick={() => (showHint = false)} />
-      </p>
     {/if}
   </div>
 
@@ -826,7 +818,7 @@
     <LoadLegend config={live.config} track={live.track} bind:visible={showRibbon} available={auditCurrent} />
   </div>
 
-  <div class="overlay bottom-left">
+  <div class="overlay bottom-left" data-tour="playback">
     <PlaybackPill {runner} />
   </div>
 
@@ -930,20 +922,9 @@
     color: var(--warn-text);
   }
 
-  .hint .dot {
-    width: 10px;
-    height: 10px;
-    border: 2px solid var(--primary);
-    border-radius: 50%;
-    background: white;
-  }
 
-  /* En el teléfono la ayuda no entra; los avisos sí, porque responden a lo que se acaba de hacer. */
+  /* En el teléfono, la barra de reproducción sube sobre la hoja. */
   @media (max-width: 700px) {
-    .hint:not(.warn) {
-      display: none;
-    }
-
     .bottom-left {
       right: 12px;
       bottom: 60px;

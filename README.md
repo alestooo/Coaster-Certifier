@@ -11,11 +11,11 @@ Proyecto de Simulación · Física I (FUN-18) · Universidad CENFOTEC · 2026-C3
 
 | Correcciones verificadas sobre la vía | Edición por elementos |
 | --- | --- |
-| ![Loop circular rechazado: el pin abre las correcciones y «Mostrar en la pista» dibuja la pista corregida punteada en verde](docs/img/correcciones.png) | ![En el trazado del anexo, una colina agregada desde la mini barra del punto del loop, con su panel de x, altura y radio de la cresta](docs/img/edicion.png) |
+| ![Loop circular rechazado: el pin abre las correcciones y «Mostrar en la pista» dibuja la pista corregida punteada en verde](docs/img/correcciones.png) | ![En el trazado del anexo, una colina agregada desde el menú del punto del loop, con su panel de x, altura y radio de la cresta](docs/img/edicion.png) |
 
 | Tren y pasajeros | En el teléfono |
 | --- | --- |
-| ![Panel de pasajeros con avatares, peinados, masa y reacción](docs/img/pasajeros.png) | ![El loop elegido en un teléfono: su mini barra sobre la vía y la hoja inferior con x, altura, h_L y R](docs/img/telefono.png) |
+| ![Panel de pasajeros con avatares, peinados, masa y reacción](docs/img/pasajeros.png) | ![El loop elegido en un teléfono: su menú al costado y la hoja inferior con x, altura, h_L y R](docs/img/telefono.png) |
 
 ---
 
@@ -48,7 +48,7 @@ src/physics/                 ← LIBRERÍA DE FÍSICA (pura, determinista, sin D
   track/                     geometría: Hermite, loop en lágrima, plano inclinado, colina, buildTrack(), geometryAt()
   dynamics/                  kinematics.js (fórmulas elementales), forces.js, energy.js
   integration/               rk4.js, step.js (createInitialState, step) con localización de eventos
-  evaluation/                criteria.js (incumplimientos), summary.js (extremos, tramos, puntos A–F), verdict.js (dictamen)
+  evaluation/                criteria.js (incumplimientos), summary.js (extremos, tramos, puntos de la pista), verdict.js (dictamen)
   export/csv.js              toCsv() — compartido por el script headless y la interfaz
   recommendations/           búsqueda verificada de alternativas que aprueban
   run.js                     runSimulation(): recorrido completo + dictamen
@@ -277,13 +277,13 @@ Si la configuración no trae `track`, se traduce de `mapId` con sus parámetros 
 | Subida por cadena | `L = H/sin α`, `t = L/v_c`, `P = (m·g·sin α + μ·m·g·cos α)·v_c/η` | 1e-9 |
 | Tren articulado | con 1 carro la corrida es idéntica a la partícula, estado por estado; con 2 la fuerza g máxima difiere < 5 % | exacto / 5 % |
 
-Además, `npm run e2e` recorre la aplicación compilada en Chrome: menú → taller con el anexo aprobado, edición por elementos sobre la pista (puntos y crestas en 2D, E que solo mueve la recta final, agregar y borrar con deshacer), franja de fuerza g y pin del loop circular con correcciones verificadas, lanzador y frenos de ajuste, subida por cadena, estimación, optimizador (aplicar y deshacer), pasajeros y tren de varios carros, informe y PDF, carga bajo demanda (también con descargas fallidas) y teléfono. Una prueba de equivalencia (24 casos capturados antes del modelo por elementos, a 1e-9) garantiza que las configuraciones viejas dan lo mismo. Y en la librería: pureza (el estado de entrada congelado no se modifica), determinismo (dos ejecuciones idénticas), geometría (longitud `2π·R_ref`, altura `h_L`, radios en cima y base, continuidad de posición y ángulo en cada unión, `ρ_c = w²/(6h_c)`), validación de configuración (todos los rangos, enumerados, forma del loop, puntos personalizados), criterios (cada código de incumplimiento con su registro completo), dictamen, CSV, recomendaciones, optimizador (mejora verificada a dt 0,01 s, valores por defecto, rangos del anexo, presupuesto, factibilidad desde un diseño rechazado, qué limita) y los 12 escenarios de referencia con su dictamen esperado.
+Además, `npm run e2e` recorre la aplicación compilada en Chrome: menú → taller con el anexo aprobado, edición por elementos sobre la pista (puntos y crestas en 2D, E que solo mueve la recta final, agregar y borrar con deshacer), franja de fuerza g y pin del loop circular con correcciones verificadas, lanzador y frenos de ajuste, subida por cadena, estimación, optimizador (aplicar y deshacer), recorrido guiado de la primera visita, menú vertical del punto que no tapa otras manijas, pasajeros y tren de varios carros, informe y PDF, carga bajo demanda (también con descargas fallidas) y teléfono. Una prueba de equivalencia (24 casos capturados antes del modelo por elementos, a 1e-9) garantiza que las configuraciones viejas dan lo mismo. Y en la librería: pureza (el estado de entrada congelado no se modifica), determinismo (dos ejecuciones idénticas), geometría (longitud `2π·R_ref`, altura `h_L`, radios en cima y base, continuidad de posición y ángulo en cada unión, `ρ_c = w²/(6h_c)`), validación de configuración (todos los rangos, enumerados, forma del loop, puntos personalizados), criterios (cada código de incumplimiento con su registro completo), dictamen, CSV, recomendaciones, optimizador (mejora verificada a dt 0,01 s, valores por defecto, rangos del anexo, presupuesto, factibilidad desde un diseño rechazado, qué limita) y los 12 escenarios de referencia con su dictamen esperado.
 
 La cobertura puede medirse mediante `npm run test:coverage`; su porcentaje debe tomarse del informe generado en la versión del código que se entregue.
 
 ## 6. Ejecución headless y CSV
 
-`npm run headless` simula el escenario `certification` (trazado del anexo) con paso de reporte de 10 ms, imprime el dictamen, los puntos críticos A–F, los extremos y las condiciones de diseño, y escribe:
+`npm run headless` simula el escenario `certification` (trazado del anexo) con paso de reporte de 10 ms, imprime el dictamen, los puntos de la pista (A–F y los puntos comunes), los extremos y las condiciones de diseño, y escribe:
 
 - `output/certification.csv` — una fila por estado con las columnas `t_s, s_m, x_m, y_m, v_mps, rapidez_mps, theta_rad, kappa_1pm, a_t_mps2, a_n_mps2, N_N, carga_g, friccion_N, resorte_N, amortiguador_N, freno_N, compresion_m, E_cinetica_J, E_potencial_J, E_elastica_J, E_mecanica_J, E_disipada_J, error_balance_J, tramo, estado`, y al final `aire_N, lanzador_N, frenos_ajuste_N, E_entrada_J` (sufijo = unidad). Las columnas nuevas van al final: las 25 anteriores no cambian. Con el tren articulado, la posición (`s_m`, `x_m`, `y_m`, `theta_rad`, `kappa_1pm`) es la del carro delantero, `E_potencial_J` usa la altura del centro de masa, `carga_g` es la del carro más cargado y `N_N` su normal para todo el tren (N = n·m·g), y `E_entrada_J` suma lanzadores y cadena.
 - `output/certification.summary.json` — configuración resuelta, dictamen completo, tramos y marcadores.
@@ -294,6 +294,7 @@ El código de salida es 0 si el trazado aprueba, 2 si se rechaza y 1 ante una co
 
 La app es un **taller de una sola pantalla**: del menú se entra directo al trazado del anexo, ya auditado.
 
+0. **Recorrido guiado.** La primera vez que se abre el taller, siete pasos resaltan cada parte: la pista, agregar y quitar elementos, reproducir y la telemetría, el dictamen, optimizar, la estimación, y los pasajeros y carros. Tiene Saltar, Atrás y Siguiente, y Esc lo cierra. Se vuelve a abrir desde la Guía («Ver el recorrido guiado»).
 1. **Diseño sobre la pista, por elementos.** Todo trazado (el del anexo, los demás del selector o uno armado desde cero) es una lista de elementos que se editan directamente en el lienzo, a escala real y con la cámara congelada mientras dura el gesto:
 
    | Manija | Movimiento | Qué cambia |
@@ -310,10 +311,10 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
    | E | horizontal | solo el largo de la recta final: el resto del trazado queda igual |
    | F | horizontal | d_f |
 
-   - **Agregar y quitar:** doble clic sobre la vía agrega un punto. Al tocar un elemento aparece una mini barra para agregar a su lado un punto, una colina, un lanzador o unos frenos de ajuste, poner o quitar su loop, o borrarlo. A y E no se borran. No hay límite de 9 puntos ni de 3 loops: el tope es de 40 elementos. Una colina nueva se achica si hace falta para entrar en el hueco.
+   - **Agregar y quitar:** doble clic sobre la vía agrega un punto. Al tocar un elemento aparece a su costado un menú vertical (sin tapar el elemento ni su loop) para agregar a su lado un punto, una colina, un lanzador o unos frenos de ajuste, poner o quitar su loop, o borrarlo. A y E no se borran. No hay límite de 9 puntos ni de 3 loops: el tope es de 40 elementos. Una colina nueva se achica si hace falta para entrar en el hueco.
    - **Límites:** si la geometría no se puede construir, la manija se detiene en el último valor válido y explica por qué (p. ej. «La colina no cabe: con esa forma cada ladera mide 106,2 m y hasta su vecino hay 104,2 m»). Mientras se arrastra, una etiqueta muestra el valor.
-   - **Deshacer:** cada gesto, y cada clic de la mini barra, es un paso.
-   - **Letras:** cada letra va en su manija y dice qué es al pasar el puntero. «Puntos A–F», junto a la leyenda de fuerza g, lista las seis letras del anexo con las que el trazado no tiene («este trazado no tiene loop»).
+   - **Deshacer:** cada gesto, y cada clic del menú del elemento, es un paso.
+   - **Todo punto tiene nombre, en cualquier trazado:** las letras del anexo marcan los puntos críticos (A inicio, B y C el loop, D la cresta, E y F el frenado) y cada punto común lleva su número de elemento (P2, P4…, el mismo de «Punto 2 de 5»). No hay excepciones entre los trazados del selector y uno armado desde cero: cada punto tiene su insignia, su línea en las gráficas y su fila en la tabla del informe (v, n y N en ese punto). «Puntos», junto a la leyenda de fuerza g, explica cada letra y los puntos comunes, con lo que el trazado no tiene («este trazado no tiene loop»).
    - **Teclado:** Tab elige una manija. Las flechas mueven los puntos y las crestas 1 m, y las manijas de un eje un paso (Shift = ×10). Supr borra el elemento. En A, v₀ y F, Enter o doble clic permite escribir el valor.
 
    El trazado «Personalizado» del selector es solo un punto de partida más: se edita igual que los demás.

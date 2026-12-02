@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { CheckCircle2, XCircle, Gauge, ShieldCheck, OctagonPause, Info } from "lucide-svelte";
+  import { CheckCircle2, XCircle, Gauge, ShieldCheck, OctagonPause, Info, Route } from "lucide-svelte";
+  import Button from "./ui/Button.svelte";
   import Dialog from "./ui/Dialog.svelte";
   import Tabs from "./ui/Tabs.svelte";
   import TrackThumbnail from "./TrackThumbnail.svelte";
   import { SCENARIO_CARDS, type ScenarioId } from "../game/scenarios";
 
-  let { onPreset }: { onPreset: (id: ScenarioId) => void } = $props();
+  let { onPreset, onTour }: { onPreset: (id: ScenarioId) => void; onTour?: () => void } = $props();
 
   type Section = "scenarios" | "criteria" | "model";
   const SECTIONS: { id: Section; label: string }[] = [
@@ -32,6 +33,19 @@
 
 <Dialog bind:this={dialog} class="guide" title="Guía" wide>
   <div class="guide-body">
+    {#if onTour}
+      <div class="tour-row">
+        <span>¿Primera vez? El recorrido guiado muestra cada parte del taller en siete pasos.</span>
+        <Button
+          variant="secondary"
+          size="sm"
+          onclick={() => {
+            dialog.close();
+            onTour?.();
+          }}><Route size={14} /> Ver el recorrido guiado</Button
+        >
+      </div>
+    {/if}
     <Tabs label="Secciones de la guía" tabs={SECTIONS} active={section} onChange={id => (section = id as Section)}>
       {#snippet children(current)}
     {#if current === "scenarios"}
@@ -99,6 +113,21 @@
 </Dialog>
 
 <style>
+  .tour-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--primary-soft);
+    color: var(--primary-strong);
+    font-size: var(--text-12);
+    font-weight: var(--weight-bold);
+  }
+
   .guide-body {
     padding: var(--space-4) var(--space-6) var(--space-6);
   }

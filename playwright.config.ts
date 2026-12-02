@@ -19,6 +19,8 @@ export default defineConfig({
     channel: "chrome",
     viewport: { width: 1500, height: 1000 },
     locale: "es-CR",
+    // El recorrido guiado de la primera visita ya se vio (tiene su propia prueba, que arranca sin esto).
+    storageState: "tests/e2e/tour-seen.json",
     screenshot: "on",
     trace: "retain-on-failure",
     video: "retain-on-failure"

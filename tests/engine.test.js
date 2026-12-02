@@ -400,7 +400,8 @@ describe("Robustez (hallazgos de revisión)", () => {
       ]
     });
 
-    expect(run.track.markers.map(marker => marker.label)).toEqual(["A", "D", "E", "F"]);
+    // Las crestas llevan D; los valles, su número de punto (todo punto tiene nombre).
+    expect(run.track.markers.map(marker => marker.label)).toEqual(["A", "P2", "D", "P4", "E", "F"]);
     expect(run.verdict.designChecks.some(check => check.id.startsWith("crest"))).toBe(true);
   });
 

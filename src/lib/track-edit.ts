@@ -37,7 +37,7 @@ export interface TrackEdit {
 
 export type ElementKey = "x" | "y" | "loopHeight" | "loopTopRadius" | "hillHeight" | "hillCrestRadius" | "length" | "power" | "maxAcceleration" | "damping";
 
-/** Qué se agrega desde la mini barra. */
+/** Qué se agrega desde el menú del elemento. */
 export type InsertKind = "point" | "hill" | "booster" | "trim";
 
 export interface ElementHandle {
@@ -152,6 +152,10 @@ function reach(element: TrackElement, height = element.type === "hill" ? element
 }
 
 /** Borde izquierdo y derecho que ocupa un elemento (m), loop o laderas incluidos. */
+export function elementExtent(element: TrackElement): [number, number] {
+  return extent(element);
+}
+
 function extent(element: TrackElement): [number, number] {
   if (element.type === "start") return [0, 0];
   const [left, right] = reach(element);
@@ -452,7 +456,7 @@ function insertHill(config: SimulationConfig, x: number): { track: TrackElement[
 /**
  * Agrega un punto o una colina a mitad de camino hacia el siguiente
  * elemento, o hacia el anterior si después no hay lugar. Es «Agregar punto» y
- * «Agregar colina» de la mini barra (teclado y tacto).
+ * «Agregar colina» del menú del elemento (teclado y tacto).
  */
 export function insertAfter(config: SimulationConfig, index: number, kind: InsertKind): { track: TrackElement[]; index: number } | { error: string } {
   const track = config.track;
@@ -551,6 +555,7 @@ export function elementHandles(track: Track, config: SimulationConfig): ElementH
   let loopNumber = 0;
   let hillNumber = 0;
 
+  const pointLetter = (index: number) => track.markers.find(marker => marker.role === "point" && marker.element === index)?.label;
   const crestLetter = (index: number) => {
     const position = crestElements.indexOf(index);
     return position >= 0 ? crestLetters[position] : undefined;
@@ -560,7 +565,8 @@ export function elementHandles(track: Track, config: SimulationConfig): ElementH
     if (element.type === "point") {
       const loop = element.loop;
       const loopIndex = loop ? loopNumber++ : -1;
-      const letter = loop ? loopEntries[loopIndex] : crestLetter(index);
+      // Con loop, su B; si es cresta, su D; si no, su número de punto (P2…): todo punto tiene insignia.
+      const letter = loop ? loopEntries[loopIndex] : (crestLetter(index) ?? pointLetter(index));
       handles.push({
         id: `point-${index}`,
         kind: "point",

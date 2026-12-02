@@ -1,22 +1,21 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { CircleDot, CircleOff, Magnet, Mountain, Plus, Trash2, Zap } from "lucide-svelte";
+  import ElementActions from "./ElementActions.svelte";
   import {
     proposeElementHandle,
     moveElement,
     setPointLoop,
     setHill,
     setZone,
-    toggleLoop,
     removeElement,
-    insertAfter,
+    elementExtent,
     type ElementHandle,
     type ElementDragStart,
-    type InsertKind,
     type TrackEdit
   } from "../../lib/track-edit";
   import { loopHandleLayout, type ScreenPoint } from "../../lib/loop-handle-layout";
-  import { toolbarPlacement } from "../../lib/toolbar-placement";
+  import { menuPlacement, type Box } from "../../lib/toolbar-placement";
+  import { APPROACH_LENGTH } from "../../physics/index.js";
   import { onPointerRelease } from "../../lib/pointer-release";
   import { formatNumber } from "../../ui/format";
   import { letterName } from "../../lib/point-legend";
@@ -28,7 +27,7 @@
    * Manijas de los elementos del trazado sobre el lienzo, en cualquier
    * trazado: puntos y crestas en 2D, cima y radio del loop, radio de la
    * cresta y E (solo la recta final). Con un elemento elegido aparece su
-   * mini barra: agregar punto o colina, poner o quitar el loop, borrar.
+   * menú vertical a su costado: agregar punto o colina, poner o quitar el loop, borrar.
    */
   interface Props {
     camera: Camera;
@@ -40,9 +39,11 @@
     /** `step`: una acción discreta (agregar, borrar, loop) que es un paso de deshacer propio. */
     onTrack: (track: TrackElement[], step?: boolean) => void;
     onSelect: (index: number | null) => void;
+    /** Cuánto tapa la hoja del panel (teléfono) la parte de abajo del lienzo (px): el menú no va ahí. */
+    bottomCover?: number;
   }
 
-  let { camera, handles, config, selected, hidden, onDragState, onTrack, onSelect }: Props = $props();
+  let { camera, handles, config, selected, hidden, onDragState, onTrack, onSelect, bottomCover = 0 }: Props = $props();
 
   /** Paso del teclado en metros (Shift: ×10). */
   const KEY_STEP_M = 1;
@@ -52,6 +53,10 @@
   const AXIS_STEP = { loopTop: 0.5, loopRadius: 0.25, hillRadius: 1, end: 1, zoneEnd: 1 } as const;
   /** Como en cualquier slider: arriba o a la derecha sube; abajo o a la izquierda baja. */
   const AXIS_DIRECTION: Record<string, number> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
+  /** Medio ancho de una manija más un respiro: el menú no se acerca más que esto (px). */
+  const HANDLE_CLEARANCE_PX = 16;
+  /** Alrededor de A también está la flecha de v₀ (px). */
+  const START_CLEARANCE_PX = 30;
   /** Altura mínima que se pide con el teclado: 0 significaría quitar el loop. */
   const KEY_MIN_LOOP_HEIGHT_M = 0.01;
 
@@ -93,25 +98,40 @@
 
     return layouts;
   });
-  /** La mini barra: arriba del elemento (y de su loop) si entra, si no debajo (ver `toolbarPlacement`). */
+  /**
+   * El menú vertical: al costado de la caja del elemento (su ancho con loop o
+   * laderas y todas sus manijas), sin taparla ni tapar las manijas de los
+   * demás (ver `menuPlacement`).
+   */
   let toolbarAt = $derived.by(() => {
-    if (!anchor) return null;
+    if (!anchor || selected === null || !selectedElement) return null;
 
     const pointY = camera.toY(anchor.y);
-    const loopTopY = selectedLoop && selected !== null ? (loopLayouts.get(selected)?.top.y ?? null) : null;
-    const topY = loopTopY !== null ? Math.min(pointY, loopTopY) : pointY;
-    return toolbarPlacement({ x: camera.toX(anchor.x), pointY, topY }, { width: toolbarWidth, height: toolbarHeight }, { width: camera.width, height: camera.height });
-  });
-  let toolbarName = $derived.by(() => {
-    if (!selectedElement || selected === null) return "";
-    if (selectedElement.type === "hill") return `Colina ${config.track.slice(0, selected + 1).filter(element => element.type === "hill").length}`;
-    if (selectedElement.type === "end") return "Final del trazado";
-    if (selectedElement.type === "booster" || selectedElement.type === "trim") {
-      const kind = selectedElement.type;
-      const ordinal = config.track.slice(0, selected + 1).filter(element => element.type === kind).length;
-      return `${kind === "booster" ? "Lanzador" : "Frenos de ajuste"} ${ordinal}`;
+    const [left, right] = elementExtent(selectedElement);
+    const box: Box = { left: camera.toX(left), right: camera.toX(right), top: pointY, bottom: pointY };
+    for (const handle of shown.filter(item => item.index === selected)) {
+      const at = screenOf(handle);
+      box.left = Math.min(box.left, at.x - HANDLE_CLEARANCE_PX);
+      box.right = Math.max(box.right, at.x + HANDLE_CLEARANCE_PX);
+      box.top = Math.min(box.top, at.y - HANDLE_CLEARANCE_PX);
+      box.bottom = Math.max(box.bottom, at.y + HANDLE_CLEARANCE_PX);
     }
-    return `Punto ${selected + 1}`;
+    // El loop entero, aunque su cima no tenga manija visible.
+    if (selectedLoop) box.top = Math.min(box.top, camera.toY(anchor.y + selectedLoop.height) - HANDLE_CLEARANCE_PX);
+
+    // Las manijas de los demás elementos tampoco se tapan: tienen que poder tocarse con el menú abierto.
+    // A (con su flecha de v₀) y F son de la otra capa de manijas: se agregan por su posición.
+    const around = (at: ScreenPoint, reach = HANDLE_CLEARANCE_PX) => ({ left: at.x - reach, right: at.x + reach, top: at.y - reach, bottom: at.y + reach });
+    const end = config.track[config.track.length - 1];
+    const obstacles = [
+      ...shown.filter(item => item.index !== selected).map(item => around(screenOf(item))),
+      around({ x: camera.toX(0), y: camera.toY(config.initialHeight) }, START_CLEARANCE_PX),
+      ...(end?.type === "end" ? [around({ x: camera.toX(end.x + APPROACH_LENGTH + config.brakingLength), y: camera.toY(0) })] : [])
+    ];
+
+    // En el teléfono, la hoja del panel tapa la parte de abajo del lienzo: el menú va en lo que se ve.
+    const canvas = { width: camera.width, height: Math.max(0, camera.height - bottomCover) };
+    return menuPlacement(box, pointY, { width: toolbarWidth, height: toolbarHeight }, canvas, obstacles);
   });
 
   // Elegir otro elemento descarta el motivo del anterior.
@@ -126,11 +146,15 @@
     return `${camera.toX(x)}px ${camera.toY(y)}px`;
   }
 
+  /** Dónde se dibuja una manija (px): la cima y el radio del loop, donde los aparta su disposición. */
+  function screenOf(handle: ElementHandle): ScreenPoint {
+    const layout = handle.kind === "loopTop" || handle.kind === "loopRadius" ? loopLayouts.get(handle.index) : undefined;
+    if (layout) return handle.kind === "loopTop" ? layout.top : layout.radius;
+    return { x: camera.toX(handle.x), y: camera.toY(handle.y) };
+  }
+
   function placeHandle(handle: ElementHandle) {
-    if (handle.kind !== "loopTop" && handle.kind !== "loopRadius") return place(handle.x, handle.y);
-    const layout = loopLayouts.get(handle.index);
-    if (!layout) return place(handle.x, handle.y);
-    const at = handle.kind === "loopTop" ? layout.top : layout.radius;
+    const at = screenOf(handle);
     return `${at.x}px ${at.y}px`;
   }
 
@@ -246,24 +270,6 @@
     onSelect(handle.index);
   }
 
-  function addAfter(kind: InsertKind) {
-    if (selected === null) return;
-
-    const result = insertAfter(config, selected, kind);
-    if ("error" in result) {
-      edit = { track: config.track, limited: true, reason: result.error, id: `toolbar-${selected}`, index: selected };
-      return;
-    }
-
-    onTrack(result.track, true);
-    onSelect(result.index);
-  }
-
-  function switchLoop() {
-    if (selected === null) return;
-    apply(`point-${selected}`, selected, toggleLoop(config, selected), true);
-  }
-
   function remove(index: number) {
     const result = removeElement(config, index);
     if (!result) return;
@@ -351,38 +357,10 @@
     </button>
   {/each}
 
-  {#if selectedElement && anchor && toolbarAt && !active}
-    <div
-      class="toolbar"
-      class:below={toolbarAt.below}
-      style:translate={`${toolbarAt.x}px ${toolbarAt.y}px`}
-      bind:offsetWidth={toolbarWidth}
-      bind:offsetHeight={toolbarHeight}
-      role="toolbar"
-      aria-label={toolbarName}
-    >
-      <button type="button" aria-label="Agregar punto" title="Agregar punto" onclick={() => addAfter("point")}><Plus size={14} /> <span>Agregar punto</span></button>
-      <button type="button" aria-label="Agregar colina" title="Agregar colina" onclick={() => addAfter("hill")}><Mountain size={14} /> <span>Agregar colina</span></button>
-      <button type="button" aria-label="Agregar lanzador" title="Agregar lanzador" onclick={() => addAfter("booster")}><Zap size={14} /> <span>Agregar lanzador</span></button>
-      <button type="button" aria-label="Agregar frenos de ajuste" title="Agregar frenos de ajuste" onclick={() => addAfter("trim")}><Magnet size={14} /> <span>Agregar frenos de ajuste</span></button>
-      {#if selectedElement.type === "point"}
-        <button type="button" aria-label={selectedLoop ? "Quitar loop" : "Agregar loop"} title={selectedLoop ? "Quitar loop" : "Agregar loop"} onclick={switchLoop}>
-          {#if selectedLoop}<CircleOff size={14} /> <span>Quitar loop</span>{:else}<CircleDot size={14} /> <span>Agregar loop</span>{/if}
-        </button>
-      {/if}
-      {#if selectedElement.type !== "start" && selectedElement.type !== "end"}
-        {@const deleteLabel =
-          selectedElement.type === "hill"
-            ? "Borrar colina"
-            : selectedElement.type === "booster"
-              ? "Borrar lanzador"
-              : selectedElement.type === "trim"
-                ? "Borrar frenos de ajuste"
-                : "Borrar punto"}
-        <button type="button" class="danger" aria-label={deleteLabel} title={deleteLabel} onclick={() => selected !== null && remove(selected)}>
-          <Trash2 size={14} /> <span>{deleteLabel}</span>
-        </button>
-      {/if}
+  {#if selectedElement && anchor && toolbarAt && !active && selected !== null}
+    <!-- En el escritorio, el menú flotante al costado; en el teléfono, las mismas acciones van en la hoja. -->
+    <div class="toolbar" style:translate={`${toolbarAt.x}px ${toolbarAt.y}px`} bind:offsetWidth={toolbarWidth} bind:offsetHeight={toolbarHeight}>
+      <ElementActions {config} index={selected} {onTrack} {onSelect} />
       {#if reason}<em role="status">{reason}</em>{/if}
     </div>
   {/if}
@@ -579,29 +557,23 @@
   }
 
   /* Por encima de los pines y de la sonda: es la herramienta que se está usando. */
+  /* Menú vertical: una columna de acciones con ícono y texto, al costado del elemento. */
   .toolbar {
     z-index: 4;
     display: flex;
-    flex-wrap: wrap;
-    width: max-content;
+    flex-direction: column;
+    width: 210px;
     max-width: calc(100% - 16px);
-    gap: 4px;
+    gap: 2px;
     padding: 4px;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--surface);
     box-shadow: var(--shadow);
-    transform: translate(-50%, calc(-100% - 18px));
     pointer-events: auto;
-    white-space: nowrap;
-  }
-
-  .toolbar.below {
-    transform: translate(-50%, 18px);
   }
 
   .toolbar em {
-    flex-basis: 100%;
     padding: 4px 6px 2px;
     font-size: var(--text-12);
     font-style: normal;
@@ -611,42 +583,11 @@
     white-space: normal;
   }
 
-  .toolbar button {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 30px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: var(--surface-soft);
-    color: var(--text-soft);
-    font: inherit;
-    font-size: var(--text-12);
-    font-weight: var(--weight-bold);
-    cursor: pointer;
-  }
-
-  /* En pantallas angostas la mini barra queda en una fila: solo íconos (cada botón conserva su nombre). */
+  /* En el teléfono no hay lugar para un menú sobre la pista: sus acciones van en la hoja del panel. */
   @media (max-width: 700px) {
-    .toolbar button span {
+    .toolbar {
       display: none;
     }
-  }
-
-  .toolbar button:hover {
-    background: var(--primary-soft);
-    color: var(--primary-strong);
-  }
-
-  .toolbar button:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-  }
-
-  .toolbar button.danger:hover {
-    background: var(--danger-soft);
-    color: var(--danger-text);
   }
 
   .label {

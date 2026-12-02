@@ -34,7 +34,9 @@ export function normalize(input) {
       loopTopRadius: node.loopHeight ? node.loopTopRadius : 0
     })),
     lineSegments: lineEnds.size,
-    markers: track.markers.map(marker => ({ label: marker.label, role: marker.role, distance: marker.distance })),
+    // Los marcadores de siempre (A–F, B2…) no cambian. Los de los puntos comunes (P2…, 2/12) son nuevos y
+    // tienen su propia prueba en track-points.test.js.
+    markers: track.markers.filter(marker => marker.role !== "point").map(marker => ({ label: marker.label, role: marker.role, distance: marker.distance })),
     sections: track.sections.map(section => ({ name: section.name, kind: section.kind, length: section.length })),
     totalLength: track.totalLength,
     brakeStart: track.brakeStart,

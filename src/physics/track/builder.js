@@ -23,10 +23,11 @@ import { maxOf, minOf } from "../utils.js";
 
 /**
  * @typedef {Object} TrackMarker
- * @property {string} label Letra del punto crítico (A–F).
+ * @property {string} label Letra del punto crítico (A–F) o, en un punto común, «P» y su número de elemento.
  * @property {string} name Descripción.
  * @property {number} distance Coordenada s (m).
- * @property {"start"|"loop-entry"|"loop-top"|"crest"|"brake-entry"|"end"} role
+ * @property {"start"|"loop-entry"|"loop-top"|"crest"|"point"|"brake-entry"|"end"} role
+ * @property {number} [element] Elemento del trazado (en los puntos comunes).
  */
 
 /**
@@ -246,6 +247,13 @@ export function buildTrack(input) {
       const table = arcLengthTable(start, end, slope, ARC_LENGTH_SAMPLES);
 
       push({ kind: "curve", a: start, b: end, slope, table, length: table[ARC_LENGTH_SAMPLES], section: name, element: end.element });
+    }
+
+    // Un punto común (sin loop ni cresta) también es un punto con nombre: el número de su elemento,
+    // el mismo que muestra el panel («Punto 2 de 5»). Así entra en la leyenda, las gráficas y el informe.
+    const elementIndex = end.element;
+    if (elementIndex !== undefined && index + 1 < nodes.length - 1 && end.role !== "crest" && !end.loopHeight && config.track[elementIndex]?.type === "point") {
+      markers.push({ label: `P${elementIndex + 1}`, name: "Punto del trazado", distance: totalLength, role: "point", element: elementIndex });
     }
 
     if (end.role === "crest") {

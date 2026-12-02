@@ -51,6 +51,7 @@
     aria-pressed={panel === "passengers"}
     aria-label={`Tren y pasajeros: ${passengerSummary.replace(" · ", ", ")} en total`}
     title="Tren y pasajeros"
+    data-tour="passengers"
     onclick={() => onPanel("passengers")}
   >
     <Users size={15} /> <span>{passengerSummary}</span>
@@ -67,7 +68,7 @@
     <SlidersHorizontal size={16} /> <span>Reglas</span>
   </button>
 
-  <button type="button" class="icon labelled" class:active={panel === "estimate"} aria-pressed={panel === "estimate"} title="Estimación: capacidad, energía y estructura" onclick={() => onPanel("estimate")}>
+  <button type="button" class="icon labelled" class:active={panel === "estimate"} aria-pressed={panel === "estimate"} title="Estimación: capacidad, energía y estructura" data-tour="estimate" onclick={() => onPanel("estimate")}>
     <Calculator size={16} /> <span>Estimación</span>
   </button>
 
@@ -79,6 +80,7 @@
     class:active={panel === "verdict"}
     aria-pressed={panel === "verdict"}
     title="Ver el dictamen"
+    data-tour="verdict"
     onclick={() => onPanel("verdict")}
   >
     <span class="verdict-icon" class:spin={verdict.kind === "idle"}><verdict.icon size={16} /></span>
