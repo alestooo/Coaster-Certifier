@@ -135,8 +135,8 @@ export function sectionsSection({ verdict }: AuditResult): Draft {
   return { id: "sections", title: "Tramos", blocks: [{ kind: "table", columns, rows }] };
 }
 
-export function energySection({ verdict }: AuditResult): Draft {
-  const rows = verdict.designChecks.map(check => {
+export function energySection({ report }: AuditResult): Draft {
+  const rows = report.designChecks.map(check => {
     const words = designCheckText(check);
     const tone = check.ok ? "ok" : check.severity === "error" ? "bad" : "warn";
     const status = check.ok ? "Cumple" : check.severity === "error" ? "No cumple" : "Advertencia";
@@ -144,9 +144,14 @@ export function energySection({ verdict }: AuditResult): Draft {
   });
   return {
     id: "energy",
-    title: "Condiciones de energía sin fricción",
+    title: "Condiciones de diseño",
     blocks: [
-      { kind: "paragraph", text: literal("Cotas que el diseño debe cumplir aun sin pérdidas; la simulación con fricción decide el dictamen.") },
+      {
+        kind: "paragraph",
+        text: literal(
+          "Cotas de energía que el diseño debe cumplir aun sin pérdidas, y el radio mínimo de las curvas para el largo de los carros; la simulación con fricción decide el dictamen."
+        )
+      },
       { kind: "table", columns: [left("Estado"), left("Condición"), left("Fórmula"), left("Comparación")], rows }
     ]
   };

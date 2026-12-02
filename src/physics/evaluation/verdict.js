@@ -15,6 +15,8 @@ import { summarizeRun } from "./summary.js";
  * @property {string} detail Valores numéricos (texto con punto, para el script headless).
  * @property {number} actual Valor del diseño (la interfaz lo escribe con coma).
  * @property {number} limit Valor requerido o disponible, en la misma unidad.
+ * @property {string} [where] Tramo donde se mide (si la condición es local).
+ * @property {"concave"|"convex"} [curve] Tipo de curva medida (radio mínimo para los carros).
  */
 
 /**

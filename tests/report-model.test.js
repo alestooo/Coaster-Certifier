@@ -70,7 +70,7 @@ describe("modelo del informe", () => {
       "Extremos del recorrido",
       "Frenado",
       "Tramos",
-      "Condiciones de energía sin fricción",
+      "Condiciones de diseño",
       "Parámetros",
       "Método y supuestos"
     ]);

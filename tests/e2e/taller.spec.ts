@@ -1060,7 +1060,7 @@ test.describe("Taller de diseño", () => {
       "4. Extremos del recorrido",
       "5. Frenado",
       "6. Tramos",
-      "7. Condiciones de energía sin fricción",
+      "7. Condiciones de diseño",
       "8. Parámetros",
       "9. Método y supuestos"
     ]);

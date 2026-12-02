@@ -37,6 +37,15 @@ describe("Tramos asignados a cada grupo del diseño", () => {
   });
 });
 
+describe("Condiciones de diseño de la auditoría", () => {
+  test("agrega el radio mínimo para los carros al final de las de la librería", () => {
+    const { audit, run } = auditScenario("certification");
+
+    expect(audit.designChecks.slice(0, -1)).toEqual(run.verdict.designChecks);
+    expect(audit.designChecks.at(-1)?.id).toBe("car-radius");
+  });
+});
+
 describe("Auditoría en lenguaje claro", () => {
   test("un trazado aprobado explica dónde se detiene y no reporta problemas", () => {
     // Arrange / Act

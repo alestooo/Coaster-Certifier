@@ -38,7 +38,7 @@
 
   let report = $derived(result?.report ?? null);
   let config = $derived(result?.config ?? null);
-  let checks = $derived(result?.verdict.designChecks ?? []);
+  let checks = $derived(result?.report.designChecks ?? []);
 
   let brakingCard = $derived(report && result ? brakingCardFor(report.braking, result.final.status) : null);
 
@@ -135,7 +135,7 @@
     </div>
 
     <div class="checks">
-      <Disclosure summary={`Condiciones de energía sin fricción · ${checks.filter(check => check.ok).length} de ${checks.length}`}>
+      <Disclosure summary={`Condiciones de diseño · ${checks.filter(check => check.ok).length} de ${checks.length}`}>
       <ul>
         {#each checks as check}
           {@const text = designCheckText(check)}

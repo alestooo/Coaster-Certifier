@@ -54,6 +54,7 @@ export { calculateEnergies, initialEnergy } from "./dynamics/energy.js";
 export { boosterForce, boosterWork } from "./dynamics/booster.js";
 export { liftMetrics } from "./dynamics/lift.js";
 export { trainPose, couplingLength } from "./dynamics/train-pose.js";
+export { tightestCurve, carFitCheck } from "./evaluation/car-fit.js";
 export { estimateRide, ESTIMATE_ASSUMPTIONS } from "./estimate/index.js";
 export * from "./dynamics/kinematics.js";
 

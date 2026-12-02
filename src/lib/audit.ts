@@ -8,6 +8,7 @@
  */
 import type { SimulationConfig, Verdict } from "./types";
 import { formatNumber } from "../ui/format";
+import { carFitCheck } from "../physics/index.js";
 
 export type Tone = "ok" | "warn" | "bad" | "info";
 
@@ -61,6 +62,8 @@ export interface AuditReport {
   maxSpeed: { value: number; section: string };
   braking: BrakingInsight;
   areas: Partial<Record<AreaId, AreaInsight>>;
+  /** Las condiciones de diseño de la librería y el radio mínimo para los carros, que agrega la interfaz. */
+  designChecks: Verdict["designChecks"];
 }
 
 type Violation = Verdict["violations"][number];
@@ -452,6 +455,7 @@ export function buildAudit(verdict: Verdict, config: SimulationConfig): AuditRep
     minG: minGauge(verdict, config),
     maxSpeed: { value: verdict.summary.maxSpeed.value, section: verdict.summary.maxSpeed.section },
     braking,
-    areas: buildAreas(verdict, config, issues, braking)
+    areas: buildAreas(verdict, config, issues, braking),
+    designChecks: [...verdict.designChecks, carFitCheck(config)]
   };
 }
