@@ -23,6 +23,12 @@ export * from "./constants.js";
 export {
   buildTrack,
   geometryAt,
+  buildLift,
+  createLift,
+  liftGeometryAt,
+  railGeometryAt,
+  liftPolyline,
+  liftHeightAt,
   segmentPoint,
   hermitePoint,
   createLoop,

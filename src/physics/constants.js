@@ -41,3 +41,18 @@ export const ARC_LENGTH_SAMPLES = 400;
 
 /** Resolución de la polilínea exportada para dibujar cada tramo. */
 export const DRAW_DIVISIONS = Object.freeze({ curve: 100, loop: 240, line: 20, flat: 20 });
+
+/**
+ * Tramo de embarque a nivel del suelo antes del pie de la subida (m): entra
+ * el tren entero de 4 carros (13 m), así ningún carro detrás de A queda en el aire.
+ */
+export const LIFT_LEAD_IN_M = 15;
+
+/** Radio nominal del empalme cóncavo entre el embarque y la rampa de la cadena (m). */
+export const LIFT_FOOT_RADIUS_M = 8;
+
+/** Lo más que la cima de la subida puede sobresalir por encima de A (m). */
+export const LIFT_MAX_CREST_RISE_M = 0.3;
+
+/** Radio máximo del empalme convexo de la cima, para caídas casi horizontales (m). */
+export const LIFT_MAX_CREST_RADIUS_M = 50;
