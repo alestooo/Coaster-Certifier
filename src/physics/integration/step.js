@@ -13,6 +13,17 @@ import {
 } from "../constants.js";
 
 /**
+ * @typedef {Object} CarSample
+ * @property {number} distance Coordenada s del carro (m; negativa detrás de A).
+ * @property {number} load Fuerza g del carro (g).
+ * @property {number} normal Fuerza normal sobre el carro (N).
+ * @property {number} x
+ * @property {number} y
+ * @property {string} section Tramo donde está el carro.
+ * @property {number} segmentIndex Índice del tramo (−1 detrás de A).
+ */
+
+/**
  * @typedef {Object} SimulationState
  * @property {number} time Tiempo (s).
  * @property {number} distance Coordenada s sobre la vía (m).
@@ -31,7 +42,7 @@ import {
  * @property {number} [minCarLoad] Tren articulado: la fuerza g del carro más liviano (`load` es la del más cargado).
  * @property {number} [minNormal] Tren articulado: la normal más chica entre los carros (N).
  * @property {number | null} [minLoopNormal] Tren articulado: la normal más chica entre los carros que están en un loop (N).
- * @property {{distance: number, load: number}[]} [cars] Tren articulado: posición y fuerza g de cada carro.
+ * @property {CarSample[]} [cars] Tren articulado: ubicación, fuerza g y normal de cada carro.
  * @property {number} load Carga n (g).
  * @property {number} tangentialAcceleration a_t (m/s²).
  * @property {number} normalAcceleration a_n (m/s²).
@@ -66,7 +77,15 @@ export function makeState(time, distance, velocity, dissipated, config, track, e
     minCarLoad: train.minLoad,
     minNormal: train.minNormal,
     minLoopNormal: train.minLoopNormal,
-    cars: train.cars.map((/** @type {any} */ car) => ({ distance: car.distance, load: car.load })),
+    cars: train.cars.map((/** @type {any} */ car) => ({
+      distance: car.distance,
+      load: car.load,
+      normal: car.normal,
+      x: car.x,
+      y: car.y,
+      section: car.section,
+      segmentIndex: car.segmentIndex
+    })),
     energies: {
       ...calculateEnergies(config, velocity, train.meanHeight, forces.compression, dissipated, input + chainWork, trainStartHeight(track, config), trainStartSpeed(track, config)),
       // Lo que entregaron los lanzadores y, aparte, lo que hizo la cadena sosteniendo a los carros de la subida.

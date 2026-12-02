@@ -24,6 +24,11 @@ function loadRule(config: SimulationConfig): string {
     : `entre ${limit(config.minLoad)} y ${limit(config.maxLoad)} g`;
 }
 
+/** Nombre de un carro del tren para los textos (el delantero es el carro 1). */
+export function carLabel(car: number): string {
+  return `carro ${car + 1}`;
+}
+
 export function resultLines(verdict: Verdict, finalDistance: number, config: SimulationConfig): string[] {
   if (verdict.approved) {
     const { maxLoad, minLoad, minNormal } = verdict.summary;
@@ -38,7 +43,8 @@ export function resultLines(verdict: Verdict, finalDistance: number, config: Sim
     violation =>
       `${violation.condition}: ${formatNumber(violation.value, 3)} ${violation.unit} ` +
       `(límite ${violation.comparison} ${formatNumber(violation.limit, 3)} ${violation.unit}) ` +
-      `en ${violation.section}, s = ${formatNumber(violation.position, 2)} m, t = ${formatNumber(violation.time, 3)} s.`
+      `en ${violation.section}${violation.car === undefined ? "" : ` (${carLabel(violation.car)})`}, ` +
+      `s = ${formatNumber(violation.position, 2)} m, t = ${formatNumber(violation.time, 3)} s.`
   );
 }
 

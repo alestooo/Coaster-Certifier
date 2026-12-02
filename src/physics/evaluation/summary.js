@@ -11,6 +11,7 @@ import { maxOf, minOf } from "../utils.js";
  * @property {number} time
  * @property {number} distance
  * @property {string} section
+ * @property {number} [car] Carro que lo produjo (desde 0), solo con varios carros.
  */
 
 /**
@@ -23,13 +24,57 @@ function extremeAt(state, value) {
 }
 
 /**
- * Busca el extremo de una magnitud en el historial.
+ * Extremo de la fuerza g ubicado en el carro que lo produjo: con varios
+ * carros, `load` es la del más cargado y `minCarLoad` la del más liviano,
+ * así que el lugar es el de ese carro y no el del delantero.
  * @param {ReadonlyArray<any>} history
- * @param {(state: any) => number} read
  * @param {"max"|"min"} mode
  * @returns {Extreme}
  */
-function extreme(history, read, mode) {
+function loadExtreme(history, mode) {
+  const read = mode === "max" ? (/** @type {any} */ state) => state.load : (/** @type {any} */ state) => state.minCarLoad ?? state.load;
+  const { state, value } = extremeState(history, read, mode);
+  const found = extremeAt(state, value);
+  const cars = state.cars;
+  if (!cars || cars.length < 2) return found;
+
+  const car = cars.findIndex((/** @type {any} */ candidate) => candidate.load === value);
+  if (car < 0) return found;
+  return { ...found, distance: cars[car].distance, section: cars[car].section, car };
+}
+
+/**
+ * Fuerza g máxima y mínima de un tramo: con varios carros, la de los carros
+ * que pasaron por él (en cualquier instante); con uno, la del recorrido.
+ * @param {ReadonlyArray<any>} history
+ * @param {ReadonlyArray<any>} states Estados con el delantero en el tramo.
+ * @param {number} index Índice del tramo.
+ */
+function sectionLoads(history, states, index) {
+  if (!history[0]?.cars) {
+    return { maxLoad: maxOf(states, state => state.load), minLoad: minOf(states, state => state.minCarLoad ?? state.load) };
+  }
+
+  let maxLoad = -Infinity;
+  let minLoad = Infinity;
+  for (const state of history) {
+    for (const car of state.cars) {
+      if (car.segmentIndex !== index) continue;
+      if (car.load > maxLoad) maxLoad = car.load;
+      if (car.load < minLoad) minLoad = car.load;
+    }
+  }
+  return { maxLoad, minLoad };
+}
+
+/**
+ * Estado donde una magnitud alcanza su extremo, con el valor.
+ * @param {ReadonlyArray<any>} history
+ * @param {(state: any) => number} read
+ * @param {"max"|"min"} mode
+ * @returns {{state: any, value: number}}
+ */
+function extremeState(history, read, mode) {
   let best = history[0];
   let bestValue = read(best);
 
@@ -42,7 +87,19 @@ function extreme(history, read, mode) {
     }
   }
 
-  return extremeAt(best, bestValue);
+  return { state: best, value: bestValue };
+}
+
+/**
+ * Busca el extremo de una magnitud en el historial.
+ * @param {ReadonlyArray<any>} history
+ * @param {(state: any) => number} read
+ * @param {"max"|"min"} mode
+ * @returns {Extreme}
+ */
+function extreme(history, read, mode) {
+  const { state, value } = extremeState(history, read, mode);
+  return extremeAt(state, value);
 }
 
 /**
@@ -112,8 +169,7 @@ function summarizeSections(history, track) {
       entrySpeed: first.speed,
       exitSpeed: last.speed,
       maxSpeed: maxOf(states, state => state.speed),
-      maxLoad: maxOf(states, state => state.load),
-      minLoad: minOf(states, state => state.minCarLoad ?? state.load),
+      ...sectionLoads(history, states, section.index),
       minNormal: minOf(states, state => state.forces.normal),
       dissipated: last.energies.dissipated - first.energies.dissipated
     };
@@ -197,9 +253,9 @@ export function summarizeRun(history, config, track) {
     finalDistance: final.distance,
     samples: history.length,
     maxSpeed: extreme(history, state => state.speed, "max"),
-    maxLoad: extreme(history, state => state.load, "max"),
-    // Con el tren articulado, `load` es la del carro más cargado y `minCarLoad` la del más liviano.
-    minLoad: extreme(history, state => state.minCarLoad ?? state.load, "min"),
+    // Con el tren articulado, ubicados en el carro más cargado y en el más liviano.
+    maxLoad: loadExtreme(history, "max"),
+    minLoad: loadExtreme(history, "min"),
     maxNormal: extreme(history, state => state.forces.normal, "max"),
     minNormal: extreme(history, state => state.forces.normal, "min"),
     maxTangentialAcceleration: extreme(history, state => Math.abs(state.tangentialAcceleration), "max"),

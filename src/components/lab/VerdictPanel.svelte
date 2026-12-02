@@ -9,6 +9,7 @@
   import { formatNumber, formatSeconds, formatSigned, formatSpeed } from "../../ui/format";
   import ActionMenu from "../ui/ActionMenu.svelte";
   import { designCheckText } from "../../lib/design-checks-text";
+  import { carLabel } from "../../lib/report-text";
   import { brakingCard as brakingCardFor } from "../../lib/braking-card";
   import type { DownloadItem } from "../../lib/report/exporter";
   import { downloadMenu } from "./download-menu";
@@ -119,7 +120,7 @@
                 <strong>{issue.title}</strong>
                 <span>{issue.detail}</span>
                 {#if violation}
-                  <small>{violation.condition} · t = {formatSeconds(violation.time)} · s = {formatNumber(violation.position, 1)} m</small>
+                  <small>{violation.condition} · t = {formatSeconds(violation.time)} · s = {formatNumber(violation.position, 1)} m{violation.car === undefined ? "" : ` · ${carLabel(violation.car)}`}</small>
                 {/if}
               </span>
             </button>

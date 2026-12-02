@@ -30,6 +30,8 @@ import {
  * @property {number} y
  * @property {number} angle Inclinación (rad).
  * @property {string} kind Tipo de tramo («lift» y «platform» detrás de A).
+ * @property {string} section Tramo («Subida» o «Estación» detrás de A).
+ * @property {number} segmentIndex Índice del tramo (−1 detrás de A).
  * @property {number} normal Fuerza normal sobre el carro (N).
  * @property {number} load Fuerza g del carro (g).
  */
@@ -125,7 +127,7 @@ export function trainForces(track, config, distance, velocity, options = {}) {
       leadZone = zone;
     }
 
-    if (cars) cars.push({ distance: carDistance, x: geometry.x, y: geometry.y, angle: geometry.angle, kind: geometry.kind, normal, load });
+    if (cars) cars.push({ distance: carDistance, x: geometry.x, y: geometry.y, angle: geometry.angle, kind: geometry.kind, section: geometry.section, segmentIndex: geometry.segmentIndex, normal, load });
     if (load > maxLoad) maxLoad = load;
     if (load < minLoad) minLoad = load;
     if (normal < minNormal) minNormal = normal;

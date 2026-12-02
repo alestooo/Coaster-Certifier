@@ -1,7 +1,8 @@
 import { describe, test, expect } from "vitest";
 import { SCENARIOS } from "../src/physics/index.js";
 import { runSimulation, findScenario, resolveConfig } from "../src/physics/index.js";
-import { resultLines, elementRows, designName } from "../src/lib/report-text.ts";
+import { resultLines, elementRows, designName, carLabel } from "../src/lib/report-text.ts";
+import { CART_MASS, DEFAULT_PASSENGER_MASS } from "../src/game/passengers.ts";
 import { mapTemplate } from "../src/game/maps.ts";
 import { formatNumber } from "../src/ui/format.ts";
 
@@ -47,6 +48,16 @@ describe("Resultado del informe en español", () => {
     expect(lines.length).toBe(run.verdict.violations.length);
     expect(lines.join(" ")).not.toMatch(DOT_DECIMAL);
     expect(lines[0]).toMatch(/s = \d+,\d\d m, t = \d+,\d{3} s\.$/);
+  });
+
+  test("un incumplimiento de un tren nombra el carro que lo produjo", () => {
+    const config = resolveConfig({ ...mapTemplate("custom"), trainCars: 6, mass: 6 * (CART_MASS + 2 * DEFAULT_PASSENGER_MASS) });
+    const run = runSimulation(config);
+
+    const [line] = resultLines(run.verdict, run.history.at(-1).distance, config);
+
+    expect(line).toContain(`en Subida (${carLabel(run.verdict.violations[0].car)}), s = -`);
+    expect(carLabel(5)).toBe("carro 6");
   });
 });
 

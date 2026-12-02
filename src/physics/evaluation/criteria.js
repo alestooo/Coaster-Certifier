@@ -39,7 +39,46 @@ const MIN_SPEED_WARMUP_DISTANCE = 0.5;
  * @property {number} limit Límite exigido.
  * @property {string} unit Unidad del valor y del límite.
  * @property {string} comparison Relación exigida ("<", "≤", ">", "≥").
+ * @property {number} [car] Carro que lo produjo (desde 0), solo con varios carros.
  */
+
+/**
+ * Ubicación de un evento: la del carro que lo produjo con varios carros
+ * (con su índice), o la del delantero.
+ * @typedef {{section: string, position: number, x: number, y: number, car?: number}} EventPlace
+ */
+
+/**
+ * Lugar del delantero (o de la partícula).
+ * @param {any} state
+ * @returns {EventPlace}
+ */
+function leadPlace(state) {
+  return { section: state.section, position: state.distance, x: state.position.x, y: state.position.y };
+}
+
+/**
+ * Lugar del carro que elige `score` (el de menor puntaje) entre los que
+ * cumplen `eligible`. Con un carro, el del delantero.
+ * @param {any} state
+ * @param {(car: import("../integration/step.js").CarSample) => number} score
+ * @param {(car: import("../integration/step.js").CarSample) => boolean} [eligible]
+ * @returns {EventPlace}
+ */
+function placeOf(state, score, eligible = () => true) {
+  const cars = state.cars;
+  if (!cars || cars.length < 2) return leadPlace(state);
+
+  let chosen = -1;
+  for (let index = 0; index < cars.length; index++) {
+    if (!eligible(cars[index])) continue;
+    if (chosen < 0 || score(cars[index]) < score(cars[chosen])) chosen = index;
+  }
+  if (chosen < 0) return leadPlace(state);
+
+  const car = cars[chosen];
+  return { section: car.section, position: car.distance, x: car.x, y: car.y, car: chosen };
+}
 
 /**
  * @param {any} state
@@ -49,21 +88,23 @@ const MIN_SPEED_WARMUP_DISTANCE = 0.5;
  * @param {number} limit
  * @param {string} unit
  * @param {string} comparison
+ * @param {EventPlace} [place] Dónde ocurrió (por defecto, el delantero).
  * @returns {ViolationEvent}
  */
-function createEvent(state, code, condition, value, limit, unit, comparison) {
+function createEvent(state, code, condition, value, limit, unit, comparison, place = leadPlace(state)) {
   return {
     code,
     condition,
     time: state.time,
-    section: state.section,
-    position: state.distance,
-    x: state.position.x,
-    y: state.position.y,
+    section: place.section,
+    position: place.position,
+    x: place.x,
+    y: place.y,
     value,
     limit,
     unit,
-    comparison
+    comparison,
+    ...(place.car === undefined ? {} : { car: place.car })
   };
 }
 
@@ -94,7 +135,8 @@ export function evaluateState(state, config, track) {
         normal,
         0,
         "N",
-        ">"
+        ">",
+        strict ? placeOf(state, car => car.normal) : placeOf(state, car => car.normal, car => track.segments[car.segmentIndex]?.kind === "loop")
       )
     };
   }
@@ -135,7 +177,8 @@ export function evaluateState(state, config, track) {
         state.load,
         config.maxLoad,
         "g",
-        "≤"
+        "≤",
+        placeOf(state, car => -car.load)
       )
     };
   }
@@ -151,7 +194,8 @@ export function evaluateState(state, config, track) {
         lowestLoad,
         config.minLoad,
         "g",
-        "≥"
+        "≥",
+        placeOf(state, car => car.load)
       )
     };
   }

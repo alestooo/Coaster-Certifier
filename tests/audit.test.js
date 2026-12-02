@@ -17,6 +17,8 @@ function auditScenario(id, overrides = {}) {
 describe("Tramos asignados a cada grupo del diseño", () => {
   test.each([
     ["Caída inicial", "start"],
+    ["Subida", "start"],
+    ["Estación", "start"],
     ["Loop 1", "loop"],
     ["Salida del loop", "loop"],
     ["Colina (subida)", "hill"],

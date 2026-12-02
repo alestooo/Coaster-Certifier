@@ -88,7 +88,7 @@ export function areaForSection(section: string, code?: string): AreaId {
   if (/loop/i.test(section)) return "loop";
   if (/colina/i.test(section)) return "hill";
   if (/frenado|resorte/i.test(section)) return "braking";
-  if (/caída inicial|plano inclinado|^salida$/i.test(section)) return "start";
+  if (/caída inicial|plano inclinado|^salida$|^subida$|^estación$/i.test(section)) return "start";
   return "layout";
 }
 
