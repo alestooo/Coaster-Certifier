@@ -56,3 +56,40 @@ export const LIFT_MAX_CREST_RISE_M = 0.3;
 
 /** Radio máximo del empalme convexo de la cima, para caídas casi horizontales (m). */
 export const LIFT_MAX_CREST_RADIUS_M = 50;
+
+/** Largo de la carrocería de un carro (m). */
+export const CAR_LENGTH_M = 2.8;
+
+/** Distancia entre los dos ejes de ruedas de un carro (m). */
+export const CAR_BOGIE_SPACING_M = 52 / 30;
+
+/** Distancia del centro del carro a cada articulación, sobre la línea del chasis (m). */
+export const CAR_HINGE_OFFSET_M = 40 / 30;
+
+/**
+ * Carrocería de perfil trapezoidal, como la de los carros reales: la base
+ * mide CAR_LENGTH_M y el techo CAR_ROOF_LENGTH_M, así los carros caben en
+ * las curvas cóncavas sin que se toquen sus techos (m, sobre la línea del chasis).
+ */
+export const CAR_ROOF_LENGTH_M = 2;
+export const CAR_BODY_BOTTOM_M = 11 / 30;
+export const CAR_BODY_TOP_M = 33 / 30;
+
+/** Enganche más corto admitido entre carrocerías: el del tren dibujado (m). */
+export const MIN_COUPLING_GAP_M = 0.45;
+
+/** Separación mínima entre centros de carros: el largo del carro más el enganche más corto (m). */
+export const MIN_CAR_SPACING_M = Math.round((CAR_LENGTH_M + MIN_COUPLING_GAP_M) * 1000) / 1000;
+
+/**
+ * Radio más chico de una curva cóncava (loops, valles) por el que pasa el
+ * tren a la separación mínima sin que se toquen los techos de dos carros
+ * (2,86 m) ni la carrocería toque el riel (2,02 m).
+ */
+export const MIN_CONCAVE_CAR_RADIUS_M = 3;
+
+/**
+ * Radio más chico de una curva convexa (crestas) sin que el riel, que se
+ * levanta entre los dos ejes, toque el chasis (1,21 m).
+ */
+export const MIN_CONVEX_CAR_RADIUS_M = 1.25;

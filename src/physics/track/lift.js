@@ -232,9 +232,10 @@ export function liftGeometryAt(lift, behind) {
  * carros que pasan el final de la zona de frenado).
  * @param {any} track
  * @param {number} distance Coordenada s (m).
+ * @param {Lift} [lift] La subida del trazado, si ya se tiene.
  */
-export function railGeometryAt(track, distance) {
-  if (distance < 0) return liftGeometryAt(buildLift(track), -distance);
+export function railGeometryAt(track, distance, lift = buildLift(track)) {
+  if (distance < 0) return liftGeometryAt(lift, -distance);
   if (distance <= track.totalLength) return geometryAt(track, distance);
 
   const end = geometryAt(track, track.totalLength);

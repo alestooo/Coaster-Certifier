@@ -4,7 +4,8 @@ import {
   DEFAULT_MAX_LOAD,
   DEFAULT_MIN_LOAD,
   DEFAULT_MIN_SPEED,
-  DEFAULT_MAX_SUBSTEP
+  DEFAULT_MAX_SUBSTEP,
+  MIN_CAR_SPACING_M
 } from "./constants.js";
 import { legacyElements, validateElements, copyElement } from "./track/elements.js";
 
@@ -103,7 +104,7 @@ export const CONFIG_LIMITS = Object.freeze({
   maxLoad: [1, 10],
   maxLaunchAcceleration: [0.5, 5],
   trainCars: [1, 12],
-  carSpacing: [2, 6],
+  carSpacing: [MIN_CAR_SPACING_M, 6],
   minLoad: [-3, 1],
   minSpeed: [0, 5],
   maxTime: [1, 600],

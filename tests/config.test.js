@@ -18,6 +18,14 @@ describe("resolveConfig", () => {
     expect(input).toEqual({ initialHeight: 30 });
   });
 
+  it("la separación entre carros admite como mínimo el largo del carro más un enganche", () => {
+    const tooClose = resolveSafe({ carSpacing: 3.2 });
+
+    expect(tooClose).toBeInstanceOf(ConfigError);
+    expect(tooClose.field).toBe("carSpacing");
+    expect(resolveConfig({ carSpacing: 3.25 }).carSpacing).toBe(3.25);
+  });
+
   it("rechaza valores fuera de rango con el campo identificado", () => {
     for (const [key, [min, max]] of Object.entries(CONFIG_LIMITS)) {
       const below = resolveSafe({ [key]: min - 1 });

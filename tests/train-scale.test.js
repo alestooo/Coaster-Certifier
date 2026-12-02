@@ -2,7 +2,8 @@ import { describe, test, expect } from "vitest";
 import { buildTrack, resolveConfig } from "../src/physics/index.js";
 import { findScenario } from "../src/physics/scenarios.js";
 import { createCamera } from "../src/ui/renderer/camera.js";
-import { cartPlacements, DESIGN_PX_PER_METRE } from "../src/ui/renderer/train.js";
+import { cartPlacements, DESIGN_PX_PER_METRE, CART } from "../src/ui/renderer/train.js";
+import { CAR_LENGTH_M, CAR_BOGIE_SPACING_M, CAR_HINGE_OFFSET_M } from "../src/physics/index.js";
 import { HEAD, TORSO } from "../src/ui/renderer/passenger-geometry.js";
 
 /** Distancia entre centros de carros consecutivos: largo + unión (m). */
@@ -28,6 +29,12 @@ describe("Tren a escala real", () => {
       expect(Math.abs(gap - CAR_PITCH_M * camera.scale)).toBeLessThan(0.5);
     }
     expect(camera).not.toHaveProperty("trainScale");
+  });
+
+  test("el carro dibujado mide lo mismo que el de la librería", () => {
+    expect((CART.halfLength * 2) / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_LENGTH_M, 9);
+    expect((CART.bogieOffset * 2) / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_BOGIE_SPACING_M, 9);
+    expect((CART.halfLength - 2) / DESIGN_PX_PER_METRE).toBeCloseTo(CAR_HINGE_OFFSET_M, 9);
   });
 
   test("el pasajero tiene proporciones humanas", () => {
