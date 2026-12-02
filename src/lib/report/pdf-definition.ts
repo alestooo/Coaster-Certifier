@@ -9,6 +9,7 @@
 import type { Block, Cell, Kpi, ReportDocument, ReportImages, Section } from "./types";
 import type { RichText } from "./rich";
 import { REPORT_AUTHORS } from "./model";
+import { REPORT_COLORS } from "./palette";
 
 /** Medidas en puntos (1 mm ≈ 2,83 pt). A4 mide 595 × 842 pt. */
 export const PDF_LAYOUT = Object.freeze({
@@ -18,27 +19,7 @@ export const PDF_LAYOUT = Object.freeze({
   contentWidth: 493
 });
 
-/**
- * Colores de los tokens del sistema de diseño (`src/styles/tokens.css`),
- * copiados porque el PDF no lee CSS. Una prueba verifica que coincidan.
- */
-export const PDF_COLORS = Object.freeze({
-  "--text": "#2d2140",
-  "--text-soft": "#5f4a75",
-  "--muted": "#8a789a",
-  "--border": "#e6ddef",
-  "--surface-muted": "#efe8f7",
-  "--primary": "#7a4bc6",
-  "--primary-strong": "#5f329a",
-  "--success-text": "#1f7a57",
-  "--success-soft": "#e3f5ec",
-  "--warn-text": "#8a5a12",
-  "--warn-soft": "#fff4e0",
-  "--danger-text": "#9d2a39",
-  "--danger-soft": "#fde6ea"
-});
-
-const color = (token: keyof typeof PDF_COLORS) => PDF_COLORS[token];
+const color = (token: keyof typeof REPORT_COLORS) => REPORT_COLORS[token];
 
 const TONE_TEXT = { ok: color("--success-text"), warn: color("--warn-text"), bad: color("--danger-text"), neutral: color("--text"), muted: color("--muted") };
 const TONE_FILL = { ok: color("--success-soft"), warn: color("--warn-soft"), bad: color("--danger-soft"), neutral: color("--surface-muted") };

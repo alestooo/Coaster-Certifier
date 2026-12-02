@@ -2,7 +2,8 @@ import { describe, test, expect, beforeAll } from "vitest";
 import { createRequire } from "node:module";
 import { deflateSync, crc32 } from "node:zlib";
 import { readFileSync } from "node:fs";
-import { pdfDefinition, runsToPdf, PDF_LAYOUT, PDF_COLORS } from "../src/lib/report/pdf-definition.ts";
+import { pdfDefinition, runsToPdf, PDF_LAYOUT } from "../src/lib/report/pdf-definition.ts";
+import { REPORT_COLORS } from "../src/lib/report/palette.ts";
 import { rich } from "../src/lib/report/rich.ts";
 import { reportFor, scenarioConfig, longCustomConfig, zonesConfig } from "./report-helpers.js";
 
@@ -115,9 +116,9 @@ describe("definición del PDF", () => {
     expect(definition.pageBreakBefore({ text: "párrafo" }, query([]))).toBe(false);
   });
 
-  test("los colores del PDF son los de los tokens", () => {
+  test("los colores del informe son los de los tokens", () => {
     const tokens = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
-    for (const [name, value] of Object.entries(PDF_COLORS)) {
+    for (const [name, value] of Object.entries(REPORT_COLORS)) {
       const declared = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{3,8})`).exec(tokens)?.[1];
       expect(declared?.toLowerCase(), name).toBe(value);
     }
