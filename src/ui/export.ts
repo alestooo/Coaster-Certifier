@@ -1,7 +1,9 @@
 /** Utilidades de descarga e impresión. Solo se usan desde la interfaz. */
 
-export function downloadText(filename: string, text: string, mime = "text/plain"): void {
-  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+/** El enlace temporal de una descarga se libera después de que el navegador la toma. */
+const REVOKE_DELAY_MS = 1000;
+
+export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
 
@@ -9,7 +11,11 @@ export function downloadText(filename: string, text: string, mime = "text/plain"
   anchor.download = filename;
   anchor.click();
 
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
+}
+
+export function downloadText(filename: string, text: string, mime = "text/plain"): void {
+  downloadBlob(filename, new Blob([text], { type: `${mime};charset=utf-8` }));
 }
 
 export function downloadJson(filename: string, value: unknown): void {
