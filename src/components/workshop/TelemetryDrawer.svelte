@@ -10,7 +10,7 @@
   import { CHART_KINDS } from "../../ui/charts/definitions.js";
   import type { Playback } from "../../lib/playback.svelte";
   import type { AuditResult } from "../../lib/live-audit.svelte";
-  import type { SimulationConfig, Track } from "../../lib/types";
+  import type { SimulationConfig, SimulationState, Track } from "../../lib/types";
   import { formatNumber } from "../../ui/format";
   import { createInitialState } from "../../physics/index.js";
 
@@ -28,8 +28,8 @@
 
   const J_PER_KJ = 1000;
   const CHART_HEIGHT_PX = 150;
-  /** Durante la reproducción, el cabezal de las gráficas se mueve a lo sumo cada tanto (ms de tiempo real). */
-  const CHART_HEAD_INTERVAL_MS = 100;
+  /** Durante la reproducción, las lecturas y el cabezal de las gráficas cambian a lo sumo cada tanto (ms de tiempo real). */
+  const TELEMETRY_INTERVAL_MS = 100;
 
   /** Opciones del selector: el nombre de la magnitud y su unidad como detalle. */
   const KIND_OPTIONS = CHART_KINDS.map(item => ({ value: item.id, label: item.label, description: item.unit }));
@@ -43,23 +43,29 @@
   let expanded = $state(false);
 
   let initial = $derived(createInitialState(config));
-  /** El estado en el cabezal o, sin recorrido auditado, el tren parado en A. */
-  let sample = $derived(playback.viewState ?? initial);
   let history = $derived(result?.history ?? [initial]);
   let events = $derived(result?.final.events ?? []);
 
-  /** Cabezal de las gráficas en la unidad del eje: exacto en pausa, cada CHART_HEAD_INTERVAL_MS al reproducir. */
-  let head = $state<number | null>(null);
-  let headMovedAt = 0;
+  /**
+   * El estado en el cabezal que muestra la telemetría: exacto en pausa y, al
+   * reproducir, renovado a lo sumo cada TELEMETRY_INTERVAL_MS (un número que
+   * cambia en cada cuadro no se alcanza a leer y obliga a rehacer el diseño).
+   */
+  let shown = $state.raw<SimulationState | null>(null);
+  let shownAt = 0;
   $effect(() => {
-    const state = result ? playback.viewState : null;
-    const value = state ? (xAxis === "time" ? state.time : state.distance) : null;
+    const state = playback.viewState;
     const now = performance.now();
-    if (playback.playing && value !== null && now - headMovedAt < CHART_HEAD_INTERVAL_MS) return;
+    if (playback.playing && state !== null && now - shownAt < TELEMETRY_INTERVAL_MS) return;
 
-    head = value;
-    headMovedAt = now;
+    shown = state;
+    shownAt = now;
   });
+
+  /** El estado en el cabezal o, sin recorrido auditado, el tren parado en A. */
+  let sample = $derived(shown ?? initial);
+  /** Cabezal de las gráficas en la unidad del eje (null sin recorrido auditado). */
+  let head = $derived(result && shown ? (xAxis === "time" ? shown.time : shown.distance) : null);
 
   const charts = workshopParts.charts;
   $effect(() => {

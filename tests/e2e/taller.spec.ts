@@ -580,6 +580,26 @@ test.describe("Taller de diseño", () => {
     expect(remaining.faded).toBeGreaterThan(20);
   });
 
+  test("al reproducir, las lecturas cambian a lo sumo diez veces por segundo", async ({ page }) => {
+    await openWorkshop(page);
+    const speed = page.locator(".telemetry .readings div").filter({ hasText: "Rapidez" }).locator("dd");
+    await expect(page.getByRole("button", { name: "Reproducir" })).toBeEnabled();
+
+    await speed.evaluate(element => {
+      const counter = window as unknown as { readingChanges: number };
+      counter.readingChanges = 0;
+      new MutationObserver(() => counter.readingChanges++).observe(element, { characterData: true, childList: true, subtree: true });
+    });
+    await page.getByRole("button", { name: "Reproducir" }).click();
+    await page.waitForTimeout(2000);
+    await page.getByRole("button", { name: "Pausar" }).click();
+
+    // A 60 cuadros por segundo serían ~120 cambios; renovadas cada 100 ms, a lo sumo ~20 (con margen, 30).
+    const changes = await page.evaluate(() => (window as unknown as { readingChanges: number }).readingChanges);
+    expect(changes).toBeGreaterThan(5);
+    expect(changes).toBeLessThanOrEqual(30);
+  });
+
   test("las lecturas siguen al cabezal", async ({ page }) => {
     await openWorkshop(page);
     const speed = page.locator(".telemetry .readings div").filter({ hasText: "Rapidez" }).locator("dd");
