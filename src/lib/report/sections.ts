@@ -192,7 +192,7 @@ export function parametersSection({ config }: AuditResult, passengers: readonly 
     {
       kind: "definitions",
       items: [
-        { term: [{ text: "Masa total (" }, ...symbol("m"), { text: ")" }], value: literal(`${formatNumber(config.mass, 1)} kg`) },
+        { term: [{ text: "Masa total (" }, ...symbol("m"), { text: ")" }], value: literal(`${formatNumber(config.mass, 0)} kg`) },
         plainItem("Carros", config.trainCars > 1 ? `${config.trainCars}, a ${formatNumber(config.carSpacing, 2)} m entre centros` : "1 (masa puntual, como en el anexo)"),
         plainItem("Pasajeros", passengerList(passengers))
       ]

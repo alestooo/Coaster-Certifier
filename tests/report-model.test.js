@@ -5,6 +5,7 @@ import { formatNumber } from "../src/ui/format.ts";
 import { rich, plain } from "../src/lib/report/rich.ts";
 import { buildReport } from "../src/lib/report/model.ts";
 import { auditResultFor } from "./helpers.js";
+import { allReportText } from "./report-helpers.js";
 
 const ISSUED = new Date(2026, 11, 2, 12, 23);
 const twoPassengers = [createPassenger(1), createPassenger(2)];
@@ -18,27 +19,7 @@ const section = (doc, title) => doc.sections.find(item => item.title === title);
 /** @param {any} item */
 const subheadings = item => item.blocks.filter(block => block.kind === "subheading").map(block => block.text);
 
-/** Todo texto plano del documento: ficha, indicadores y bloques. */
-function allText(doc) {
-  const texts = [doc.title, doc.footer, doc.verdict.headline];
-  for (const item of doc.meta) texts.push(item.label, plain(item.value));
-  for (const kpi of doc.kpis) texts.push(kpi.label, kpi.value, kpi.detail);
-  for (const part of doc.sections) {
-    texts.push(part.title);
-    for (const block of part.blocks) {
-      if (block.kind === "paragraph") texts.push(plain(block.text));
-      if (block.kind === "list") texts.push(...block.items.map(plain));
-      if (block.kind === "subheading") texts.push(block.text);
-      if (block.kind === "figure") texts.push(block.caption);
-      if (block.kind === "definitions") for (const entry of block.items) texts.push(plain(entry.term), plain(entry.value));
-      if (block.kind === "table") {
-        texts.push(...block.columns.map(column => plain(column.label)));
-        for (const row of block.rows) texts.push(...row.map(cell => plain(cell.text)));
-      }
-    }
-  }
-  return texts;
-}
+const allText = allReportText;
 
 /** @param {string} id @param {Record<string, unknown>} [overrides] */
 async function docFor(id, overrides = {}, design = "Trazado del anexo") {

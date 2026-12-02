@@ -114,7 +114,8 @@ export interface EnergyRow {
 /**
  * Filas de energía del informe: la inicial, la de entrada de los lanzadores
  * (si hubo) y la disipada y el error de balance como fracción de la energía
- * disponible E₀ + W_entrada.
+ * disponible E₀ + W_entrada. El detalle usa la marca de subíndices de
+ * `rich()` (`W_entrada`, `h_{cm}`); solo caracteres que tiene la fuente del PDF.
  */
 export function energyRows(summary: Verdict["summary"], trainCars = 1): EnergyRow[] {
   const input = Math.max(0, summary.inputEnergy ?? 0);
@@ -127,7 +128,7 @@ export function energyRows(summary: Verdict["summary"], trainCars = 1): EnergyRo
     {
       label: "Energía inicial",
       value: `${formatNumber(summary.initialEnergy, 0)} J`,
-      detail: trainCars > 1 ? "m·g·ȳ₀ + ½·m·v₀² (centro de masa al salir)" : "m·g·H + ½·m·v₀²"
+      detail: trainCars > 1 ? "m·g·h_{cm} + ½·m·v₀² (h_{cm}: altura del centro de masa al salir)" : "m·g·H + ½·m·v₀²"
     },
     ...(input > 0 ? [{ label: "Energía de entrada (lanzadores)", value: `${formatNumber(input, 0)} J`, detail: "W_entrada = ∫F_lanzador·v dt" }] : []),
     ...(chain !== 0 ? [{ label: "Trabajo de la cadena (carros en la subida)", value: `${formatNumber(chain, 0)} J`, detail: "la cadena sostiene al tren a v_c mientras tiene carros" }] : []),
