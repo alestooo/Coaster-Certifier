@@ -823,7 +823,7 @@
   </div>
 
   <div class="overlay bottom-left" data-tour="playback">
-    <PlaybackPill {playback} />
+    <PlaybackPill {playback} auditStatus={session.audit.status} />
   </div>
 
   <div class="overlay bottom-right">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CheckCircle2, XCircle, LoaderCircle, FileText, Download, AlertTriangle, Play, Sparkles } from "lucide-svelte";
+  import { CheckCircle2, XCircle, LoaderCircle, FileText, Download, AlertTriangle, Sparkles } from "lucide-svelte";
   import type { AuditResult, AuditStatus } from "../../lib/live-audit.svelte";
   import CheckMark from "../ui/CheckMark.svelte";
   import Disclosure from "../ui/Disclosure.svelte";
@@ -20,7 +20,6 @@
     onShowIssue,
     onOpenReport,
     downloads,
-    onWatch,
     onOptimize
   }: {
     result: AuditResult | null;
@@ -31,7 +30,6 @@
     onOpenReport: () => Promise<boolean>;
     /** Las descargas comunes del dictamen y del informe (PDF, página web, datos, gráficas…). */
     downloads: readonly DownloadItem[];
-    onWatch: () => void;
     /** Abre el optimizador (objetivo, valores que se pueden cambiar, resultado verificado). */
     onOptimize: () => void;
   } = $props();
@@ -130,7 +128,6 @@
     {/if}
 
     <div class="tools">
-      <Button variant="secondary" onclick={onWatch}><Play size={14} /> Reproducir desde A</Button>
       <Button variant="secondary" onclick={onOptimize} aria-label="Optimizar el diseño"><Sparkles size={14} /> Optimizar</Button>
     </div>
 

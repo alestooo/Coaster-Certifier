@@ -540,10 +540,6 @@
             onShowIssue={showIssue}
             onOpenReport={openReport}
             downloads={exporter.items}
-            onWatch={() => {
-              playback.toStart();
-              playback.play();
-            }}
             onOptimize={() => openPanel("optimize")}
           />
         </SidePanel>

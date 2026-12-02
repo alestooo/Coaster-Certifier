@@ -56,6 +56,12 @@ function pngSize(bytes: Buffer) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+/** Segundos del cabezal leídos del texto de la píldora («t = 12,3 / 24,6 s»). */
+function playbackSeconds(text: string | null): number {
+  const match = /^t = ([\d,]+) \//.exec(text?.trim() ?? "");
+  return match ? Number(match[1].replace(",", ".")) : Number.NaN;
+}
+
 async function chooseInPicker(page: Page, name: RegExp) {
   await page.getByRole("button", { name: /Trazado del anexo|Loop|Bajada simple|Valle|Plano|Personalizado/ }).first().click();
   await page.getByRole("dialog", { name: "Trazados y escenarios" }).getByRole("button", { name }).click();
@@ -73,7 +79,7 @@ test.describe("Taller de diseño", () => {
     // La reproducción avanza el tiempo y luego se completa al instante.
     const time = page.locator(".pill .time");
     await page.getByRole("button", { name: "Reproducir" }).click();
-    await expect(time).not.toHaveText("t = 0,0 s", { timeout: 5_000 });
+    await expect(time).not.toHaveText(/^t = 0,0 \//, { timeout: 5_000 });
     await page.getByRole("button", { name: "Pausar" }).click();
     await page.getByRole("button", { name: "Saltar al final" }).click();
 
@@ -436,8 +442,93 @@ test.describe("Taller de diseño", () => {
     await expect(popover).toBeVisible();
 
     // El loop circular se detiene en el loop: la reproducción termina sola en pocos segundos.
-    await expect(page.getByRole("button", { name: "Reproducir" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Repetir" })).toBeVisible({ timeout: 20_000 });
     await expect(popover).toBeVisible();
+  });
+
+  test("después de «Saltar al final», el play repite desde A", async ({ page }) => {
+    await openWorkshop(page);
+    const time = page.locator(".pill .time");
+
+    await page.getByRole("button", { name: "Saltar al final" }).click();
+    const [, head, duration] = /^t = ([\d,]+) \/ ([\d,]+) s$/.exec((await time.textContent())?.trim() ?? "") ?? [];
+    expect(head).toBe(duration);
+
+    await page.getByRole("button", { name: "Repetir" }).click();
+    await expect(page.getByRole("button", { name: "Pausar" })).toBeVisible();
+    const first = playbackSeconds(await time.textContent());
+    expect(first).toBeLessThan(3);
+    await expect.poll(async () => playbackSeconds(await time.textContent())).toBeGreaterThan(first);
+  });
+
+  test("reproducir desde un punto elegido", async ({ page }) => {
+    await openWorkshop(page);
+    const time = page.locator(".pill .time");
+
+    await page.getByRole("slider", { name: "Línea de tiempo del recorrido" }).fill("10");
+    await expect(time).toHaveText(/^t = 10,0 \//);
+
+    await page.getByRole("button", { name: "Reproducir" }).click();
+    await expect.poll(async () => playbackSeconds(await time.textContent())).toBeGreaterThan(10);
+  });
+
+  test("la línea de tiempo se maneja con el teclado", async ({ page }) => {
+    await openWorkshop(page);
+    const time = page.locator(".pill .time");
+    const timeline = page.getByRole("slider", { name: "Línea de tiempo del recorrido" });
+
+    await timeline.focus();
+    for (let press = 0; press < 3; press++) await page.keyboard.press("ArrowRight");
+    await expect(time).toHaveText(/^t = 3,0 \//);
+    await expect(timeline).toHaveAttribute("aria-valuetext", /^3,0 s de [\d,]+ s$/);
+
+    await page.keyboard.press("PageUp");
+    await expect(time).toHaveText(/^t = 8,0 \//);
+    await page.keyboard.press("ArrowLeft");
+    await expect(time).toHaveText(/^t = 7,0 \//);
+
+    await page.keyboard.press("End");
+    const [, head, duration] = /^t = ([\d,]+) \/ ([\d,]+) s$/.exec((await time.textContent())?.trim() ?? "") ?? [];
+    expect(head).toBe(duration);
+
+    await page.keyboard.press("Home");
+    await expect(time).toHaveText(/^t = 0,0 \//);
+  });
+
+  test("al llegar al final de un recorrido rechazado, el pin avisa", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText(/Rechazado/);
+
+    await page.getByRole("button", { name: "Saltar al final" }).click();
+
+    await expect(page.locator(".pin.ping").first()).toBeVisible();
+  });
+
+  test("el Dictamen ya no tiene «Reproducir desde A»", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    const panel = page.getByRole("complementary", { name: "Dictamen" });
+    await expect(panel.locator(".badge")).toBeVisible();
+
+    await expect(panel.getByRole("button", { name: /Reproducir desde A/ })).toHaveCount(0);
+  });
+
+  test("a 390 px, la píldora de un recorrido de 120 s no desborda", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await chooseInPicker(page, /Resorte ideal/);
+    await expect(verdict(page)).toContainText(/Rechazado/);
+
+    await page.getByRole("button", { name: "Saltar al final" }).click();
+    await expect(page.locator(".pill .time")).toHaveText("t = 120,0 / 120,0 s");
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const pill = await page.locator(".pill").boundingBox();
+    expect(pill && pill.x >= 0 && pill.x + pill.width <= 390).toBe(true);
+    const text = await page.locator(".pill .time").evaluate(element => element.scrollWidth <= element.clientWidth);
+    expect(text).toBe(true);
   });
 
   test("deshacer con el teclado quita la lectura de la pista vieja", async ({ page }) => {

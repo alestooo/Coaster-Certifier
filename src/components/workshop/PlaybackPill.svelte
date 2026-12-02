@@ -1,18 +1,44 @@
 <script lang="ts">
-  import { Play, Pause, RotateCcw, FastForward } from "lucide-svelte";
+  import { Play, Pause, RotateCcw, SkipBack, SkipForward } from "lucide-svelte";
   import { PLAYBACK_SPEEDS, type Playback, type PlaybackSpeed } from "../../lib/playback.svelte";
-  import { formatNumber } from "../../ui/format";
+  import type { AuditStatus } from "../../lib/live-audit.svelte";
+  import { timeLabel, timelineValueText } from "../../lib/playback-text";
   import IconButton from "../ui/IconButton.svelte";
 
-  let { playback }: { playback: Playback } = $props();
+  let { playback, auditStatus }: { playback: Playback; auditStatus: AuditStatus } = $props();
 
   const SPEED_LABELS: Record<number, string> = { 0.25: "¼×", 0.5: "½×", 1: "1×", 2: "2×", 4: "4×" };
+  /** Saltos de la línea de tiempo con el teclado (s): las flechas y RePág/AvPág. */
+  const ARROW_STEP_S = 1;
+  const PAGE_STEP_S = 5;
 
   let view = $derived(playback.viewState);
+  /** Al final y en pausa, el botón principal repite desde A. */
+  let repeat = $derived(playback.atEnd && !playback.playing);
+  let mainLabel = $derived(playback.playing ? "Pausar" : repeat ? "Repetir" : "Reproducir");
 
   function cycleSpeed() {
     const index = PLAYBACK_SPEEDS.indexOf(playback.speed);
     playback.speed = PLAYBACK_SPEEDS[(index + 1) % PLAYBACK_SPEEDS.length] as PlaybackSpeed;
+  }
+
+  /** Teclado de la línea de tiempo en segundos (con `step="any"` el navegador no sabe cuánto saltar). */
+  function onTimelineKey(event: KeyboardEvent) {
+    const target: Record<string, number> = {
+      ArrowRight: playback.time + ARROW_STEP_S,
+      ArrowUp: playback.time + ARROW_STEP_S,
+      ArrowLeft: playback.time - ARROW_STEP_S,
+      ArrowDown: playback.time - ARROW_STEP_S,
+      PageUp: playback.time + PAGE_STEP_S,
+      PageDown: playback.time - PAGE_STEP_S,
+      Home: 0,
+      End: playback.duration
+    };
+    if (!(event.key in target)) return;
+
+    event.preventDefault();
+    if (event.key === "End") playback.toEnd();
+    else playback.seek(target[event.key]);
   }
 </script>
 
@@ -21,15 +47,15 @@
     type="button"
     class="play"
     disabled={!playback.ready}
-    aria-label={playback.playing ? "Pausar" : "Reproducir"}
-    title={playback.playing ? "Pausar (espacio)" : "Reproducir (espacio)"}
+    aria-label={mainLabel}
+    title={`${mainLabel} (espacio)`}
     onclick={() => playback.toggle()}
   >
-    {#if playback.playing}<Pause size={18} />{:else}<Play size={18} />{/if}
+    {#if playback.playing}<Pause size={18} />{:else if repeat}<RotateCcw size={18} />{:else}<Play size={18} />{/if}
   </button>
 
-  <IconButton label="Volver al punto A" icon={RotateCcw} onclick={() => playback.toStart()} />
-  <IconButton label="Saltar al final" icon={FastForward} disabled={!playback.ready || playback.atEnd} onclick={() => playback.toEnd()} />
+  <IconButton label="Volver al punto A" icon={SkipBack} disabled={!playback.ready} onclick={() => playback.toStart()} />
+  <IconButton label="Saltar al final" icon={SkipForward} disabled={!playback.ready || playback.atEnd} onclick={() => playback.toEnd()} />
 
   <label class="timeline">
     <span class="visually-hidden">Línea de tiempo del recorrido</span>
@@ -40,11 +66,13 @@
       step="any"
       value={playback.time}
       disabled={!playback.ready}
+      aria-valuetext={timelineValueText(playback.time, playback.duration)}
       oninput={event => playback.seek((event.currentTarget as HTMLInputElement).valueAsNumber)}
+      onkeydown={onTimelineKey}
     />
   </label>
 
-  <span class="time" title={view?.section ?? ""}>t = {formatNumber(playback.time, 1)} s</span>
+  <span class="time" title={view?.section ?? ""}>{timeLabel({ ready: playback.ready, auditStatus, time: playback.time, duration: playback.duration })}</span>
 
   <button type="button" class="speed" aria-label={`Velocidad de reproducción: ${SPEED_LABELS[playback.speed]}`} title="Velocidad de reproducción" onclick={cycleSpeed}>
     {SPEED_LABELS[playback.speed]}
