@@ -11,7 +11,9 @@ import {
   liftHeightAt,
   DEFAULT_LIFT,
   LIFT_LEAD_IN_M,
-  LIFT_MAX_CREST_RISE_M
+  LIFT_MAX_CREST_RISE_M,
+  LIFT_MIN_CREST_RADIUS_M,
+  LIFT_MAX_CREST_RADIUS_M
 } from "../src/physics/index.js";
 import { findScenario } from "../src/physics/scenarios.js";
 import { MAPS } from "../src/game/maps.ts";
@@ -24,6 +26,9 @@ const TRACKS = [
 
 const STEP_M = 0.01;
 const degrees = value => (value * Math.PI) / 180;
+
+/** Lo que la cima convexa sobresale de A: desde A, la vía sube hasta la horizontal con el radio de la cima. */
+const crestRise = lift => (lift.dropAngle < 0 && lift.dropAngle < lift.rampAngle ? lift.crestRadius * (1 - Math.cos(lift.dropAngle)) : 0);
 
 /** Muestras de la subida cada `STEP_M` desde A hasta `extra` metros más allá de la base. */
 function samples(lift, extra = 5) {
@@ -53,19 +58,42 @@ describe("Subida única: geometría", () => {
     });
   });
 
-  test.each(TRACKS)("la cima no supera a A en más de 0,3 m y nada baja del suelo (%s)", (_, track) => {
+  test.each(TRACKS)("la cima tiene al menos 8 m de radio, sobresale de A lo que pide ese radio y nada baja del suelo (%s)", (_, track) => {
     const lift = buildLift(track);
     const heights = samples(lift).map(point => point.y);
 
-    expect(Math.max(...heights)).toBeLessThanOrEqual(lift.crest.y + LIFT_MAX_CREST_RISE_M + 1e-9);
+    expect(lift.crestRadius).toBeGreaterThanOrEqual(LIFT_MIN_CREST_RADIUS_M - 1e-9);
+    expect(Math.max(...heights)).toBeLessThanOrEqual(lift.crest.y + crestRise(lift) + 1e-9);
+    expect(Math.max(...heights)).toBeGreaterThan(lift.crest.y + crestRise(lift) - 1e-3);
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(-1e-9);
   });
 
-  test("en el anexo, el radio de la cima es el mayor que no supera a A en más de 0,3 m", () => {
+  test("en el anexo, la cima tiene el radio mínimo de 8 m y sobresale 0,51 m de A", () => {
     const lift = buildLift(TRACKS.find(([name]) => name === "Escenario del anexo")[1]);
 
-    expect(lift.crestRadius).toBeCloseTo(LIFT_MAX_CREST_RISE_M / (1 - Math.cos(lift.dropAngle)), 9);
-    expect(lift.crestRadius).toBeCloseTo(4.71, 2);
+    expect(lift.crestRadius).toBeCloseTo(LIFT_MIN_CREST_RADIUS_M, 9);
+    expect(crestRise(lift)).toBeCloseTo(0.51, 2);
+  });
+
+  test.each([
+    ["caída de −10°", -10, LIFT_MAX_CREST_RISE_M / (1 - Math.cos(degrees(10)))],
+    ["caída de −2°", -2, LIFT_MAX_CREST_RADIUS_M]
+  ])("con una caída suave, la cima es la más amplia que no sobresale más de 0,3 m, hasta 50 m (%s)", (_, angle, radius) => {
+    const lift = createLift({ crest: { x: 0, y: 20 }, dropAngle: degrees(angle), lift: DEFAULT_LIFT });
+
+    expect(lift.crestRadius).toBeCloseTo(radius, 9);
+    expect(lift.crestRadius).toBeGreaterThan(LIFT_MIN_CREST_RADIUS_M);
+  });
+
+  test.each([
+    ["caída de −34°", -34],
+    ["caída de −45°", -45],
+    ["caída de −80°", -80]
+  ])("con una caída empinada, la cima no baja de 8 m aunque sobresalga más de 0,3 m (%s)", (_, angle) => {
+    const lift = createLift({ crest: { x: 0, y: 20 }, dropAngle: degrees(angle), lift: DEFAULT_LIFT });
+
+    expect(lift.crestRadius).toBeCloseTo(LIFT_MIN_CREST_RADIUS_M, 9);
+    expect(crestRise(lift)).toBeGreaterThan(LIFT_MAX_CREST_RISE_M);
   });
 
   test("el empalme de la cima es convexo y el del pie cóncavo", () => {
@@ -90,7 +118,7 @@ describe("Subida única: geometría", () => {
     points.forEach(point => {
       expect(Object.values(point).every(value => typeof value !== "number" || Number.isFinite(value))).toBe(true);
       expect(point.y).toBeGreaterThanOrEqual(-1e-9);
-      expect(point.y).toBeLessThanOrEqual(crest.y + LIFT_MAX_CREST_RISE_M + 1e-9);
+      expect(point.y).toBeLessThanOrEqual(crest.y + crestRise(lift) + 1e-9);
     });
     expect(
       lift.crestRadius * Math.max(0, Math.cos(dropAngle) - cosRamp) + lift.footRadius * (1 - cosRamp)

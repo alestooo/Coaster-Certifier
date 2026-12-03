@@ -6,9 +6,13 @@ import { estimateRide, findScenario } from "../src/physics/index.js";
 import { mapTemplate } from "../src/game/maps.ts";
 import { trainForces } from "../src/physics/dynamics/train.js";
 import { buildLift, liftGeometryAt, normalForce, loadFactor } from "../src/physics/index.js";
+import { FULL_CAR_MASS } from "./helpers.js";
 
 /** Trazado del anexo con N carros (masa total 600 kg). */
 const annex = (cars, extra = {}) => resolveConfig({ mapId: "reference", mass: 600, trainCars: cars, ...extra });
+
+/** Escenario del anexo con N carros llenos. */
+const fullAnnex = cars => resolveConfig({ ...findScenario("certification").config, trainCars: cars, mass: cars * FULL_CAR_MASS });
 
 describe("Tren articulado", () => {
   test("con un carro, la corrida es idéntica a la partícula", () => {
@@ -41,8 +45,7 @@ describe("Tren articulado", () => {
   });
 
   test("con seis carros la fuerza g cambia a lo largo del tren: el delantero es el más cargado en la base del loop", () => {
-    // Con v₀ = 2 m/s el último carro cruza la cima curva de la subida con n < 0: las ruedas anti-levantamiento lo retienen.
-    const run = runSimulation(annex(6, { initialSpeed: 2, contactModel: "safety-wheels" }));
+    const run = runSimulation(fullAnnex(6));
     const peak = index => Math.max(...run.history.map(state => state.cars[index].load));
 
     expect(run.final.status).toBe("finished");
@@ -50,12 +53,13 @@ describe("Tren articulado", () => {
     expect(run.verdict.summary.maxLoad.value).toBeCloseTo(peak(0), 9);
   });
 
-  test("el centro de masa de un tren largo sale por debajo de A: llega con menos energía que la partícula", () => {
-    // Con el delantero en A, los de atrás todavía van por la rampa de la subida.
-    const particle = runSimulation(annex(1, { initialSpeed: 2 }));
-    const six = runSimulation(annex(6, { initialSpeed: 2 }));
+  test("el centro de masa de un tren largo sale por debajo de A: en el anexo llega con menos energía que la partícula", () => {
+    // Con el delantero en A, los de atrás todavía van por la cima y la rampa de la subida.
+    const particle = runSimulation(fullAnnex(1));
+    const six = runSimulation(fullAnnex(6));
+    const perKilogram = run => run.history[0].energies.initial / run.config.mass;
 
-    expect(six.history[0].energies.initial).toBeLessThan(particle.history[0].energies.initial);
+    expect(perKilogram(six)).toBeLessThan(perKilogram(particle));
     expect(six.verdict.summary.maxLoad.value).toBeLessThan(particle.verdict.summary.maxLoad.value);
   });
 

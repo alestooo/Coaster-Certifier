@@ -2,9 +2,9 @@ import { describe, test, expect } from "vitest";
 import { SCENARIOS } from "../src/physics/index.js";
 import { runSimulation, findScenario, resolveConfig } from "../src/physics/index.js";
 import { resultLines, elementRows, designName, carLabel } from "../src/lib/report-text.ts";
-import { CART_MASS, DEFAULT_PASSENGER_MASS } from "../src/game/passengers.ts";
 import { mapTemplate } from "../src/game/maps.ts";
 import { formatNumber } from "../src/ui/format.ts";
+import { steepDropConfig } from "./helpers.js";
 
 /** Un número con punto decimal («240.87»), que en la interfaz va con coma. */
 const DOT_DECIMAL = /\d\.\d/;
@@ -51,7 +51,8 @@ describe("Resultado del informe en español", () => {
   });
 
   test("un incumplimiento de un tren nombra el carro que lo produjo", () => {
-    const config = resolveConfig({ ...mapTemplate("custom"), trainCars: 6, mass: 6 * (CART_MASS + 2 * DEFAULT_PASSENGER_MASS) });
+    // Caída de 33,7° con 6 carros llenos: el último pierde contacto en la cima de la subida.
+    const config = steepDropConfig(6);
     const run = runSimulation(config);
 
     const [line] = resultLines(run.verdict, run.history.at(-1).distance, config);

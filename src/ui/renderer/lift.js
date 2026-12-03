@@ -2,8 +2,8 @@
  * Subida por cadena para dibujar: la misma geometría que usa la física
  * (`physics/track/lift.js`), con su polilínea para rieles, cadena, soportes,
  * casa de máquinas, árboles y encuadre, y la posición de los carros que
- * todavía están detrás de A. A es su punto final y, salvo un empalme de
- * pocos centímetros, el más alto. Sin subida, es un andén a la altura de A.
+ * todavía están detrás de A. A es su punto final; la cima, de 8 m de radio
+ * como mínimo, puede sobresalir de A. Sin subida, es un andén a la altura de A.
  */
 import { buildLift, liftGeometryAt, liftPolyline, liftHeightAt as heightOnLift } from "../../physics/track/lift.js";
 

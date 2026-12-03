@@ -3,7 +3,10 @@ import { buildTrack, resolveConfig } from "../src/physics/index.js";
 import { geometryAt } from "../src/physics/track/geometry.js";
 import { findScenario } from "../src/physics/scenarios.js";
 import { liftPath, pointOnLift, liftHeightAt, liftLength } from "../src/ui/renderer/lift.js";
-import { buildLift, liftGeometryAt, LIFT_LEAD_IN_M, LIFT_MAX_CREST_RISE_M } from "../src/physics/index.js";
+import { buildLift, liftGeometryAt, LIFT_LEAD_IN_M, LIFT_MIN_CREST_RADIUS_M } from "../src/physics/index.js";
+
+/** Lo que la cima convexa sobresale de A (las subidas de los ejemplos bajan en A). */
+const crestRise = lift => lift.crestRadius * (1 - Math.cos(lift.dropAngle));
 import { createCamera } from "../src/ui/renderer/camera.js";
 import { cartPoses } from "../src/ui/renderer/train.js";
 import { MAPS } from "../src/game/maps.ts";
@@ -29,7 +32,7 @@ function distanceToPolyline(points, point) {
 }
 
 describe("Subida única hasta A", () => {
-  test.each(TRACKS)("la subida termina en A y A es su punto más alto (%s)", (_, track) => {
+  test.each(TRACKS)("la subida termina en A y solo la cima de 8 m o más sobresale de A (%s)", (_, track) => {
     const path = liftPath(track);
     const a = geometryAt(track, 0);
     const last = path.points.at(-1);
@@ -38,7 +41,8 @@ describe("Subida única hasta A", () => {
     expect(last.y).toBeCloseTo(a.y, 9);
     expect(path.crest.x).toBeCloseTo(last.x, 9);
     expect(path.crest.y).toBeCloseTo(last.y, 9);
-    expect(Math.max(...path.points.map(point => point.y))).toBeLessThanOrEqual(a.y + LIFT_MAX_CREST_RISE_M + 1e-9);
+    expect(path.geometry.crestRadius).toBeGreaterThanOrEqual(LIFT_MIN_CREST_RADIUS_M - 1e-9);
+    expect(Math.max(...path.points.map(point => point.y))).toBeLessThanOrEqual(a.y + crestRise(path.geometry) + 1e-9);
     expect(path.points[0].y).toBe(0);
     expect(path.base).toEqual(path.points[0]);
   });
@@ -114,6 +118,6 @@ describe("Subida única hasta A", () => {
     expect(liftHeightAt(path, path.base.x - 1)).toBe(0);
     expect(liftHeightAt(path, path.crest.x)).toBeCloseTo(path.crest.y, 6);
     expect(liftHeightAt(path, middle)).toBeGreaterThan(0);
-    expect(liftHeightAt(path, middle)).toBeLessThan(path.crest.y + LIFT_MAX_CREST_RISE_M);
+    expect(liftHeightAt(path, middle)).toBeLessThan(path.crest.y + crestRise(path.geometry));
   });
 });

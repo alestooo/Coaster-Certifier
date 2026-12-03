@@ -1,4 +1,24 @@
-import { runSimulation, buildTrack } from "../src/physics/index.js";
+import { runSimulation, buildTrack, resolveConfig, DEFAULT_LIFT } from "../src/physics/index.js";
+import { CART_MASS, DEFAULT_PASSENGER_MASS } from "../src/game/passengers.ts";
+
+/** Masa de un carro con dos pasajeros (kg). */
+export const FULL_CAR_MASS = CART_MASS + 2 * DEFAULT_PASSENGER_MASS;
+
+/**
+ * Personalizado con A a 20 m y una caída recta de 33,7° (hasta x = 30 m), con
+ * carros llenos: hasta 3 cruzan la cima de la subida; con más, el último
+ * pierde contacto en ella (modelo estricto).
+ * @param {number} trainCars
+ */
+export function steepDropConfig(trainCars) {
+  return resolveConfig({
+    initialHeight: 20,
+    trackWidth: 180,
+    trainCars,
+    mass: trainCars * FULL_CAR_MASS,
+    track: [{ type: "start", lift: { ...DEFAULT_LIFT } }, { type: "point", x: 30, y: 0 }, { type: "end", x: 180 }]
+  });
+}
 
 /** Configuración base sin pérdidas usada por las pruebas analíticas. */
 export const IDEAL = Object.freeze({

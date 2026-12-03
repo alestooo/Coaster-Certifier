@@ -10,8 +10,9 @@
  * 4. empalme de la cima, que termina en A con la tangente de la vía.
  *
  * El radio de la cima es el mayor que no deja sobresalir la subida más de
- * LIFT_MAX_CREST_RISE_M sobre A. Si los empalmes no entran bajo A, los dos
- * se achican en la misma proporción. Sin subida (montaña rusa lanzada), es
+ * LIFT_MAX_CREST_RISE_M sobre A, pero nunca menos de LIFT_MIN_CREST_RADIUS_M:
+ * con caídas empinadas, la cima sobresale de A lo que pide ese radio. Si los
+ * empalmes no entran bajo A, los dos se achican en la misma proporción. Sin subida (montaña rusa lanzada), es
  * un andén horizontal a la altura de A.
  */
 import { geometryAt } from "./geometry.js";
@@ -19,6 +20,7 @@ import {
   LIFT_LEAD_IN_M,
   LIFT_FOOT_RADIUS_M,
   LIFT_MAX_CREST_RISE_M,
+  LIFT_MIN_CREST_RADIUS_M,
   LIFT_MAX_CREST_RADIUS_M
 } from "../constants.js";
 
@@ -61,7 +63,7 @@ function nominalCrestRadius(dropAngle, rampAngle) {
   const rise = 1 - Math.cos(dropAngle);
   // Si la vía sigue subiendo después de A, la cima no sobresale: solo manda el radio máximo.
   if (dropAngle >= 0 || rise < 1e-12) return LIFT_MAX_CREST_RADIUS_M;
-  return Math.min(LIFT_MAX_CREST_RISE_M / rise, LIFT_MAX_CREST_RADIUS_M);
+  return Math.min(Math.max(LIFT_MAX_CREST_RISE_M / rise, LIFT_MIN_CREST_RADIUS_M), LIFT_MAX_CREST_RADIUS_M);
 }
 
 /**

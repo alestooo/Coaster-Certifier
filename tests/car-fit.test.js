@@ -9,6 +9,7 @@ import {
   carFitCheck,
   MIN_CONCAVE_CAR_RADIUS_M,
   MIN_CONVEX_CAR_RADIUS_M,
+  LIFT_MIN_CREST_RADIUS_M,
   DEFAULT_LIFT
 } from "../src/physics/index.js";
 import { mapTemplate, MAPS } from "../src/game/maps.ts";
@@ -55,25 +56,24 @@ describe("Radio mínimo para carros de 2,8 m", () => {
     expect(check.detail).toBe("R = 0.50 m en Loop 1 (curva cóncava) frente a R_mín = 3.00 m");
   });
 
-  test("las curvas convexas tienen su propio mínimo: la cima de 2,84 m de la subida cumple y un loop de 2 m no", () => {
-    const crest = carFitCheck(resolveConfig(mapTemplate("custom")));
+  test("la cima convexa de la subida nunca es la más exigente: el pie es cóncavo y tiene a lo sumo su radio", () => {
+    const track = buildTrack(resolveConfig(mapTemplate("custom")));
+    const lift = buildLift(track);
 
-    expect(crest.curve).toBe("convex");
-    expect(crest.actual).toBeLessThan(MIN_CONCAVE_CAR_RADIUS_M);
-    expect(crest.ok).toBe(true);
+    expect(MIN_CONVEX_CAR_RADIUS_M).toBeLessThan(MIN_CONCAVE_CAR_RADIUS_M);
+    expect(lift.crestRadius).toBeGreaterThanOrEqual(lift.footRadius);
+    expect(tightestCurve(track).concave).toBe(true);
     expect(carFitCheck(loopOf(2)).ok).toBe(false);
   });
 
-  test("tras una caída de 55°, la cima de la subida es demasiado cerrada y la señala", () => {
+  test("tras una caída de 55°, la cima de la subida tiene 8 m y la curva señalada es la del pie de la caída", () => {
     const config = custom({ type: "point", x: 90, y: 0 });
     const steep = resolveConfig({ ...config, track: [config.track[0], { type: "point", x: 14, y: 0 }, config.track.at(-1)] });
     const check = carFitCheck(steep);
 
-    expect(check.ok).toBe(false);
-    expect(check.curve).toBe("convex");
-    expect(check.where).toBe("Subida");
-    expect(check.actual).toBeCloseTo(buildLift(buildTrack(steep)).crestRadius, 9);
-    expect(check.limit).toBe(MIN_CONVEX_CAR_RADIUS_M);
+    expect(buildLift(buildTrack(steep)).crestRadius).toBeCloseTo(LIFT_MIN_CREST_RADIUS_M, 9);
+    expect(check.where).toBe("Caída inicial");
+    expect(check.curve).toBe("concave");
   });
 
   test("la curva más exigente puede ser la de la subida", () => {
@@ -81,8 +81,8 @@ describe("Radio mínimo para carros de 2,8 m", () => {
     const curve = tightestCurve(track);
 
     expect(curve.section).toBe("Subida");
-    expect(curve.concave).toBe(false);
-    expect(curve.radius).toBeCloseTo(buildLift(track).crestRadius, 9);
+    expect(curve.concave).toBe(true);
+    expect(curve.radius).toBeCloseTo(buildLift(track).footRadius, 9);
     expect(curve.distance).toBeLessThan(0);
   });
 

@@ -1,7 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { evaluateState, buildTrack, resolveConfig, runSimulation, geometryAt, findScenario } from "../src/physics/index.js";
-import { mapTemplate } from "../src/game/maps.ts";
-import { CART_MASS, DEFAULT_PASSENGER_MASS } from "../src/game/passengers.ts";
+import { steepDropConfig } from "./helpers.js";
 
 const strict = resolveConfig({ mapId: "reference", trainCars: 2, mass: 1150 });
 const wheels = resolveConfig({ mapId: "reference", trainCars: 3, mass: 1725, contactModel: "safety-wheels" });
@@ -83,16 +82,21 @@ describe("El incumplimiento señala al carro que lo produjo", () => {
     expect("car" in result.event).toBe(false);
   });
 
+  test("con una caída de 34°, un tren de 3 carros llenos cruza la cima de la subida sin perder contacto", () => {
+    const run = runSimulation(steepDropConfig(3));
+
+    expect(run.verdict.violations.filter(event => event.section === "Subida")).toEqual([]);
+  });
+
   test("un incumplimiento del último carro en la cima señala la cima, no la caída", () => {
-    // Plantilla personalizada (caída de 26,6°, cima de 2,8 m) con 6 carros llenos: el último pierde contacto en la cima.
-    const config = resolveConfig({ ...mapTemplate("custom"), trainCars: 6, mass: 6 * (CART_MASS + 2 * DEFAULT_PASSENGER_MASS) });
-    const run = runSimulation(config);
+    // Caída de 33,7° con 6 carros llenos: 3 cruzan la cima de 8 m, pero el último pierde contacto en ella.
+    const run = runSimulation(steepDropConfig(6));
     const [event] = run.verdict.violations;
     const a = geometryAt(run.track, 0);
 
     expect(event.code).toBe("contact");
     expect(event.section).toBe("Subida");
-    expect(event.car).toBeGreaterThan(0);
+    expect(event.car).toBe(5);
     expect(event.position).toBeLessThan(0);
     expect(event.y).toBeGreaterThanOrEqual(a.y - 1);
   });

@@ -51,8 +51,19 @@ export const LIFT_LEAD_IN_M = 15;
 /** Radio nominal del empalme cóncavo entre el embarque y la rampa de la cadena (m). */
 export const LIFT_FOOT_RADIUS_M = 8;
 
-/** Lo más que la cima de la subida puede sobresalir por encima de A (m). */
+/**
+ * Con caídas suaves, la cima de la subida es la más amplia que no sobresale
+ * de A más que esto (m). Con caídas empinadas manda LIFT_MIN_CREST_RADIUS_M.
+ */
 export const LIFT_MAX_CREST_RISE_M = 0.3;
+
+/**
+ * Radio mínimo del empalme convexo de la cima (m), como en una subida real:
+ * con caídas empinadas la cima sobresale de A (0,51 m en el anexo, 2,3 m con
+ * 45°), pero los carros que todavía están detrás de A la cruzan sin perder
+ * contacto.
+ */
+export const LIFT_MIN_CREST_RADIUS_M = 8;
 
 /** Radio máximo del empalme convexo de la cima, para caídas casi horizontales (m). */
 export const LIFT_MAX_CREST_RADIUS_M = 50;
