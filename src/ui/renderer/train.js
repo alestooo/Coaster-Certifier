@@ -6,8 +6,17 @@ import { box, circle, ellipse } from "./draw.js";
 import { CART_LENGTH_M } from "./camera.js";
 import { drawPassenger } from "./passengers.js";
 
-/** Asientos por carrito (coincide con SEATS_PER_CART del juego). */
-export const SEATS_PER_CART = 2;
+/** Asientos por carrito (coincide con SEATS_PER_CART del juego): dos filas de dos. */
+export const SEATS_PER_CART = 4;
+
+/** Filas de asientos por carrito: atrás y adelante. */
+const SEAT_ROWS = 2;
+
+/**
+ * Pasajeros del lado de atrás de cada fila (unidades de diseño): un poco más
+ * atrás, más arriba y más chicos que los del lado visible, que los tapan en parte.
+ */
+const FAR_SEAT = Object.freeze({ dx: -6, dy: -3, scale: 0.9 });
 
 /** Píxeles de diseño por metro: el carrito mide 2,8 m = 84 unidades. */
 export const DESIGN_PX_PER_METRE = 30;
@@ -165,6 +174,33 @@ function drawSeats(ctx) {
 }
 
 /**
+ * Lugar del asiento `seat` de un carrito: los dos primeros del lado visible
+ * (fila de atrás y de adelante) y los otros dos detrás de ellos.
+ * @param {number} seat
+ * @returns {{x: number, far: boolean}}
+ */
+export function seatPlacement(seat) {
+  const row = seat % SEAT_ROWS;
+  return { x: row === 0 ? -CART.seatOffset : CART.seatOffset, far: seat >= SEAT_ROWS };
+}
+
+/**
+ * Pasajero del lado de atrás de una fila: desplazado y achicado alrededor de su asiento.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {any} passenger
+ * @param {number} seatX
+ * @param {import("./passengers.js").Motion} motion
+ */
+function drawFarPassenger(ctx, passenger, seatX, motion) {
+  ctx.save();
+  ctx.translate(seatX + FAR_SEAT.dx, FAR_SEAT.dy);
+  ctx.scale(FAR_SEAT.scale, FAR_SEAT.scale);
+  ctx.translate(-seatX, 0);
+  drawPassenger(ctx, passenger, seatX, motion);
+  ctx.restore();
+}
+
+/**
  * Un carrito completo con sus pasajeros, en coordenadas locales.
  * @param {CanvasRenderingContext2D} ctx
  * @param {ReadonlyArray<any>} passengers
@@ -175,9 +211,10 @@ function drawSeats(ctx) {
 function drawCart(ctx, passengers, motion, index, count) {
   drawSeats(ctx);
 
-  passengers.forEach((passenger, seat) => {
-    drawPassenger(ctx, passenger, seat === 0 ? -CART.seatOffset : CART.seatOffset, motion);
-  });
+  const seated = passengers.map((passenger, seat) => ({ passenger, ...seatPlacement(seat) }));
+  // Primero los de atrás de cada fila, para que los del lado visible los tapen.
+  for (const rider of seated) if (rider.far) drawFarPassenger(ctx, rider.passenger, rider.x, motion);
+  for (const rider of seated) if (!rider.far) drawPassenger(ctx, rider.passenger, rider.x, motion);
 
   drawCartBody(ctx, index, index === 0, index === count - 1, motion.wheelAngle);
   drawLapBar(ctx);

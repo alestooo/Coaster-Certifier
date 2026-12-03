@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
 import { DesignSession } from "../src/lib/design-session.svelte.ts";
-import { createPassenger, calculateTotalMass, CART_MASS, MAX_TRAIN_CARS } from "../src/game/passengers.ts";
+import { createPassenger, calculateTotalMass, resizePassengers, CART_MASS, MAX_TRAIN_CARS } from "../src/game/passengers.ts";
 import { DEFAULT_CONFIG } from "../src/physics/index.js";
 
 /** Pausa del commit (120 ms) más un margen. */
@@ -132,11 +132,23 @@ describe("Sesión de diseño", () => {
 
   test("los pasajeros nunca quedan sin asiento: con más pasajeros el tren crece aunque se haya elegido menos", () => {
     session.setTrainCars(1);
-    session.setPassengers([1, 2, 3].map(id => createPassenger(id)));
+    session.setPassengers(resizePassengers([], 5));
     vi.advanceTimersByTime(AFTER_COMMIT_MS);
 
     expect(session.cartCount).toBe(2);
     expect(session.config.trainCars).toBe(2);
+  });
+
+  test("con 6 carros se sientan los 24 pasajeros y la masa los suma a todos", () => {
+    const full = resizePassengers([], 24);
+
+    session.setTrainCars(6);
+    session.setPassengers(full);
+    vi.advanceTimersByTime(AFTER_COMMIT_MS);
+
+    expect(session.cartCount).toBe(6);
+    expect(session.config.trainCars).toBe(6);
+    expect(session.config.mass).toBe(calculateTotalMass(full));
   });
 
   test("la cantidad de carros elegida se recorta al rango del taller", () => {

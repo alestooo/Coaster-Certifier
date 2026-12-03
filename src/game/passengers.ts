@@ -23,10 +23,12 @@ export type Passenger = {
   mass: number;
 };
 
-export const MAX_PASSENGERS = 4;
-export const SEATS_PER_CART = 2;
+/** Asientos por carro: dos filas de dos, como en un carro real de 2,8 m. */
+export const SEATS_PER_CART = 4;
 /** Carros que se pueden elegir en el taller (la librería admite hasta 12; más carros, auditoría más lenta). */
 export const MAX_TRAIN_CARS = 6;
+/** Pasajeros como máximo: todos los asientos del tren más largo. */
+export const MAX_PASSENGERS = MAX_TRAIN_CARS * SEATS_PER_CART;
 
 /** Masa de un carrito vacío (kg). */
 export const CART_MASS = 425;
@@ -77,6 +79,9 @@ export const PASSENGER_NAMES = [
   "Lucía", "Gabriel", "Daniela", "Tomás", "Paula", "Javier", "Mariana", "Sebastián"
 ];
 
+/** Semilla de la apariencia de los pasajeros que se agregan (por su número). */
+const EXTRA_PASSENGER_SEED = 7919;
+
 /** Generador pseudoaleatorio determinista (mulberry32). */
 export function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -110,8 +115,11 @@ export function createPassenger(id: number): Passenger {
     { id: 4, name: "Mateo", skin: "#f8dcc2", hair: "#d9a65a", hairStyle: "bun", shirt: "#e5533d", shirtStyle: "plain", shirtAccent: "#f5f1ea", accessory: "headphones", accessoryColor: "#8050cf", mood: "happy", mass: 70 }
   ];
 
-  const base = defaults[(id - 1) % defaults.length];
-  return { ...base, id };
+  if (id <= defaults.length) return { ...defaults[id - 1], id };
+
+  // Del quinto en adelante: apariencia propia (reproducible) y un nombre que no se repite entre los primeros 16.
+  const look = randomizePassenger({ ...defaults[(id - 1) % defaults.length], id }, id * EXTRA_PASSENGER_SEED);
+  return { ...look, name: PASSENGER_NAMES[(id - 1) % PASSENGER_NAMES.length], mass: DEFAULT_PASSENGER_MASS };
 }
 
 /** Apariencia aleatoria pero reproducible a partir de una semilla. */

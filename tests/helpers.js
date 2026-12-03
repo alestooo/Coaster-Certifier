@@ -1,8 +1,8 @@
 import { runSimulation, buildTrack, resolveConfig, DEFAULT_LIFT } from "../src/physics/index.js";
-import { CART_MASS, DEFAULT_PASSENGER_MASS } from "../src/game/passengers.ts";
+import { CART_MASS, DEFAULT_PASSENGER_MASS, SEATS_PER_CART } from "../src/game/passengers.ts";
 
-/** Masa de un carro con dos pasajeros (kg). */
-export const FULL_CAR_MASS = CART_MASS + 2 * DEFAULT_PASSENGER_MASS;
+/** Masa de un carro lleno: el carro y sus 4 pasajeros de 75 kg. */
+export const FULL_CAR_MASS = CART_MASS + SEATS_PER_CART * DEFAULT_PASSENGER_MASS;
 
 /**
  * Personalizado con A a 20 m y una caída recta de 33,7° (hasta x = 30 m), con

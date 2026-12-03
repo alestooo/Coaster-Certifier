@@ -1,12 +1,13 @@
 <script lang="ts">
   import { formatNumber } from "../../ui/format";
-  import { Shuffle, RotateCcw, User, TramFront } from "lucide-svelte";
+  import { Shuffle, RotateCcw, User, Users, TramFront, Minus, Plus } from "lucide-svelte";
   import Avatar, { type Reaction } from "../Avatar.svelte";
   import ColorPicker from "../ColorPicker.svelte";
   import NumberField from "../ui/NumberField.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import Tabs from "../ui/Tabs.svelte";
   import Button from "../ui/Button.svelte";
+  import IconButton from "../ui/IconButton.svelte";
   import {
     MAX_PASSENGERS,
     MAX_TRAIN_CARS,
@@ -57,11 +58,6 @@
     { value: "scream", label: "5 g", ariaLabel: "5 g: base del loop" }
   ];
 
-  const COUNT_OPTIONS = Array.from({ length: MAX_PASSENGERS }, (_, position) => {
-    const number = position + 1;
-    return { value: String(number), label: String(number), icon: User, ariaLabel: `${number} ${number === 1 ? "pasajero" : "pasajeros"}` };
-  });
-
   const CAR_OPTIONS = Array.from({ length: MAX_TRAIN_CARS }, (_, position) => {
     const number = position + 1;
     return { value: String(number), label: String(number), ariaLabel: `${number} ${number === 1 ? "carro" : "carros"}` };
@@ -69,6 +65,10 @@
 
   /** Carros que piden los pasajeros: menos no se puede. */
   let neededCars = $derived(Math.max(1, Math.ceil(passengers.length / SEATS_PER_CART)));
+  /** Asientos del tren: los de todos sus carros. */
+  let seats = $derived(trainCars * SEATS_PER_CART);
+  /** Asientos de cada carro, por número de pasajero (los que no tienen pasajero están libres). */
+  let cars = $derived(Array.from({ length: trainCars }, (_, car) => Array.from({ length: SEATS_PER_CART }, (_, place) => car * SEATS_PER_CART + place)));
 
   let selected = $state(0);
   let tab = $state<TabId>("face");
@@ -82,8 +82,9 @@
   }
 
   function changeCount(count: number) {
-    selected = Math.min(selected, count - 1);
-    onChange(resizePassengers(passengers, count));
+    const next = resizePassengers(passengers, count);
+    selected = Math.min(selected, next.length - 1);
+    onChange(next);
   }
 
   /** Error de masa del panel; lo anuncia el campo que lo causa. */
@@ -95,13 +96,23 @@
 </script>
 
 <div class="editor">
-  <Segmented label="Cantidad de pasajeros" block value={String(passengers.length)} options={COUNT_OPTIONS} onChange={value => changeCount(Number(value))} />
+  <div class="count">
+    <span class="cars-label"><User size={14} aria-hidden="true" /> Pasajeros</span>
+    <div class="stepper">
+      <IconButton label="Quitar un pasajero" icon={Minus} variant="secondary" size="sm" disabled={passengers.length <= 1} onclick={() => changeCount(passengers.length - 1)} />
+      <NumberField value={passengers.length} step={1} min={1} max={MAX_PASSENGERS} label="Cantidad de pasajeros" onCommit={changeCount} />
+      <IconButton label="Agregar un pasajero" icon={Plus} variant="secondary" size="sm" disabled={passengers.length >= MAX_PASSENGERS} onclick={() => changeCount(passengers.length + 1)} />
+      {#if passengers.length < seats}
+        <Button size="sm" onclick={() => changeCount(seats)}><Users size={14} aria-hidden="true" /> Llenar los {seats} asientos</Button>
+      {/if}
+    </div>
+  </div>
 
   <div class="cars">
     <span class="cars-label"><TramFront size={14} aria-hidden="true" /> Carros del tren</span>
     <Segmented label="Carros del tren" size="sm" block value={String(trainCars)} options={CAR_OPTIONS} onChange={value => onTrainCars(Number(value))} />
     <small>
-      {neededCars > 1 ? `Con ${passengers.length} pasajeros, al menos ${neededCars}. ` : ""}Los carros vacíos suman su masa; con más carros, cada uno siente su propia fuerza g.
+      Cada carro lleva {SEATS_PER_CART} pasajeros. {neededCars > 1 ? `Con ${passengers.length}, al menos ${neededCars} carros. ` : ""}Los asientos vacíos suman la masa del carro; con más carros, cada uno siente su propia fuerza g.
     </small>
   </div>
 
@@ -111,11 +122,32 @@
   </div>
 
   <div class="seats" role="group" aria-label="Pasajeros">
-    {#each passengers as person, position (person.id)}
-      <button type="button" class="seat" class:active={position === index} aria-pressed={position === index} onclick={() => (selected = position)}>
-        <Avatar passenger={person} size={40} />
-        <span>{person.name}<small>{formatNumber(person.mass, Number.isInteger(person.mass) ? 0 : 1)} kg</small></span>
-      </button>
+    {#each cars as car, carIndex (carIndex)}
+      <div class="car" role="group" aria-label={`Carro ${carIndex + 1}`}>
+        <span class="car-name" aria-hidden="true">Carro {carIndex + 1}</span>
+        <div class="car-seats">
+          {#each car as seat (seat)}
+            {@const person = passengers[seat]}
+            {#if person}
+              <button type="button" class="seat" class:active={seat === index} aria-pressed={seat === index} onclick={() => (selected = seat)}>
+                <Avatar passenger={person} size={34} />
+                <span>{person.name}<small>{formatNumber(person.mass, Number.isInteger(person.mass) ? 0 : 1)} kg</small></span>
+              </button>
+            {:else}
+              <!-- Los pasajeros se sientan en orden: tocar un asiento libre sienta a los que faltan hasta él. -->
+              <button
+                type="button"
+                class="seat free"
+                aria-label={`Asiento libre en el carro ${carIndex + 1}: sentar pasajeros hasta este asiento`}
+                title="Sentar pasajeros hasta este asiento"
+                onclick={() => changeCount(seat + 1)}
+              >
+                <Plus size={16} aria-hidden="true" />
+              </button>
+            {/if}
+          {/each}
+        </div>
+      </div>
     {/each}
   </div>
 
@@ -272,18 +304,49 @@
     width: 110px;
   }
 
-  .seats {
-    display: flex;
+  .count {
+    display: grid;
     gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 2px;
+  }
+
+  .stepper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .seats {
+    display: grid;
+    gap: 8px;
+  }
+
+  .car {
+    display: grid;
+    gap: 4px;
+  }
+
+  .car-name {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+
+  .car-seats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .seat {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 6px;
-    padding: 4px 10px 4px 4px;
+    justify-content: center;
+    min-width: 0;
+    min-height: 76px;
+    gap: 2px;
+    padding: 6px 4px;
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--surface);
@@ -297,6 +360,26 @@
 
   .seat span {
     display: grid;
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .seat span,
+  .seat small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .seat.free {
+    border-style: dashed;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .seat.free:hover {
+    border-color: var(--primary);
+    color: var(--primary);
   }
 
   .seat small {

@@ -2,6 +2,13 @@ import { test, expect, type Page, type Locator, type Download } from "@playwrigh
 import { unzipSync } from "fflate";
 
 /** Entra al taller desde el menú y espera el primer dictamen. */
+/** Escribe la cantidad de pasajeros en el panel «Tren y pasajeros». */
+async function setPassengerCount(panel: Locator, count: number) {
+  const field = panel.getByRole("textbox", { name: "Cantidad de pasajeros" });
+  await field.fill(String(count));
+  await field.press("Enter");
+}
+
 async function openWorkshop(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
@@ -696,9 +703,9 @@ test.describe("Taller de diseño", () => {
     await page.getByRole("button", { name: /2 pasajeros, 582 kg/ }).click();
     const panel = page.getByRole("complementary", { name: "Tren y pasajeros" });
 
-    // Tres pasajeros: dos carritos (2 × 425 kg) más 75 + 82 + 64 kg.
-    await panel.getByRole("radio", { name: "3 pasajeros" }).click();
-    await expect(page.getByRole("button", { name: /3 pasajeros, 1\s?071 kg/ })).toBeVisible();
+    // Tres pasajeros: un carrito (425 kg) más 75 + 82 + 64 kg.
+    await setPassengerCount(panel, 3);
+    await expect(page.getByRole("button", { name: /3 pasajeros, 646 kg/ })).toBeVisible();
 
     await panel.getByRole("button", { name: /^Luis/ }).click();
     await panel.getByRole("tab", { name: "Cabello" }).click();
@@ -709,7 +716,7 @@ test.describe("Taller de diseño", () => {
     const mass = panel.getByLabel("Masa de Luis");
     await mass.fill("90");
     await mass.press("Enter");
-    await expect(page.getByRole("button", { name: /3 pasajeros, 1\s?079 kg/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /3 pasajeros, 654 kg/ })).toBeVisible();
 
     // Todo pasó dentro del panel: no hay otra pantalla y el diseño sigue igual.
     await expect(page.getByRole("main")).toHaveCount(1);
@@ -864,10 +871,10 @@ test.describe("Taller de diseño", () => {
     };
     const before = await openStart();
 
-    // Tres pasajeros: el tren pasa de 582 kg a 1 071 kg.
+    // Tres pasajeros: el tren pasa de 582 kg a 646 kg.
     await page.getByRole("button", { name: /2 pasajeros, 582 kg/ }).click();
-    await page.getByRole("complementary", { name: "Tren y pasajeros" }).getByRole("radio", { name: "3 pasajeros" }).click();
-    await expect(page.getByRole("button", { name: /3 pasajeros, 1\s?071 kg/ })).toBeVisible();
+    await setPassengerCount(page.getByRole("complementary", { name: "Tren y pasajeros" }), 3);
+    await expect(page.getByRole("button", { name: /3 pasajeros, 646 kg/ })).toBeVisible();
     await page.keyboard.press("Escape");
 
     const after = await openStart();
@@ -893,17 +900,52 @@ test.describe("Taller de diseño", () => {
     expect(value(await capacity.textContent())).toBeLessThan(value(before));
   });
 
-  test("con tres pasajeros el tren tiene dos carros y el informe lo dice", async ({ page }) => {
+  test("con cinco pasajeros el tren tiene dos carros y el informe lo dice", async ({ page }) => {
     await openWorkshop(page);
     await page.getByRole("button", { name: /2 pasajeros, 582 kg/ }).click();
-    await page.getByRole("complementary", { name: "Tren y pasajeros" }).getByRole("radio", { name: "3 pasajeros" }).click();
-    await expect(page.getByRole("button", { name: /3 pasajeros, 1\s?071 kg/ })).toBeVisible();
+    // Cuatro asientos por carro: el quinto pasajero pide el segundo (2 × 425 kg más 75 + 82 + 64 + 70 + 75 kg).
+    await setPassengerCount(page.getByRole("complementary", { name: "Tren y pasajeros" }), 5);
+    await expect(page.getByRole("button", { name: /5 pasajeros, 1\s?216 kg/ })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(verdict(page)).toContainText(/Aprobado|Rechazado/);
 
     await verdict(page).click();
     await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Ver informe de certificación" }).click();
-    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("2 carros · 3 pasajeros");
+    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("2 carros · 5 pasajeros");
+  });
+
+  test("con seis carros se llenan los 24 asientos y el informe lo dice", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /2 pasajeros, 582 kg/ }).click();
+    const panel = page.getByRole("complementary", { name: "Tren y pasajeros" });
+    await panel.getByRole("radio", { name: "6 carros" }).click();
+    await expect(panel.getByRole("button", { name: /Asiento libre/ })).toHaveCount(22);
+
+    await panel.getByRole("button", { name: "Llenar los 24 asientos" }).click();
+
+    // 6 × 425 kg más 75 + 82 + 64 + 70 kg y 20 pasajeros de 75 kg.
+    await expect(page.getByRole("button", { name: /24 pasajeros, 4\s?341 kg/ })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /Asiento libre/ })).toHaveCount(0);
+    await expect(panel.getByRole("group", { name: /^Carro \d$/ })).toHaveCount(6);
+    await page.keyboard.press("Escape");
+    await expect(verdict(page)).toContainText(/Aprobado|Rechazado/);
+
+    await verdict(page).click();
+    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Ver informe de certificación" }).click();
+    await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("6 carros · 24 pasajeros");
+  });
+
+  test("tocar un asiento libre sienta pasajeros hasta ese asiento", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /2 pasajeros, 582 kg/ }).click();
+    const panel = page.getByRole("complementary", { name: "Tren y pasajeros" });
+
+    await panel.getByRole("button", { name: /Asiento libre/ }).last().click();
+
+    await expect(page.getByRole("button", { name: /4 pasajeros, 716 kg/ })).toBeVisible();
+    await expect(panel.getByRole("textbox", { name: "Cantidad de pasajeros" })).toHaveValue("4");
+    await panel.getByRole("button", { name: "Quitar un pasajero" }).click();
+    await expect(page.getByRole("button", { name: /3 pasajeros, 646 kg/ })).toBeVisible();
   });
 
   test("se eligen cinco carros con dos pasajeros: los vacíos suman su masa y el informe lo dice", async ({ page }) => {
@@ -1302,8 +1344,8 @@ test.describe("Taller de diseño", () => {
     const before = await renders();
 
     await page.getByRole("button", { name: /2 pasajeros, 582 kg/ }).click();
-    await page.getByRole("complementary", { name: "Tren y pasajeros" }).getByRole("radio", { name: "3 pasajeros" }).click();
-    await expect(page.getByRole("button", { name: /3 pasajeros, 1\s?071 kg/ })).toBeVisible();
+    await setPassengerCount(page.getByRole("complementary", { name: "Tren y pasajeros" }), 3);
+    await expect(page.getByRole("button", { name: /3 pasajeros, 646 kg/ })).toBeVisible();
     await expect(verdict(page)).toContainText(/Aprobado|Rechazado/);
     await page.waitForTimeout(1500);
     expect(await renders()).toBe(before);
@@ -1428,7 +1470,7 @@ test.describe("Taller de diseño", () => {
 
     await page.unroute(/PassengerEditor[^/]*\.js/);
     await panel.getByRole("button", { name: "Reintentar" }).click();
-    await expect(panel.getByRole("radio", { name: "3 pasajeros" })).toBeVisible();
+    await expect(panel.getByRole("textbox", { name: "Cantidad de pasajeros" })).toBeVisible();
   });
 
   test("si la manija desaparece en pleno arrastre (rehacer a «Bajada simple»), el gesto termina al soltar", async ({ page }) => {
