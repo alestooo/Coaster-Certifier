@@ -10,7 +10,7 @@ export const workshopParts = {
   passengerEditor: new LazyModule(() => import("../components/workshop/PassengerEditor.svelte")),
   report: new LazyModule(() => import("../components/lab/ReportDialog.svelte")),
   guide: new LazyModule(() => import("../components/Guide.svelte")),
-  fixPopover: new LazyModule(() => import("../components/workshop/FixPopover.svelte")),
+  issuePanel: new LazyModule(() => import("../components/workshop/IssuePanel.svelte")),
   charts: new LazyModule(() => import("../components/lab/ChartCard.svelte"))
 };
 

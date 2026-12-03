@@ -56,7 +56,7 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
 
   test("el ícono de un Button va en su prop icon", () => {
     const iconAsChild = /<Button\b(?:=>|[^>])*>\s*<[A-Z]/;
-    expect(offenders(iconAsChild).filter(path => !path.endsWith("FixPopover.svelte"))).toEqual([]);
+    expect(offenders(iconAsChild)).toEqual([]);
   });
 
   test("lo que se prende y se apaga no define su propio presionado", () => {

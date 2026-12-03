@@ -9,14 +9,11 @@
   import { loadViewLayers, saveViewLayers, renderLayerOptions, type ViewLayers } from "../../lib/view-layers";
   import { browserStorage } from "../../lib/browser-storage";
   import IssuePins from "./IssuePins.svelte";
-  import LoadError from "../LoadError.svelte";
-  import { workshopParts } from "../../lib/workshop-parts";
   import TrackProbe from "./TrackProbe.svelte";
   import ElementLayer from "./ElementLayer.svelte";
   import { elementHandles, insertPoint } from "../../lib/track-edit";
   import { probeAt, probeLines } from "../../lib/probe";
   import { pointReading, type PointHandle } from "../../lib/point-readout";
-  import type { FixSearch } from "../../lib/fix-search.svelte";
   import { renderSimulation, RENDER_DEFAULT_OPTIONS, MIN_ZOOM, MAX_ZOOM, MIN_VIEW_ZOOM, MAX_VIEW_ZOOM, frameViewAbove, fitBounds } from "../../ui/renderer/index.js";
   import { createCamera, type Camera, type CameraView } from "../../ui/renderer/camera.js";
   import { liftPath } from "../../ui/renderer/lift.js";
@@ -43,15 +40,10 @@
     result: AuditResult | null;
     /** Corrección que se previsualiza como pista fantasma. */
     ghost?: SimulationConfig | null;
-    fixes: FixSearch;
     openIssue: number | null;
     /** Aviso en el pin cuando la reproducción terminó en un incumplimiento. */
     ping: boolean;
     onOpenIssue: (index: number | null) => void;
-    /** Clic fuera del popover: lo cierra sin mover el foco. */
-    onDismissIssue: () => void;
-    onPreviewFix: (config: SimulationConfig | null) => void;
-    onApplyFix: (config: SimulationConfig) => void;
     selectedArea: AreaId | null;
     onSelect: (area: AreaId | null) => void;
     /** Punto elegido del trazado personalizado. */
@@ -69,13 +61,9 @@
     report,
     result,
     ghost = null,
-    fixes,
     openIssue,
     ping,
     onOpenIssue,
-    onDismissIssue,
-    onPreviewFix,
-    onApplyFix,
     selectedArea,
     onSelect,
     selectedElement,
@@ -84,13 +72,6 @@
     help
   }: Props = $props();
 
-
-  /** Ancho del popover de correcciones y separación respecto del pin (px). */
-  const POPOVER_WIDTH_PX = 340;
-  const POPOVER_GAP_PX = 22;
-  const POPOVER_MARGIN_PX = 12;
-  /** Alto mínimo que se le garantiza al popover; si su contenido es mayor, se desplaza por dentro. */
-  const POPOVER_MIN_HEIGHT_PX = 260;
 
   /** Radio de captura de la vía para seleccionar con un clic (px). */
   const HIT_RADIUS_PX = 14;
@@ -174,43 +155,7 @@
       })
   );
   let issues = $derived(report?.issues ?? []);
-  let shownIssue = $derived(openIssue !== null && auditCurrentOrNull() ? (issues[openIssue] ?? null) : null);
 
-  /** El popover de correcciones viaja aparte: se precarga en reposo o al abrir un problema. */
-  const fixPopover = workshopParts.fixPopover;
-  $effect(() => {
-    if (shownIssue) untrack(() => void fixPopover.load());
-  });
-  /**
-   * El popover se ubica al costado de la parte afectada (no encima), así
-   * la pista corregida que se previsualiza queda a la vista.
-   */
-  let popoverAt = $derived.by(() => {
-    if (!shownIssue || !camera) return null;
-
-    const bounds = areaBounds(live.track, shownIssue.area);
-    const pinX = camera.toX(shownIssue.x);
-    const areaLeft = bounds ? camera.toX(bounds.minX) : pinX;
-    const areaRight = bounds ? camera.toX(bounds.maxX) : pinX;
-    const fitsRight = areaRight + POPOVER_GAP_PX + POPOVER_WIDTH_PX + POPOVER_MARGIN_PX <= camera.width;
-    const fitsLeft = areaLeft - POPOVER_GAP_PX - POPOVER_WIDTH_PX >= POPOVER_MARGIN_PX;
-    const left = fitsRight
-      ? areaRight + POPOVER_GAP_PX
-      : fitsLeft
-        ? areaLeft - POPOVER_GAP_PX - POPOVER_WIDTH_PX
-        : pinX + POPOVER_GAP_PX;
-    const top = Math.max(
-      POPOVER_MARGIN_PX,
-      Math.min(camera.toY(shownIssue.y) - 90, camera.height - POPOVER_MIN_HEIGHT_PX - POPOVER_MARGIN_PX)
-    );
-
-    return {
-      left: Math.max(POPOVER_MARGIN_PX, Math.min(left, camera.width - POPOVER_WIDTH_PX - POPOVER_MARGIN_PX)),
-      top,
-      // El lienzo recorta: el popover nunca pasa de su borde inferior.
-      maxHeight: camera.height - top - POPOVER_MARGIN_PX
-    };
-  });
   /** Capas del dibujo elegidas en «Vista» (se recuerdan en el navegador). */
   let layers = $state.raw<ViewLayers>(loadViewLayers(browserStorage()));
 
@@ -220,10 +165,6 @@
   }
   /** El dictamen corresponde al diseño que se ve (no a uno anterior mientras se edita). */
   let auditCurrent = $derived(!!result && JSON.stringify(result.config) === JSON.stringify(live.config));
-
-  function auditCurrentOrNull() {
-    return auditCurrent ? result : null;
-  }
   let profile = $derived(result ? loadProfile(result.history, buildTrack(result.config)) : []);
   /** El tren en el cabezal si el recorrido auditado es el que se ve; si no, parado en A. */
   let trainState = $derived((auditCurrent ? playback.viewState : null) ?? createInitialState(live.config));
@@ -556,7 +497,6 @@
     pointers.set(event.pointerId, point);
     canvas.setPointerCapture(event.pointerId);
     cancelAnimation();
-    if (openIssue !== null) onDismissIssue();
 
     if (pointers.size === 2) {
       // Dos dedos: zoom con pellizco en lugar de paneo.
@@ -796,43 +736,10 @@
     </div>
   {/if}
 
-  {#if probe && camera && !shownIssue}
+  {#if probe && camera}
     <div class="pins">
       <TrackProbe {camera} x={probe.x} y={probe.y} section={probe.section} lines={probe.lines} />
     </div>
-  {/if}
-
-  {#if shownIssue && popoverAt && result && fixPopover.promise}
-    {#await fixPopover.promise then module}
-      <module.default
-        issue={shownIssue}
-        {result}
-        {fixes}
-        left={popoverAt.left}
-        top={popoverAt.top}
-        maxHeight={popoverAt.maxHeight}
-        {ghost}
-        onPreview={onPreviewFix}
-        onApply={onApplyFix}
-        onClose={() => {
-          onPreviewFix(null);
-          onOpenIssue(null);
-        }}
-      />
-    {:catch error}
-      <!-- Donde iría el popover: el aviso es de ese problema y se cierra con él. -->
-      <div class="popover-error" style:left={`${popoverAt.left}px`} style:top={`${popoverAt.top}px`}>
-        <LoadError
-          floating
-          message="No se pudieron descargar las correcciones."
-          onRetry={() => fixPopover.retry(error)}
-          onDismiss={() => {
-            onPreviewFix(null);
-            onOpenIssue(null);
-          }}
-        />
-      </div>
-    {/await}
   {/if}
 
   <div class="overlay top-left">
@@ -885,12 +792,6 @@
 
   canvas.grabbing {
     cursor: grabbing;
-  }
-
-  .popover-error {
-    position: absolute;
-    z-index: 5;
-    width: min(340px, calc(100% - 24px));
   }
 
   .pins {

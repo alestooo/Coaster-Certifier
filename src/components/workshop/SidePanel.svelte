@@ -5,6 +5,8 @@
 
   interface Props {
     title: string;
+    /** Nombre del panel para el lector de pantalla, si no es el título («Problema: …»). */
+    label?: string;
     subtitle?: string;
     /** Vuelve al panel de donde se llegó («‹ Dictamen»). */
     back?: { label: string; onBack: () => void };
@@ -14,7 +16,7 @@
     children: Snippet;
   }
 
-  let { title, subtitle = "", back, onClose, onSheet, children }: Props = $props();
+  let { title, label, subtitle = "", back, onClose, onSheet, children }: Props = $props();
 
   let element: HTMLElement;
   let height = $state(0);
@@ -28,7 +30,7 @@
   onDestroy(() => onSheet?.(0));
 </script>
 
-<aside class="side" aria-label={title} bind:this={element} bind:offsetHeight={height}>
+<aside class="side" aria-label={label ?? title} bind:this={element} bind:offsetHeight={height}>
   <header>
     <div class="heading">
       {#if back}

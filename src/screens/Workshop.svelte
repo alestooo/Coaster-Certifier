@@ -69,6 +69,8 @@
   let telemetryOpen = $state(typeof window === "undefined" || window.matchMedia(`(min-width: ${WIDE_LAYOUT_MIN_PX}px)`).matches);
   /** Problema abierto sobre la pista, corrección en vista previa y aviso al terminar rechazado. */
   let openIssue = $state<number | null>(null);
+  /** De dónde se abrió el problema: desde el Dictamen, el panel ofrece «‹ Dictamen». */
+  let issueFrom = $state<"pin" | "verdict">("pin");
   let ghost = $state.raw<SimulationConfig | null>(null);
   /** Recorrido guiado: se ofrece una vez, cuando llega el primer dictamen; después, desde la Guía. */
   let touring = $state(false);
@@ -102,7 +104,7 @@
   const PING_MS = 2000;
 
   /** Piezas que viajan aparte (ver `lib/workshop-parts`). */
-  const { passengerEditor, report: reportModule, guide: guideModule } = workshopParts;
+  const { passengerEditor, report: reportModule, guide: guideModule, issuePanel: issuePanelModule } = workshopParts;
   /** Sin `requestIdleCallback`, las piezas se precargan a este tiempo de abrir el taller. */
   const PREFETCH_FALLBACK_MS = 2000;
 
@@ -201,6 +203,8 @@
     if (panel === "verdict") exporter.preload();
   });
   let report = $derived(result?.report ?? null);
+  /** El problema del panel «Problema», del dictamen vigente. */
+  let openedIssue = $derived(openIssue !== null && report ? (report.issues[openIssue] ?? null) : null);
   let passengerSummary = $derived(
     `${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${formatNumber(session.config.mass, 0)} kg`
   );
@@ -262,12 +266,23 @@
     }
   });
 
-  /** Cierra el problema abierto y su vista previa (sin mover el foco). */
+  /** Cierra el problema abierto, su panel y su vista previa (sin mover el foco). */
   function dropIssue() {
-    if (openIssue === null && !ghost) return;
+    if (openIssue === null && !ghost && panel !== "issue") return;
     openIssue = null;
     ghost = null;
+    if (panel === "issue") panel = null;
   }
+
+  // Otro panel (o ninguno) en lugar del problema: el problema y su vista previa se van con él.
+  $effect(() => {
+    if (panel !== "issue" && openIssue !== null) {
+      untrack(() => {
+        openIssue = null;
+        ghost = null;
+      });
+    }
+  });
 
   // Cualquier cambio del diseño cierra el problema abierto y su vista previa.
   $effect(() => {
@@ -301,21 +316,36 @@
     if (pingTimer) clearTimeout(pingTimer);
   });
 
-  /** Cierra el problema abierto y su vista previa; devuelve el foco a su pin. */
+  /** Cierra el problema abierto, su panel y su vista previa; devuelve el foco a su pin. */
   async function closeIssue(returnFocus = true) {
     const index = openIssue;
     openIssue = null;
     ghost = null;
+    if (panel === "issue") panel = null;
 
     if (!returnFocus || index === null) return;
     await tick();
     document.querySelectorAll<HTMLElement>(".marker .pin")[index]?.focus();
   }
 
-  /** Muestra un problema sobre la pista; en el teléfono la hoja lo taparía, así que se cierra. */
-  function showIssue(index: number) {
-    if (window.matchMedia(`(max-width: ${WIDE_LAYOUT_MIN_PX - 1}px)`).matches) closePanel();
+  /** Abre el panel «Problema» de un incumplimiento (desde su pin o desde la lista del Dictamen). */
+  function openIssuePanel(index: number, from: "pin" | "verdict") {
+    if (panel === "selection") stage.leaveFocus();
+    selectedArea = null;
+    selectedElement = null;
+    ghost = null;
     openIssue = index;
+    issueFrom = from;
+    panel = "issue";
+    void issuePanelModule.load();
+  }
+
+  /** «‹ Dictamen»: vuelve a la lista, con el foco en el problema que se miraba. */
+  async function backToVerdict() {
+    const index = openIssue;
+    panel = "verdict";
+    await tick();
+    if (index !== null) document.querySelectorAll<HTMLElement>('ul[aria-label="Incumplimientos"] button')[index]?.focus();
   }
 
   function clearSelection() {
@@ -505,19 +535,15 @@
       {report}
       {result}
       ghost={ghost ?? (panel === "optimize" ? optimizerGhost : null)}
-      {fixes}
       {openIssue}
       {ping}
       onOpenIssue={index => {
         if (index === null) {
           closeIssue();
         } else {
-          openIssue = index;
+          openIssuePanel(index, "pin");
         }
       }}
-      onDismissIssue={() => closeIssue(false)}
-      onPreviewFix={config => (ghost = config)}
-      onApplyFix={config => applyWithNotice(config, "Corrección aplicada")}
       {selectedArea}
       onSelect={select}
       {selectedElement}
@@ -598,11 +624,38 @@
           <VerdictPanel
             {result}
             status={session.audit.status}
-            onShowIssue={showIssue}
+            onShowIssue={index => openIssuePanel(index, "verdict")}
             onOpenReport={openReport}
             downloads={exporter.items}
             onOptimize={() => openPanel("optimize")}
           />
+        </SidePanel>
+      {:else if panel === "issue" && openedIssue && result}
+        <SidePanel
+          onSheet={height => (sheetHeight = height)}
+          title={openedIssue.title}
+          label={`${PANEL_TITLES.issue}: ${openedIssue.title}`}
+          subtitle={`${openedIssue.section} · ${formatNumber(openedIssue.time, 1)} s`}
+          back={issueFrom === "verdict" ? { label: PANEL_TITLES.verdict, onBack: backToVerdict } : undefined}
+          onClose={() => closeIssue()}
+        >
+          <!-- El contenido del problema viaja aparte (ver lib/workshop-parts). -->
+          {#await issuePanelModule.promise}
+            <p class="loading">Cargando el problema…</p>
+          {:then module}
+            {#if module}
+              <module.default
+                issue={openedIssue}
+                {result}
+                {fixes}
+                {ghost}
+                onPreview={(config: SimulationConfig | null) => (ghost = config)}
+                onApply={(config: SimulationConfig) => applyWithNotice(config, "Corrección aplicada")}
+              />
+            {/if}
+          {:catch error}
+            <LoadError message="No se pudieron descargar las correcciones." onRetry={() => issuePanelModule.retry(error)} />
+          {/await}
         </SidePanel>
       {:else if panel === "rules"}
         <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.rules} subtitle="Qué se exige y con qué precisión se simula" onClose={closePanel}>

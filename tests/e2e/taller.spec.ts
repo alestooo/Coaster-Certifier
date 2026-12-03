@@ -105,12 +105,18 @@ async function openHelp(page: Page, item: string) {
   await page.getByRole("menu", { name: "Ayuda" }).getByRole("menuitem", { name: item }).click();
 }
 
+/** El panel lateral de un problema («Problema: Fuerza g demasiado alta»). */
+const issuePanel = (page: Page) => page.getByRole("complementary", { name: /^Problema:/ });
+
+/** Las tarjetas de «Correcciones verificadas» del panel del problema. */
+const fixCards = (page: Page) => issuePanel(page).getByRole("list", { name: "Correcciones verificadas" }).getByRole("button");
+
 /** Abre el pin del «Loop circular» y aplica su primera corrección verificada. */
 async function applyFirstCorrection(page: Page) {
   await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
-  const apply = page.getByRole("dialog", { name: /^Problema:/ }).getByRole("button", { name: "Aplicar" }).first();
-  await expect(apply).toBeVisible({ timeout: 30_000 });
-  await apply.click();
+  const card = fixCards(page).first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await card.click();
 }
 
 /** Un aviso de la región «Avisos», por su texto. */
@@ -373,33 +379,86 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("button", { name: /^Bajada simple/ })).toBeVisible();
   });
 
-  test("el loop circular muestra un pin; su popover ofrece correcciones verificadas, «Mostrar en la pista» previsualiza y «Aplicar» aprueba", async ({ page }) => {
+  test("un pin abre el panel del problema: pasar sobre una corrección la previsualiza, el clic la aplica y «Deshacer» del aviso la deshace", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);
     await expect(verdict(page)).toContainText(/Rechazado: fuerza g demasiado alta/);
 
-    // Desde el dictamen se llega al mismo pin.
-    await verdict(page).click();
-    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" }).getByRole("button").first().click();
-    const popover = page.getByRole("dialog", { name: /Problema: Fuerza g demasiado alta/ });
-    await expect(popover).toBeVisible();
-    await popover.getByRole("button", { name: "Cerrar problema" }).click();
-    await expect(popover).toHaveCount(0);
-
-    // Y directamente desde el pin sobre la vía.
     await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
-    const see = popover.getByRole("button", { name: "Mostrar en la pista" }).first();
-    await expect(see).toBeVisible({ timeout: 30_000 });
+    const panel = issuePanel(page);
+    await expect(panel).toHaveAccessibleName(/Fuerza g demasiado alta/);
+    await expect(panel.getByText("Por qué pasa")).toBeVisible();
+    // Se llegó desde el pin: no hay a dónde volver.
+    await expect(panel.getByRole("button", { name: "Volver al Dictamen" })).toHaveCount(0);
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(panel.getByRole("button", { name: "Mostrar en la pista" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Aplicar" })).toHaveCount(0);
 
-    await see.click();
-    await expect(see).toHaveAttribute("aria-pressed", "true");
+    await card.hover();
+    await expect(card).toHaveAttribute("data-previewing", "true");
 
-    await popover.getByRole("button", { name: "Aplicar" }).first().click();
+    await card.click();
     await expect(verdict(page)).toContainText("Aprobado");
-    await expect(popover).toHaveCount(0);
-
-    await page.keyboard.press("Control+z");
+    await expect(panel).toHaveCount(0);
+    await notice(page, "Corrección aplicada").getByRole("button", { name: "Deshacer" }).click();
     await expect(verdict(page)).toContainText(/Rechazado/);
+  });
+
+  test("desde el Dictamen, el problema muestra «‹ Dictamen» y vuelve a la lista con el foco en ese problema", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await verdict(page).click();
+    const issues = page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" });
+    await issues.getByRole("button").first().click();
+    const panel = issuePanel(page);
+    await expect(panel).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Dictamen" })).toHaveCount(0);
+
+    await panel.getByRole("button", { name: "Volver al Dictamen" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(issues.getByRole("button").first()).toBeFocused();
+  });
+
+  test("el foco del teclado sobre una corrección la previsualiza y Enter la aplica", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+
+    await tabTo(page, card);
+    await expect(card).toHaveAttribute("data-previewing", "true");
+    await page.keyboard.press("Enter");
+    await expect(verdict(page)).toContainText("Aprobado");
+  });
+
+  test("cerrar y volver a abrir el mismo problema muestra las correcciones al instante", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    const pin = page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ });
+    await pin.click();
+    await expect(fixCards(page).first()).toBeVisible({ timeout: 30_000 });
+    await issuePanel(page).getByRole("button", { name: "Cerrar panel" }).click();
+    await expect(issuePanel(page)).toHaveCount(0);
+
+    await pin.click();
+    await expect(fixCards(page).first()).toBeVisible({ timeout: 1000 });
+    await expect(issuePanel(page).getByText(/Comprobando/)).toHaveCount(0);
+  });
+
+  test("si las correcciones no se descargan, el panel lo dice y permite reintentar", async ({ page }) => {
+    const part = /IssuePanel[^/]*\.js/;
+    await page.route(part, route => route.abort());
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
+    const panel = issuePanel(page);
+    await expect(panel.getByRole("alert")).toContainText("No se pudieron descargar las correcciones.");
+
+    await page.unroute(part);
+    await panel.getByRole("button", { name: "Reintentar" }).click();
+    await expect(panel.getByRole("heading", { name: "Correcciones verificadas" })).toBeVisible();
   });
 
   test("aplicar una corrección avisa «Corrección aplicada» abajo al centro del lienzo, sobre las gráficas, y «Deshacer» la deshace", async ({ page }) => {
@@ -452,68 +511,48 @@ test.describe("Taller de diseño", () => {
     await expect(toast).toHaveCount(0);
   });
 
-  test("todo el popover de correcciones se puede alcanzar, aun con «Por qué pasa» abierto", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openWorkshop(page);
-    await chooseInPicker(page, /Loop sin energía/);
-    await page.getByRole("button", { name: /^Problema:/ }).first().click();
-
-    const popover = page.getByRole("dialog", { name: /^Problema:/ });
-    await expect(popover.getByRole("button", { name: "Aplicar" }).first()).toBeVisible({ timeout: 30_000 });
-    await popover.getByText("Por qué pasa").click();
-
-    // El lienzo recorta (overflow: hidden) y el usuario no puede desplazarlo: el popover debe caber
-    // entero dentro de él; si su contenido es más alto, se desplaza por dentro.
-    const box = await popover.boundingBox();
-    const stage = await page.locator(".stage").boundingBox();
-    expect(box && stage && box.y + box.height <= stage.y + stage.height + 1).toBe(true);
-    expect(await page.locator(".stage").evaluate(element => element.scrollTop)).toBe(0);
-  });
-
-  test("Esc cierra primero el popover (aunque haya un panel abierto) y devuelve el foco al pin", async ({ page }) => {
+  test("Esc cierra el panel del problema y devuelve el foco al pin", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);
     await page.getByRole("button", { name: /Reglas/ }).click();
+    await expect(page.getByRole("complementary", { name: "Reglas y precisión" })).toBeVisible();
 
     const pin = page.getByRole("button", { name: /^Problema:/ }).first();
     await pin.click();
-    const popover = page.getByRole("dialog", { name: /^Problema:/ });
-    await expect(popover).toBeVisible();
+    await expect(issuePanel(page)).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Reglas y precisión" })).toHaveCount(0);
 
     await page.keyboard.press("Escape");
-    await expect(popover).toHaveCount(0);
-    await expect(page.getByRole("complementary", { name: "Reglas y precisión" })).toBeVisible();
+    await expect(issuePanel(page)).toHaveCount(0);
     await expect(pin).toBeFocused();
   });
 
-  test("en el teléfono, ver dónde falla desde el dictamen cierra la hoja y muestra el popover", async ({ page }) => {
+  test("en el teléfono, un problema del Dictamen abre la hoja del problema con «‹ Dictamen»", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);
-
     await verdict(page).click();
     await page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" }).getByRole("button").first().click();
 
+    const panel = issuePanel(page);
+    await expect(panel).toBeInViewport();
+    await expect(panel.getByRole("button", { name: "Volver al Dictamen" })).toBeVisible();
     await expect(page.getByRole("complementary", { name: "Dictamen" })).toHaveCount(0);
-    await expect(page.getByRole("dialog", { name: /^Problema:/ })).toBeInViewport();
   });
 
-  test("cambiar la masa de un pasajero cierra el popover y su vista previa", async ({ page }) => {
+  test("cambiar el diseño con el panel del problema abierto lo cierra", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);
-    await page.getByRole("button", { name: /2 pasajeros, \d+ kg/ }).click();
     await page.getByRole("button", { name: /^Problema:/ }).first().click();
-    const popover = page.getByRole("dialog", { name: /^Problema:/ });
-    await expect(popover).toBeVisible();
+    await expect(issuePanel(page)).toBeVisible();
 
-    const ana = page.getByRole("complementary", { name: "Tren y pasajeros" }).getByLabel("Masa de Ana");
-    await ana.fill("90");
-    await ana.press("Enter");
-
-    // El popover no debe volver cuando llega el dictamen del diseño nuevo.
-    await expect(page.getByRole("button", { name: /2 pasajeros, \d+ kg/ })).toContainText("590");
+    // Ctrl+Z vuelve al anexo: el problema era de otro diseño.
+    await page.keyboard.press("Control+z");
+    await expect(issuePanel(page)).toHaveCount(0);
+    // Tampoco vuelve cuando llega el dictamen del diseño nuevo.
     await page.waitForTimeout(1500);
-    await expect(popover).toHaveCount(0);
+    await expect(issuePanel(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Problema:/, expanded: true })).toHaveCount(0);
   });
 
   test("pasar el cursor por B muestra su lectura con el nombre del punto", async ({ page }) => {
@@ -635,12 +674,12 @@ test.describe("Taller de diseño", () => {
     await page.getByRole("button", { name: "Reproducir" }).click();
     await verdict(page).click();
     await page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" }).getByRole("button").first().click();
-    const popover = page.getByRole("dialog", { name: /Problema:/ });
-    await expect(popover).toBeVisible();
+    const panel = issuePanel(page);
+    await expect(panel).toBeVisible();
 
     // El loop circular se detiene en el loop: la reproducción termina sola en pocos segundos.
     await expect(page.getByRole("button", { name: "Repetir" })).toBeVisible({ timeout: 20_000 });
-    await expect(popover).toBeVisible();
+    await expect(panel).toBeVisible();
   });
 
   test("Espacio reproduce y pausa, también con la línea de tiempo enfocada", async ({ page }) => {
@@ -2600,3 +2639,22 @@ test.describe("Primera visita", () => {
   });
 });
 
+test.describe("Pantalla táctil", () => {
+  test.use({ hasTouch: true });
+
+  test("al tocar, el primer toque previsualiza y el segundo aplica", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).tap();
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+
+    await card.tap();
+    await expect(card).toHaveAttribute("data-previewing", "true");
+    await expect(card.getByText("Tocá de nuevo para aplicar")).toBeVisible();
+    await expect(verdict(page)).toContainText(/Rechazado/);
+
+    await card.tap();
+    await expect(verdict(page)).toContainText("Aprobado");
+  });
+});
