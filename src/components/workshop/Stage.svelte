@@ -921,7 +921,7 @@
     margin: 0;
     padding: 7px 8px 7px 12px;
     border-radius: 999px;
-    background: rgb(255 255 255 / 90%);
+    background: var(--overlay-surface);
     box-shadow: var(--shadow-sm);
     color: var(--text-soft);
     font-size: 12px;

@@ -97,7 +97,7 @@
     padding: 4px 10px 4px 4px;
     border: 1px solid var(--border);
     border-radius: 999px;
-    background: rgb(255 255 255 / 92%);
+    background: var(--overlay-surface);
     box-shadow: var(--shadow-sm);
     backdrop-filter: blur(6px);
   }

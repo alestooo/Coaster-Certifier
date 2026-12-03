@@ -4,28 +4,18 @@
 
   import WorkshopBar from "../components/workshop/WorkshopBar.svelte";
   import Stage from "../components/workshop/Stage.svelte";
-  import SidePanel from "../components/workshop/SidePanel.svelte";
-  import SelectionPanel from "../components/workshop/SelectionPanel.svelte";
-  import ElementPanel from "../components/workshop/ElementPanel.svelte";
-  import ElementActions from "../components/workshop/ElementActions.svelte";
-  import LiftControls from "../components/workshop/LiftControls.svelte";
-  import EstimatePanel from "../components/workshop/EstimatePanel.svelte";
-  import OptimizePanel from "../components/workshop/OptimizePanel.svelte";
+  import WorkshopPanels from "../components/workshop/WorkshopPanels.svelte";
   import Tour from "../components/workshop/Tour.svelte";
   import { tourSeen, type WorkshopScene } from "../lib/tour";
   import { GuidedTour } from "../lib/guided-tour.svelte";
-  import { SEATS_PER_CART } from "../game/passengers";
-  import RulesPanel from "../components/workshop/RulesPanel.svelte";
   import TelemetryDrawer from "../components/workshop/TelemetryDrawer.svelte";
   import { DEFAULT_CHART_VIEW, type ChartView } from "../ui/charts/chart-spec.js";
   import { chartsOpenByDefault } from "../lib/chart-layout";
   import ShortcutsDialog from "../components/workshop/ShortcutsDialog.svelte";
-  import VerdictPanel from "../components/lab/VerdictPanel.svelte";
-  import LoadError from "../components/LoadError.svelte";
   import WorkshopNotices from "../components/workshop/WorkshopNotices.svelte";
   import type { DownloadNotice } from "../components/lab/download-notice";
   import { createReportExporter } from "../lib/report/exporter";
-  import { PANEL_TITLES, type PanelMode } from "../components/workshop/panel";
+  import type { PanelMode } from "../lib/panel";
 
   import { DesignSession, sameRevision, type Revision } from "../lib/design-session.svelte";
   import { FixSearch } from "../lib/fix-search.svelte";
@@ -33,13 +23,12 @@
   import { LazyDialog } from "../lib/lazy-dialog";
   import { workshopParts, prefetchWorkshopParts } from "../lib/workshop-parts";
   import { whenIdle } from "../lib/idle";
-  import { FIELD_GROUPS, visibleGroups } from "../lib/field-definitions";
+  import { visibleGroups } from "../lib/field-definitions";
   import type { AreaId } from "../lib/audit";
-  import { mapName, type MapId, mapTemplate } from "../game/maps";
+  import { type MapId, mapTemplate } from "../game/maps";
   import type { Passenger } from "../game/passengers";
   import { DEFAULT_CONFIG } from "../physics/index.js";
   import { formatNumber } from "../ui/format";
-  import { designKey } from "../lib/design-key";
   import { OptimizerJob } from "../lib/optimizer.svelte";
   import type { SimulationConfig } from "../lib/types";
 
@@ -76,7 +65,7 @@
   let issueFrom = $state<"pin" | "verdict">("pin");
   /** El diseño y el dictamen del problema abierto: si cambia cualquiera de los dos, se cierra. */
   let issueOrigin: { revision: Revision; result: AuditResult } | null = null;
-  let issueSide = $state<SidePanel>();
+  let panels = $state<WorkshopPanels>();
   let ghost = $state.raw<SimulationConfig | null>(null);
   /** La Vista abierta y fija mientras el recorrido guiado la explica. */
   let viewHeld = $state(false);
@@ -201,7 +190,6 @@
   let passengerSummary = $derived(
     `${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${formatNumber(session.config.mass, 0)} kg`
   );
-  let selectionGroup = $derived(FIELD_GROUPS.find(group => group.id === selectedArea));
 
   /**
    * Configuración con su trazado por elementos (el borrador, o la vigente mientras se vuelve a derivar) y la
@@ -218,32 +206,6 @@
       untrack(() => selectElement(null));
     }
   });
-
-  /** Lectura del dictamen para un loop o una colina elegidos. */
-  function elementInsight(index: number) {
-    const element = elementConfig.track[index];
-    if (element?.type === "point" && element.loop) return report?.areas.loop ?? null;
-    if (element?.type === "hill") return report?.areas.hill ?? null;
-    if (element?.type === "booster" || element?.type === "trim") return report?.areas.zone ?? null;
-    return null;
-  }
-
-  /** Título del panel de un elemento: «Loop», «Punto 3 de 6», «Colina», «Recta final». */
-  function elementTitle(index: number): string {
-    const track = elementConfig.track;
-    const element = track[index];
-    const ordinal = (match: (candidate: (typeof track)[number]) => boolean, base: string) => {
-      const all = track.filter(match);
-      return all.length > 1 ? `${base} ${track.slice(0, index + 1).filter(match).length}` : base;
-    };
-
-    if (element?.type === "point" && element.loop) return ordinal(candidate => candidate.type === "point" && !!candidate.loop, "Loop");
-    if (element?.type === "hill") return ordinal(candidate => candidate.type === "hill", "Colina");
-    if (element?.type === "booster") return ordinal(candidate => candidate.type === "booster", "Lanzador");
-    if (element?.type === "trim") return ordinal(candidate => candidate.type === "trim", "Frenos de ajuste");
-    if (element?.type === "end") return "Recta final";
-    return `Punto ${index + 1} de ${track.length}`;
-  }
 
   // Una selección que el recorrido nuevo ya no tiene (p. ej. el loop en «Línea») se descarta.
   $effect(() => {
@@ -340,7 +302,7 @@
     void issuePanelModule.load();
     // El que lo abrió (un problema del Dictamen) desaparece o queda lejos (el pin): el foco va al panel.
     await tick();
-    issueSide?.focusTitle();
+    panels?.focusIssueTitle();
   }
 
   /** «‹ Dictamen»: vuelve a la lista, con el foco en el problema que se miraba. */
@@ -577,126 +539,33 @@
   </div>
 
   {#if panel}
-    <div class="panel-area">
-      {#if panel === "selection" && selectedElement !== null}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={elementTitle(selectedElement)} onClose={closePanel}>
-          <ElementPanel
-            index={selectedElement}
-            config={elementConfig}
-            insight={elementInsight(selectedElement)}
-            onTrack={track => session.setTrack(track)}
-            onGesture={gesture}
-          />
-          <!-- En el teléfono no hay lugar para el menú sobre la pista: sus acciones van acá, en la hoja. -->
-          <div class="sheet-actions">
-            <ElementActions config={elementConfig} index={selectedElement} onTrack={(track, step) => session.setTrack(track, { step })} onSelect={selectElement} />
-          </div>
-        </SidePanel>
-      {:else if panel === "selection" && selectedArea}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={selectionGroup?.title ?? PANEL_TITLES.selection} subtitle={selectionGroup?.points ?? ""} onClose={closePanel}>
-          <SelectionPanel
-            area={selectedArea}
-            draft={session.draft}
-            {report}
-            errorField={session.errorField}
-            errorMessage={session.errorMessage}
-            onPatch={patch => session.patch(patch)}
-            onGesture={gesture}
-          />
-          {#if selectedArea === "start"}
-            <LiftControls config={elementConfig} onTrack={(track, step) => session.setTrack(track, { step })} onGesture={gesture} />
-          {/if}
-        </SidePanel>
-      {:else if panel === "verdict"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.verdict} onClose={closePanel}>
-          <VerdictPanel
-            {result}
-            status={session.audit.status}
-            onShowIssue={index => openIssuePanel(index, "verdict")}
-            onOpenReport={openReport}
-            downloads={exporter.items}
-            onOptimize={() => openPanel("optimize")}
-          />
-        </SidePanel>
-      {:else if panel === "issue" && openedIssue && result}
-        <SidePanel
-          bind:this={issueSide}
-          onSheet={height => (sheetHeight = height)}
-          title={openedIssue.title}
-          label={`${PANEL_TITLES.issue}: ${openedIssue.title}`}
-          subtitle={`a los ${formatNumber(openedIssue.time, 1)} s`}
-          back={issueFrom === "verdict" ? { label: PANEL_TITLES.verdict, onBack: backToVerdict } : undefined}
-          onClose={() => closeIssue()}
-        >
-          <!-- El contenido del problema viaja aparte (ver lib/workshop-parts). -->
-          {#await issuePanelModule.promise}
-            <p class="loading">Cargando el problema…</p>
-          {:then module}
-            {#if module}
-              <module.default
-                issue={openedIssue}
-                {result}
-                {fixes}
-                {ghost}
-                onPreview={(config: SimulationConfig | null) => (ghost = config)}
-                onApply={(config: SimulationConfig) => applyWithNotice(config, "fix")}
-              />
-            {/if}
-          {:catch error}
-            <LoadError message="No se pudieron descargar las correcciones." onRetry={() => issuePanelModule.retry(error)} />
-          {/await}
-        </SidePanel>
-      {:else if panel === "rules"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.rules} onClose={closePanel}>
-          <RulesPanel
-            draft={session.draft}
-            errorField={session.errorField}
-            errorMessage={session.errorMessage}
-            onPatch={patch => session.patch(patch)}
-            onGesture={gesture}
-          />
-        </SidePanel>
-      {:else if panel === "estimate"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.estimate} onClose={closePanel}>
-          <EstimatePanel {result} seats={session.cartCount * SEATS_PER_CART} />
-        </SidePanel>
-      {:else if panel === "optimize"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.optimize} onClose={closePanel}>
-          <OptimizePanel
-            job={optimizer}
-            {result}
-            draftKey={designKey(session.preview?.config ?? session.draft)}
-            ghost={optimizerGhost}
-            onPreview={config => (optimizerGhost = config)}
-            onApply={config => {
-              optimizerGhost = null;
-              applyWithNotice(config, "optimization");
-            }}
-          />
-        </SidePanel>
-      {:else if panel === "passengers"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.passengers} onClose={closePanel}>
-          <!-- El editor de avatares se carga recién cuando se abre el panel. -->
-          {#await passengerEditor.promise}
-            <p class="loading">Cargando pasajeros…</p>
-          {:then editor}
-            {#if editor}
-            <editor.default
-              passengers={session.passengers}
-              cartMass={session.cartMass}
-              trainCars={session.cartCount}
-              error={session.errorField === "mass" ? session.errorMessage : ""}
-              onChange={next => session.setPassengers(next)}
-              onCartMass={value => session.setCartMass(value)}
-              onTrainCars={value => session.setTrainCars(value)}
-            />
-            {/if}
-          {:catch error}
-            <LoadError message="No se pudieron cargar los pasajeros." onRetry={() => passengerEditor.retry(error)} />
-          {/await}
-        </SidePanel>
-      {/if}
-    </div>
+    <WorkshopPanels
+      bind:this={panels}
+      bind:ghost
+      bind:optimizerGhost
+      {panel}
+      {session}
+      {result}
+      {report}
+      {selectedArea}
+      {selectedElement}
+      {elementConfig}
+      {openedIssue}
+      {issueFrom}
+      {fixes}
+      {optimizer}
+      downloads={exporter.items}
+      onSheet={height => (sheetHeight = height)}
+      onClose={closePanel}
+      onCloseIssue={() => closeIssue()}
+      onBackToVerdict={backToVerdict}
+      onShowIssue={index => openIssuePanel(index, "verdict")}
+      onOpenReport={openReport}
+      onOptimize={() => openPanel("optimize")}
+      onSelectElement={selectElement}
+      onApply={applyWithNotice}
+      onGesture={gesture}
+    />
   {/if}
 </main>
 
@@ -765,18 +634,6 @@
     min-width: 0;
   }
 
-  .panel-area {
-    grid-area: panel;
-    display: flex;
-    min-height: 0;
-  }
-
-  .loading {
-    margin: 0;
-    font-size: 12.5px;
-    color: var(--muted);
-  }
-
   @media (max-width: 700px) {
     .workshop.with-panel {
       grid-template-columns: minmax(0, 1fr);
@@ -784,19 +641,6 @@
         "bar"
         "stage"
         "telemetry";
-    }
-  }
-
-  .sheet-actions {
-    display: none;
-  }
-
-  @media (max-width: 700px) {
-    .sheet-actions {
-      display: block;
-      margin-top: var(--space-3);
-      padding-top: var(--space-2);
-      border-top: 1px solid var(--border);
     }
   }
 </style>

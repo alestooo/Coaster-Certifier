@@ -10,6 +10,7 @@ import { LENGTH, POWER, ACCELERATION, DAMPING } from "./element-values";
 import { liftMetrics, resolveConfig, SCENARIOS } from "../physics/index.js";
 import { mapName, mapTemplate } from "../game/maps";
 import type { SimulationConfig, Verdict } from "./types";
+import { designKey } from "./design-key";
 
 
 /**
@@ -153,7 +154,7 @@ export function energyRows(summary: Verdict["summary"], trainCars = 1): EnergyRo
 /** Elementos de un diseño, para compararlos; null si la entrada no es válida. */
 function trackKey(input: Parameters<typeof resolveConfig>[0]): string | null {
   try {
-    return JSON.stringify(resolveConfig(input).track);
+    return designKey(resolveConfig(input).track);
   } catch {
     return null;
   }
@@ -166,7 +167,7 @@ function trackKey(input: Parameters<typeof resolveConfig>[0]): string | null {
  */
 export function designName(config: SimulationConfig): string {
   const base = mapName(config.mapId);
-  const key = JSON.stringify(config.track);
+  const key = designKey(config.track);
   if (trackKey(mapTemplate(config.mapId)) === key) return base;
 
   const scenario = SCENARIOS.find(item => item.config.mapId === config.mapId && trackKey(item.config) === key);

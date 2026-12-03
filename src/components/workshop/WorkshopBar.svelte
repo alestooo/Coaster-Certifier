@@ -5,7 +5,7 @@
   import type { AuditStatus } from "../../lib/live-audit.svelte";
   import type { MapId } from "../../game/maps";
   import type { ScenarioId } from "../../game/scenarios";
-  import type { PanelMode } from "./panel";
+  import type { PanelMode } from "../../lib/panel";
   import { MOD, modifierKey, shortcutText } from "../../lib/shortcuts";
 
   interface Props {

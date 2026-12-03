@@ -270,8 +270,7 @@
     color: var(--danger);
   }
 
-  .issues,
-  .checks ul {
+  .issues {
     display: grid;
     gap: 6px;
     margin: 0;
@@ -322,86 +321,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-
-  .watch:hover {
-    background: var(--primary-soft);
-  }
-
-  .checks ul {
-    display: grid;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .issues li {
-    display: block;
-  }
-
-  .issue {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 8px;
-    width: 100%;
-    padding: 10px;
-    border: 1px solid transparent;
-    border-radius: 10px;
-    background: var(--danger-soft);
-    color: var(--danger-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .issue:hover {
-    border-color: var(--danger-border);
-  }
-
-  .issue-text {
-    display: grid;
-    gap: 3px;
-  }
-
-  .issues strong {
-    font-size: 12.5px;
-  }
-
-  .issues span {
-    font-size: 11.5px;
-    line-height: 1.45;
-  }
-
-  .issues small {
-    font-size: 10px;
-    color: var(--danger-text);
-    font-variant-numeric: tabular-nums;
-  }
-
-
-  .watch:hover {
-    background: var(--primary-soft);
-  }
-
-  .fixes {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    height: 40px;
-    border: 1px solid var(--warn-border);
-    border-radius: 10px;
-    background: var(--accent-soft);
-    color: var(--warn-text);
-    font: inherit;
-    font-size: 12.5px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .fixes:hover {
-    border-color: var(--warn-border);
-  }
 
   .checks ul {
     display: grid;
@@ -447,8 +366,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
-
-
 
   @keyframes badge-in {
     from {

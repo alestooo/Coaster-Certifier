@@ -471,7 +471,7 @@
     max-width: 260px;
     padding: 6px 10px;
     border-radius: 10px;
-    background: rgb(45 33 64 / 92%);
+    background: var(--tooltip-bg);
     color: white;
     font-size: 11.5px;
     line-height: 1.35;

@@ -35,8 +35,12 @@ export const CART_MASS_LIMITS = [1, 10000] as const;
 /** Diseños auditados cuyos pasajeros se recuerdan (los resultados en curso son pocos). */
 const AUDITED_DESIGNS_KEPT = 32;
 
-/** Parámetros de forma que se reinician al cambiar de recorrido. */
-const GEOMETRY_KEYS = [
+/**
+ * Lo que se reinicia al cambiar de recorrido (cada trazado carga su diseño): la
+ * forma, los frenos y el rozamiento. Lo que la plantilla no fija sale de la
+ * librería; las reglas y las masas se conservan.
+ */
+const TEMPLATE_KEYS = [
   "initialHeight",
   "initialSpeed",
   "trackWidth",
@@ -45,7 +49,14 @@ const GEOMETRY_KEYS = [
   "hillHeight",
   "hillCrestRadius",
   "brakingLength",
-  "customPoints"
+  "customPoints",
+  "brakeMode",
+  "brakeDeceleration",
+  "springConstant",
+  "springDamping",
+  "maxCompression",
+  "friction",
+  "airDragArea"
 ] as const;
 
 interface Design {
@@ -69,9 +80,9 @@ function copyPassengers(source: readonly Passenger[]): Passenger[] {
   return source.map(passenger => ({ ...passenger }));
 }
 
-function geometryDefaults(): Partial<SimulationConfig> {
+function templateDefaults(): Partial<SimulationConfig> {
   const defaults = DEFAULT_CONFIG as SimulationConfig;
-  return Object.fromEntries(GEOMETRY_KEYS.map(key => [key, defaults[key]])) as Partial<SimulationConfig>;
+  return Object.fromEntries(TEMPLATE_KEYS.map(key => [key, defaults[key]])) as Partial<SimulationConfig>;
 }
 
 /** Sello del diseño en pantalla (ver `DesignSession.revision`). */
@@ -230,14 +241,14 @@ export class DesignSession {
   }
 
   /**
-   * Cambia de recorrido con su diseño de la miniatura: la geometría y lo que fije la plantilla (el anexo fija sus
-   * frenos y su fricción); conserva las reglas y las masas.
+   * Cambia de recorrido con su diseño de la miniatura: la forma, los frenos y el rozamiento de la plantilla (el
+   * anexo fija los suyos; las demás, los de la librería); conserva las reglas y las masas.
    */
   loadTemplate(mapId: MapId): void {
     this.#flushPending();
     this.playback.pause();
     // Cada trazado carga su propio diseño (el de su miniatura): el del anexo, con los valores del anexo.
-    this.draft = copyConfig(resolveConfig(mergeConfigPatch(this.draft, { ...geometryDefaults(), ...mapTemplate(mapId), mapId })));
+    this.draft = copyConfig(resolveConfig(mergeConfigPatch(this.draft, { ...templateDefaults(), ...mapTemplate(mapId), mapId })));
     this.#commitAndRecord();
   }
 

@@ -140,6 +140,34 @@ describe("Sesión de diseño", () => {
     });
   });
 
+  test("los frenos y la fricción fijados por el anexo no pasan al trazado siguiente (pendiente 113)", () => {
+    // Arrange: la sesión arranca en el anexo (a_f 6) y se cambian frenos y fricción
+    session.patch({ brakeMode: "spring", springConstant: 9000, friction: 0.05, airDragArea: 1 });
+
+    // Act
+    session.loadTemplate("slope");
+
+    // Assert: cada trazado carga su diseño; lo que la plantilla no fija sale de la librería
+    expect(session.config).toMatchObject({
+      mapId: "slope",
+      brakeMode: DEFAULT_CONFIG.brakeMode,
+      brakeDeceleration: DEFAULT_CONFIG.brakeDeceleration,
+      springConstant: DEFAULT_CONFIG.springConstant,
+      springDamping: DEFAULT_CONFIG.springDamping,
+      maxCompression: DEFAULT_CONFIG.maxCompression,
+      friction: DEFAULT_CONFIG.friction,
+      airDragArea: DEFAULT_CONFIG.airDragArea
+    });
+  });
+
+  test("cambiar de trazado conserva las reglas (límites de fuerza g y modelo de contacto)", () => {
+    session.patch({ maxLoad: 4, contactModel: "safety-wheels" });
+
+    session.loadTemplate("valley");
+
+    expect(session.config).toMatchObject({ mapId: "valley", maxLoad: 4, contactModel: "safety-wheels" });
+  });
+
   test("la masa total suma carritos y pasajeros", () => {
     expect(session.config.mass).toBe(calculateTotalMass([createPassenger(1), createPassenger(2)]));
   });

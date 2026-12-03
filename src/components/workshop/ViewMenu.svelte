@@ -93,7 +93,7 @@
     padding: 0 var(--space-4);
     border: 1px solid var(--border);
     border-radius: var(--radius-pill);
-    background: rgb(255 255 255 / 92%);
+    background: var(--overlay-surface);
     color: var(--text-soft);
     font: inherit;
     font-size: var(--text-13);

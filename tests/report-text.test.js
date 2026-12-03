@@ -89,6 +89,19 @@ describe("Nombre del diseño", () => {
     expect(designName(edited)).toBe("Diseño basado en «Trazado del anexo»");
   });
 
+  test("un diseño cargado de un JSON con las claves en otro orden se reconoce igual (pendiente 286)", () => {
+    // Arrange: cada elemento con sus claves al revés, como puede venir de un archivo
+    const config = resolveConfig(mapTemplate("reference"));
+    const reordered = { ...config, track: config.track.map(element => Object.fromEntries(Object.entries(element).reverse())) };
+    const scenario = SCENARIOS.find(item => item.id === "circular-loop");
+    const scenarioConfig = resolveConfig(scenario.config);
+    const reorderedScenario = { ...scenarioConfig, track: scenarioConfig.track.map(element => Object.fromEntries(Object.entries(element).reverse())) };
+
+    // Act + Assert
+    expect(designName(reordered)).toBe("Trazado del anexo");
+    expect(designName(reorderedScenario)).toBe(scenario.title);
+  });
+
   test("un escenario de referencia sin tocar se llama como el escenario", () => {
     const scenario = SCENARIOS.find(item => item.id === "circular-loop");
 

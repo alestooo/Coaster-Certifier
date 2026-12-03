@@ -192,7 +192,7 @@
     padding: 0;
     border: 1px solid var(--border);
     border-radius: 50%;
-    background: rgb(255 255 255 / 92%);
+    background: var(--overlay-surface);
     color: var(--text-soft);
     box-shadow: var(--shadow-sm);
     backdrop-filter: blur(6px);

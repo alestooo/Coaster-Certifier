@@ -7,7 +7,7 @@
 import { browserStorage, type KeyValueStorage } from "./browser-storage";
 import type { AreaId } from "./audit";
 import type { ViewSnapshot } from "./view-fit";
-import type { PanelMode } from "../components/workshop/panel";
+import type { PanelMode } from "./panel";
 
 /** Paneles laterales que un paso puede abrir. */
 export type TourPanel = "verdict" | "optimize" | "estimate" | "passengers";

@@ -149,6 +149,11 @@ export class OptimizerJob {
     this.#show();
   }
 
+  /**
+   * Si hay un resultado guardado para estas entradas. La interfaz no lo usa (lo
+   * guardado se ve al elegirlo); sirve para observar, sin elegirla, una búsqueda
+   * que terminó en segundo plano (las pruebas del Worker).
+   */
   isStored(config: SimulationConfig, options: OptimizationOptions): boolean {
     return this.#cache.has(optimizationKey(config, options));
   }
@@ -180,12 +185,6 @@ export class OptimizerJob {
     this.#search?.job.stop();
     this.#search = null;
     this.#show();
-  }
-
-  /** Detiene la búsqueda y deja de mostrar; lo guardado sigue guardado. */
-  reset(): void {
-    this.#selected = "";
-    this.stop();
   }
 
   #begin(key: string, config: SimulationConfig, options: OptimizationOptions): void {

@@ -7,13 +7,13 @@
   import TrackThumbnail from "./TrackThumbnail.svelte";
   import ForceDiagram from "./guide/ForceDiagram.svelte";
   import { SCENARIO_CARDS, type ScenarioId } from "../game/scenarios";
-  import { MODEL_CARDS } from "../lib/guide-model";
+  import { MODEL_CARDS, type ModelCardId } from "../lib/guide-model";
   import { rich } from "../lib/report/rich";
 
   let { onPreset }: { onPreset: (id: ScenarioId) => void } = $props();
 
   /** Ícono de cada tarjeta de «Modelo». */
-  const MODEL_ICONS: Record<string, IconComponent> = {
+  const MODEL_ICONS: Record<ModelCardId, IconComponent> = {
     train: TrainFront,
     forces: MoveDownRight,
     motion: Activity,
@@ -24,9 +24,6 @@
     optimization: Target,
     validation: FlaskConical
   };
-
-  /** Las fórmulas de una tarjeta van separadas por dos o más espacios: cada una en su renglón si no entran. */
-  const formulas = (formula: string) => formula.split(/\s{2,}/).map(part => rich(part));
 
   type Section = "scenarios" | "criteria" | "model";
   const SECTIONS: { id: Section; label: string }[] = [
@@ -113,7 +110,7 @@
             <h4>{card.title}</h4>
             <p><RichText text={rich(card.text)} /></p>
             <div class="formula">
-              {#each formulas(card.formula) as formula, index (index)}<span><RichText text={formula} /></span>{/each}
+              {#each card.formulas as formula, index (index)}<span><RichText text={rich(formula)} /></span>{/each}
             </div>
             {#if card.id === "forces"}<ForceDiagram />{/if}
           </article>

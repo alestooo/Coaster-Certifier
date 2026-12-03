@@ -13,18 +13,30 @@ describe("«Modelo» de la Guía en tarjetas", () => {
       expect(card.title.length, card.id).toBeGreaterThan(0);
       expect(sentences(card.text), `${card.id}: ${card.text}`).toBeGreaterThanOrEqual(1);
       expect(sentences(card.text), `${card.id}: ${card.text}`).toBeLessThanOrEqual(2);
-      expect(card.formula.trim().length, card.id).toBeGreaterThan(0);
+      expect(card.formulas.length, card.id).toBeGreaterThan(0);
     }
+  });
+
+  test("cada fórmula es un renglón propio: sin espacios dobles como separador (pendiente 275)", () => {
+    for (const card of MODEL_CARDS) {
+      for (const formula of card.formulas) {
+        expect(formula.length, card.id).toBeGreaterThan(0);
+        expect(formula, card.id).toBe(formula.trim());
+        expect(formula, card.id).not.toMatch(/\s{2,}/);
+      }
+    }
+    expect(MODEL_CARDS.find(card => card.id === "load").formulas).toHaveLength(3);
   });
 
   test("las fórmulas usan subíndices reales", () => {
     for (const id of ["forces", "motion", "load", "energy"]) {
       const card = MODEL_CARDS.find(item => item.id === id);
-      expect(rich(card.formula).some(run => run.sub), `${id}: ${card.formula}`).toBe(true);
+      expect(card.formulas.some(formula => rich(formula).some(run => run.sub)), `${id}: ${card.formulas}`).toBe(true);
     }
   });
 
   const card = id => MODEL_CARDS.find(item => item.id === id);
+  const formulaText = item => item.formulas.join(" · ");
   const topSpeed = config => Math.max(...runSimulation(config).history.map(state => Math.abs(state.velocity)));
 
   test("la Energía solo dice que la masa no cambia la rapidez cuando no hay aire, lanzadores, frenos de ajuste ni resorte", () => {
@@ -43,10 +55,10 @@ describe("«Modelo» de la Guía en tarjetas", () => {
   }, 60_000);
 
   test("las fuerzas que frenan van con su tamaño: la ecuación las resta y ninguna fórmula les pone signo menos", () => {
-    expect(card("motion").formula).toContain("− F_{ajuste}");
-    expect(card("motion").formula).toContain("− F_{resorte}");
-    expect(card("elements").formula).toContain("F_{ajuste} = c·v");
-    for (const item of MODEL_CARDS) expect(item.formula, item.id).not.toMatch(/= −c·v/);
+    expect(formulaText(card("motion"))).toContain("− F_{ajuste}");
+    expect(formulaText(card("motion"))).toContain("− F_{resorte}");
+    expect(formulaText(card("elements"))).toContain("F_{ajuste} = c·v");
+    for (const item of MODEL_CARDS) expect(formulaText(item), item.id).not.toMatch(/= −c·v/);
   });
 
   test("no se pierde nada de lo que decía el modelo: c por carro en el tren articulado y el tren de un carro contra la partícula", () => {

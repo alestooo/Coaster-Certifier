@@ -76,3 +76,18 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
     expect(files.filter(file => hex.test(file.text.replace(/\{#[a-z]+/g, ""))).map(file => file.path)).toEqual([]);
   });
 });
+
+describe("Capas: la lógica de lib/ no depende de los componentes (pendiente 269)", () => {
+  test("ningún archivo de src/lib importa de src/components", () => {
+    const lib = walk(resolve(ROOT, "src/lib")).map(path => ({ path: relative(ROOT, path), text: readFileSync(path, "utf8") }));
+
+    expect(lib.filter(file => /from\s+["'][./]*\/?components\//.test(file.text)).map(file => file.path)).toEqual([]);
+  });
+});
+
+describe("Superficies flotantes con sus tokens (pendiente 114)", () => {
+  test("los fondos de las superficies flotantes y los globos usan --overlay-surface y --tooltip-bg, no el valor repetido", () => {
+    expect(offenders(/background:\s*rgb\(255 255 255 \/ 9\d%\)/)).toEqual([]);
+    expect(offenders(/background:\s*rgb\(45 33 64 \/ 92%\)/)).toEqual([]);
+  });
+});
