@@ -116,7 +116,8 @@ function loadLabel(value, key) {
 /**
  * Límite inferior de fuerza g que aplica el motor: con «siempre apoyado» es 0 g
  * (rechaza N ≤ 0); con ruedas anti-levantamiento, n_mín.
- * @param {SimulationConfig} config
+ * @param {{ contactModel?: string, minLoad: number }} config
+ * @returns {number}
  */
 export function lowerLoadLimit(config) {
   return config.contactModel === "strict" ? 0 : config.minLoad;

@@ -26,7 +26,7 @@ export const CREDITS: Credits = Object.freeze({
   ])
 });
 
-/** Con cuatro palabras o más, los dos últimos son los apellidos; con menos, el último. */
+/** Con cuatro palabras o más, los dos últimos son los apellidos; con menos, la segunda palabra es el apellido. */
 const TWO_SURNAMES_MIN_WORDS = 4;
 
 /** Iniciales del primer nombre y del primer apellido («Dylan Josué Chaves Hernández» → «DC»). */

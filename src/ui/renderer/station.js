@@ -2,7 +2,7 @@ import { PALETTE } from "./palette.js";
 import { box, circle, hash } from "./draw.js";
 import { drawPerson } from "./scenery.js";
 import { drawRails } from "./track.js";
-import { formatNumber } from "../format.ts";
+import { formatValue } from "../../lib/value-format.ts";
 import { liftHeightAt, liftLength, pointFromBase } from "./lift.js";
 import { LIFT_LEAD_IN_M } from "../../physics/constants.js";
 import { stationSpan } from "./camera.js";
@@ -26,6 +26,35 @@ const STATION = Object.freeze({
 /** Subida: separación de soportes, trinquetes y eslabones, y separación de la cadena bajo el riel (m). */
 /** Tamaño mínimo para escribir en el cartel (px); más chico, el texto sería una mancha. */
 const MIN_SIGN_TEXT_PX = 5;
+
+/** Ancho útil del cartel para el texto (el resto es margen). */
+const SIGN_TEXT_WIDTH_FRACTION = 0.9;
+
+/**
+ * Subtítulos del cartel, del más completo al más corto; cada valor como en su campo.
+ * @param {{ brakeMode: string, springConstant?: number, maxCompression?: number, brakingLength?: number, brakeDeceleration?: number }} config
+ * @returns {string[]}
+ */
+export function stationSubtitles(config) {
+  if (config.brakeMode === "spring") {
+    const stiffness = `Resorte · ${formatValue("springConstant", /** @type {number} */ (config.springConstant))}`;
+    return [`${stiffness} · hasta ${formatValue("maxCompression", /** @type {number} */ (config.maxCompression))}`, stiffness, "Resorte"];
+  }
+
+  const length = `Frenos · ${formatValue("brakingLength", /** @type {number} */ (config.brakingLength))}`;
+  return [`${length} · ${formatValue("brakeDeceleration", /** @type {number} */ (config.brakeDeceleration))}`, length, "Frenos"];
+}
+
+/**
+ * El primer texto que entra en el ancho dado, o null si ninguno entra.
+ * @param {readonly string[]} texts
+ * @param {number} maxWidth
+ * @param {(text: string) => number} measure
+ * @returns {string | null}
+ */
+export function fittingText(texts, maxWidth, measure) {
+  return texts.find(text => measure(text) <= maxWidth) ?? null;
+}
 
 const LIFT = Object.freeze({ supportSpacing: 6, dogSpacing: 2.2, linkSpacing: 1.1, chainOffset: 0.25, motorFromTop: 4, footingSpacing: 3, footingWidth: 0.6 });
 
@@ -109,10 +138,6 @@ export function drawStation(frame) {
   box(ctx, toX(left - 0.6), roofTop, width + m(1.2), m(STATION.roofThickness), PALETTE.stationRoof, m(0.15));
   box(ctx, toX(left - 0.6), roofBottom - m(0.12), width + m(1.2), m(0.12), PALETTE.stationRoofDark, 0);
 
-  const subtitle =
-    scene.config.brakeMode === "spring"
-      ? `Resorte · ${formatNumber(scene.config.springConstant, 0)} N/m · hasta ${formatNumber(scene.config.maxCompression, 1)} m`
-      : `Frenos · ${formatNumber(scene.config.brakingLength, 0)} m · ${formatNumber(scene.config.brakeDeceleration, 1)} m/s²`;
   const signWidth = Math.min(width * 0.7, m(12));
   const signHeight = m(STATION.signHeight) + m(0.7);
   const signTop = roofTop - signHeight + m(0.1);
@@ -124,16 +149,22 @@ export function drawStation(frame) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
+  // En una zona corta el cartel es angosto: se escribe el texto más completo que entra, o nada.
+  const textWidth = signWidth * SIGN_TEXT_WIDTH_FRACTION;
+  const measure = (/** @type {string} */ text) => ctx.measureText(text).width;
+
   if (m(0.8) >= MIN_SIGN_TEXT_PX) {
     ctx.fillStyle = PALETTE.stationSignText;
     ctx.font = `800 ${m(0.8)}px Nunito, 'Segoe UI', system-ui, sans-serif`;
-    ctx.fillText("ESTACIÓN", signCenter, signTop + signHeight * 0.36);
+    const title = fittingText(["ESTACIÓN"], textWidth, measure);
+    if (title) ctx.fillText(title, signCenter, signTop + signHeight * 0.36);
   }
 
   if (m(0.42) >= MIN_SIGN_TEXT_PX) {
     ctx.font = `600 ${m(0.42)}px Nunito, 'Segoe UI', system-ui, sans-serif`;
     ctx.fillStyle = scene.config.brakeMode === "spring" ? PALETTE.springDark : PALETTE.brake;
-    ctx.fillText(subtitle, signCenter, signTop + signHeight * 0.75);
+    const subtitle = fittingText(stationSubtitles(scene.config), textWidth, measure);
+    if (subtitle) ctx.fillText(subtitle, signCenter, signTop + signHeight * 0.75);
   }
 
   // Banderines colgando del techo.

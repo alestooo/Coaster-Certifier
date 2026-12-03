@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { SHORTCUTS, modifierKey } from "../src/lib/shortcuts.ts";
+import { SHORTCUTS, modifierKey, shortcutText } from "../src/lib/shortcuts.ts";
 
 describe("Atajos de teclado", () => {
   test("el diálogo lista los atajos que atiende el taller", () => {
@@ -19,5 +19,10 @@ describe("Atajos de teclado", () => {
     expect(modifierKey("iPhone")).toBe("⌘");
     expect(modifierKey("Win32")).toBe("Ctrl");
     expect(modifierKey("Linux x86_64")).toBe("Ctrl");
+  });
+
+  test("los tooltips escriben la combinación como el diálogo: «⌘ + Z» (pendiente del bloque 8)", () => {
+    expect(shortcutText(["MOD", "Z"], "⌘")).toBe("⌘ + Z");
+    expect(shortcutText(["MOD", "Shift", "Z"], "Ctrl")).toBe("Ctrl + Shift + Z");
   });
 });

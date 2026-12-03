@@ -1,6 +1,7 @@
 import { geometryAt } from "../../physics/track/geometry.js";
 import { PALETTE, SECTION_COLORS } from "./palette.js";
 import { box, label, tracePolyline } from "./draw.js";
+import { formatNumber } from "../format.ts";
 
 /**
  * Vía tipo "caja": dos rieles, traviesas, larguero y soportes en celosía.
@@ -57,8 +58,25 @@ const EVENT_LABELS = Object.freeze({
   overrun: "No se detuvo antes de F",
   reverse: "Retrocedió hasta A",
   "min-speed": "Se quedó sin impulso",
-  timeout: "Tiempo agotado"
+  timeout: "Tiempo agotado",
+  launch: "Lanzamiento demasiado brusco",
+  trim: "Frenos de ajuste demasiado fuertes"
 });
+
+/** Si llega un código sin texto propio: la condición del motor trae guiones bajos («n_máx»). */
+const UNKNOWN_EVENT_LABEL = "Incumplimiento";
+/** El tiempo del evento es una medida: un decimal, como las demás lecturas de tiempo. */
+const EVENT_TIME_DECIMALS = 1;
+
+/**
+ * Texto de la etiqueta del evento sobre el lienzo: «Fuerza g excesiva · t = 12,3 s».
+ * @param {{ code: string, time: number }} event
+ * @returns {string}
+ */
+export function eventLabelText(event) {
+  const text = EVENT_LABELS[/** @type {keyof typeof EVENT_LABELS} */ (event.code)] ?? UNKNOWN_EVENT_LABEL;
+  return `${text} · t = ${formatNumber(event.time, EVENT_TIME_DECIMALS)} s`;
+}
 
 /**
  * Punto de la vía desplazado una distancia (m) a lo largo de su normal.
@@ -391,7 +409,6 @@ export function drawEventMarker({ ctx, camera, scene }) {
 
   if (!labelled) return;
 
-  const text = EVENT_LABELS[/** @type {keyof typeof EVENT_LABELS} */ (event.code)] ?? event.condition;
 
   // La etiqueta se aparta del tren: arriba a la derecha de la cruz.
   const labelX = Math.min(camera.width - 120, Math.max(120, x + 90));
@@ -406,7 +423,7 @@ export function drawEventMarker({ ctx, camera, scene }) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  label(ctx, `${text} · t = ${event.time.toFixed(2)} s`, labelX, labelY, {
+  label(ctx, eventLabelText(event), labelX, labelY, {
     size: 10,
     color: PALETTE.danger,
     background: PALETTE.panel

@@ -3,6 +3,7 @@ import { MAX_LOOP_SHAPE } from "../physics/config.js";
 import type { SimulationConfig } from "./types";
 import type { AreaId } from "./audit";
 import { formatNumber, kmh } from "../ui/format";
+import { shownDecimals } from "./ui/slider-scale";
 
 export type NumericKey = keyof typeof CONFIG_LIMITS;
 
@@ -38,8 +39,8 @@ export interface ChoiceOption<T extends string> {
 }
 
 const METRES_PER_FLOOR = 3;
-/** Decimales de R (paso 0,25): el radio en la base se lee igual que R. */
-const R_DECIMALS = 2;
+/** Paso de R: el radio en la base (h_L − R) se lee con los decimales de R. */
+const R_STEP = 0.25;
 
 const isStation = (config: SimulationConfig) => config.brakeMode === "station";
 const isSpring = (config: SimulationConfig) => config.brakeMode === "spring";
@@ -267,10 +268,10 @@ const ELEMENT_FIELDS: FieldDefinition[] = [
     symbol: "R",
     label: "Radio en la cima",
     unit: "m",
-    step: 0.25,
+    step: R_STEP,
     help: "Curvatura en C. Para no despegarse, el tren necesita v² ≥ g·R en la cima. Con R = h_L/2 el loop es circular; más chico, en forma de lágrima.",
     hint: config =>
-      `Necesita ≥ ${formatNumber(Math.sqrt(config.gravity * config.loopTopRadius), 1)} m/s en la cima · radio en la base ${formatNumber(config.loopHeight - config.loopTopRadius, R_DECIMALS)} m`
+      `Necesita ≥ ${formatNumber(Math.sqrt(config.gravity * config.loopTopRadius), 1)} m/s en la cima · radio en la base ${formatNumber(config.loopHeight - config.loopTopRadius, shownDecimals(config.loopHeight - config.loopTopRadius, R_STEP))} m`
   },
   {
     key: "hillHeight",

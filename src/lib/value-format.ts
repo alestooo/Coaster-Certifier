@@ -9,7 +9,7 @@
 import { fieldByKey } from "./field-definitions";
 import { POWER, ACCELERATION, DAMPING, END } from "./element-values";
 import { decimalsFor, shownDecimals } from "./ui/slider-scale";
-import { formatSigned } from "../ui/format";
+import { formatNumber } from "../ui/format";
 
 /** Valores sin definición de campo: los de los elementos y el ancho del trazado (la x del final). */
 export const ELEMENT_FIELDS: Readonly<Record<string, { symbol: string; step: number; unit?: string }>> = Object.freeze({
@@ -39,14 +39,14 @@ export function valueDecimals(key: string, value?: number): number {
 
 /** Valor con los decimales de su paso (o los que tenga de más), el signo «−» y la unidad (si hay). */
 export function formatStepped(value: number, spec: { step: number; unit?: string }): string {
-  const text = formatSigned(value, shownDecimals(value, spec.step));
+  const text = formatNumber(value, shownDecimals(value, spec.step));
   return spec.unit ? `${text} ${spec.unit}` : text;
 }
 
 /** Valor de diseño con los decimales de su paso y su unidad (la del campo si no se da otra): «5,0 g», «30 m». */
 export function formatValue(key: string, value: number, unit?: string): string {
   const shownUnit = unit ?? fieldByKey(key)?.unit ?? ELEMENT_FIELDS[key]?.unit ?? "";
-  const text = formatSigned(value, valueDecimals(key, value));
+  const text = formatNumber(value, valueDecimals(key, value));
   return shownUnit ? `${text} ${shownUnit}` : text;
 }
 

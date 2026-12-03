@@ -1603,9 +1603,18 @@ test.describe("Taller de diseño", () => {
     await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
     await openWorkshop(page);
 
-    await expect(page.getByRole("button", { name: "Deshacer", exact: true }).first()).toHaveAttribute("title", /⌘/);
-    await expect(page.getByRole("button", { name: "Rehacer", exact: true })).toHaveAttribute("title", /⌘/);
-    expect(await page.getByRole("button", { name: "Deshacer", exact: true }).first().getAttribute("title")).not.toContain("Ctrl");
+    await expect(page.getByRole("button", { name: "Deshacer", exact: true }).first()).toHaveAttribute("title", "Deshacer (⌘ + Z)");
+    await expect(page.getByRole("button", { name: "Rehacer", exact: true })).toHaveAttribute("title", "Rehacer (⌘ + Shift + Z)");
+  });
+
+  test("las opciones del objetivo del optimizador dicen al pasar el puntero hacia dónde se busca", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Optimizar el diseño" }).click();
+    const objective = page.getByRole("complementary", { name: "Optimizar" }).getByRole("radiogroup", { name: "Objetivo de la optimización" });
+
+    await expect(objective.getByRole("radio", { name: /Menor altura H/ })).toHaveAttribute("title", "Menor altura H (menos energía)");
+    await expect(objective.getByRole("radio", { name: /Mayor margen/ })).toHaveAttribute("title", "Mayor margen frente a los límites");
   });
 
   test("el dictamen muestra el instante del incumplimiento con un decimal, como la reproducción", async ({ page }) => {

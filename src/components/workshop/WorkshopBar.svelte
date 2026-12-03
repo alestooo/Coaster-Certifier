@@ -6,7 +6,7 @@
   import type { MapId } from "../../game/maps";
   import type { ScenarioId } from "../../game/scenarios";
   import type { PanelMode } from "./panel";
-  import { modifierKey } from "../../lib/shortcuts";
+  import { MOD, modifierKey, shortcutText } from "../../lib/shortcuts";
 
   interface Props {
     mapId: MapId;
@@ -62,8 +62,8 @@
   <span class="spacer"></span>
 
   <div class="group" role="group" aria-label="Historial">
-    <button type="button" class="icon" aria-label="Deshacer" title={`Deshacer (${modifier}+Z)`} disabled={!canUndo} onclick={onUndo}><Undo2 size={16} /></button>
-    <button type="button" class="icon" aria-label="Rehacer" title={`Rehacer (${modifier}+Shift+Z)`} disabled={!canRedo} onclick={onRedo}><Redo2 size={16} /></button>
+    <button type="button" class="icon" aria-label="Deshacer" title={`Deshacer (${shortcutText([MOD, "Z"], modifier)})`} disabled={!canUndo} onclick={onUndo}><Undo2 size={16} /></button>
+    <button type="button" class="icon" aria-label="Rehacer" title={`Rehacer (${shortcutText([MOD, "Shift", "Z"], modifier)})`} disabled={!canRedo} onclick={onRedo}><Redo2 size={16} /></button>
   </div>
 
   <button type="button" class="icon labelled toggle-button" aria-pressed={panel === "rules"} title="Reglas de certificación y precisión" onclick={() => onPanel("rules")}>

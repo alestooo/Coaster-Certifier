@@ -103,7 +103,7 @@ function liftOf(config: SimulationConfig) {
 export function liftReading(config: SimulationConfig): string | null {
   const metrics = liftMetrics(config);
   if (!metrics || !liftOf(config)) return null;
-  return `${formatNumber(metrics.length, 1)} m de subida (${formatNumber(metrics.time, 0)} s) · motor de ${formatNumber(metrics.power / 1000, 1)} kW · ${formatNumber(metrics.energy / 1000, 0)} kJ`;
+  return `${formatNumber(metrics.length, 1)} m de subida (${formatNumber(metrics.time, 1)} s) · motor de ${formatNumber(metrics.power / W_PER_KW, 1)} kW · ${formatEnergy(metrics.energy)}`;
 }
 
 /** La subida por cadena en una línea para el informe: ángulo, cadena y η, y lo calculado; o «sin subida». */

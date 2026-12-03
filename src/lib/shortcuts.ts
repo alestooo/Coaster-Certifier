@@ -26,6 +26,11 @@ export const SHORTCUTS: readonly Shortcut[] = Object.freeze([
 ]);
 
 /** El modificador que se muestra: ⌘ en los sistemas de Apple, Ctrl en los demás. */
+/** Una combinación como la escribe el diálogo de atajos: «⌘ + Shift + Z». */
+export function shortcutText(keys: readonly string[], modifier: string): string {
+  return keys.map(key => (key === MOD ? modifier : key)).join(" + ");
+}
+
 export function modifierKey(platform: string): "⌘" | "Ctrl" {
   return /Mac|iPhone|iPad/.test(platform) ? "⌘" : "Ctrl";
 }

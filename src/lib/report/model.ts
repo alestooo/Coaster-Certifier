@@ -3,7 +3,7 @@
  * Es una función pura: la hoja en pantalla, el PDF y la página web lo leen
  * igual, así que lo que se ve es lo que se descarga.
  */
-import { formatNumber, formatSigned, formatSpeed } from "../../ui/format";
+import { formatNumber, formatSpeed } from "../../ui/format";
 import { brakingCard } from "../braking-card";
 import { formatValue } from "../value-format";
 import type { Tone as AuditTone } from "../audit";
@@ -62,10 +62,10 @@ const tone = (value: AuditTone): Tone => (value === "info" ? "neutral" : value);
 function kpis({ report, config, verdict, final }: AuditResult): Kpi[] {
   const braking = brakingCard(report.braking, final.status);
   const speed = formatSpeed(report.maxSpeed.value);
-  const minRule = config.contactModel === "strict" ? "límite > 0 g (siempre apoyado)" : `límite ${formatSigned(report.minG.limit, 1)} g`;
+  const minRule = config.contactModel === "strict" ? "límite > 0 g (siempre apoyado)" : `límite ${formatValue("minLoad", report.minG.limit)}`;
 
   return [
-    { label: "Fuerza g máxima", value: `${formatNumber(report.maxG.value, 2)} g`, detail: `límite ${formatNumber(report.maxG.limit, 1)} g · en ${report.maxG.section}`, tone: tone(report.maxG.tone) },
+    { label: "Fuerza g máxima", value: `${formatNumber(report.maxG.value, 2)} g`, detail: `límite ${formatValue("maxLoad", report.maxG.limit)} · en ${report.maxG.section}`, tone: tone(report.maxG.tone) },
     { label: "Fuerza g mínima", value: `${formatNumber(report.minG.value, 2)} g`, detail: `${minRule} · en ${report.minG.section}`, tone: tone(report.minG.tone) },
     { label: "Rapidez máxima", value: speed.main, detail: `${speed.secondary} · en ${report.maxSpeed.section}`, tone: "neutral" },
     { label: "Frenado", value: braking.value, detail: braking.note, tone: tone(braking.tone) },

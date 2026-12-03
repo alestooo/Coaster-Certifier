@@ -53,11 +53,6 @@ export function parseDecimal(text: string): number | null {
   return value === 0 ? 0 : value;
 }
 
-/** Igual que `formatNumber` (que ya usa el signo menos tipográfico); queda por los llamados que lo nombran. */
-export function formatSigned(value: number, digits = 2): string {
-  return formatNumber(value, digits);
-}
-
 /** Rapidez: m/s como dato principal (unidad del modelo) y km/h como referencia. */
 export function formatSpeed(metersPerSecond: number): { main: string; secondary: string } {
   return { main: formatWithUnit(metersPerSecond, "m/s", 1), secondary: formatWithUnit(kmh(metersPerSecond), "km/h", 0) };
@@ -65,7 +60,8 @@ export function formatSpeed(metersPerSecond: number): { main: string; secondary:
 
 /** Energía en kJ, la unidad de la interfaz (el CSV sigue en J). */
 export function formatEnergy(joules: number | null | undefined, digits = 1): string {
-  return formatWithUnit(joules === null || joules === undefined ? joules : joules / J_PER_KJ, "kJ", digits);
+  if (joules === null || joules === undefined || !Number.isFinite(joules)) return formatNumber(null);
+  return formatWithUnit(joules / J_PER_KJ, "kJ", digits);
 }
 
 /** Letras y dígitos de un subíndice (la misma regla que `rich`): «·A» ya no es parte de «C_d·A». */
@@ -96,5 +92,5 @@ export function formatScientific(value: number, digits = 2): string {
   const sign = power < 0 ? "⁻" : "";
   const superscript = String(Math.abs(power)).replace(/\d/g, digit => SUPERSCRIPT_DIGITS[Number(digit)]);
 
-  return `${formatSigned(Number(mantissa), digits)}·10${sign}${superscript}`;
+  return `${formatNumber(Number(mantissa), digits)}·10${sign}${superscript}`;
 }

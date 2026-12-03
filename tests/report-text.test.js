@@ -105,6 +105,9 @@ describe("La subida en «Salida» y en el informe", () => {
     expect(reading).toMatch(/m de subida/);
     expect(reading).toMatch(/kW/);
     expect(reading).not.toMatch(/°|η|m\/s/);
+    // Lo medido con un decimal: tiempo y energía (pendiente del bloque 8)
+    expect(reading).toMatch(/\(\d+,\d s\)/);
+    expect(reading).toMatch(/ \d[\d\s]*,\d kJ$/);
     expect(liftText(config)).toContain(reading);
     expect(liftText(config)).toMatch(/°/);
   });

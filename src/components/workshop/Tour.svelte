@@ -182,7 +182,7 @@
     z-index: 1000;
   }
 
-  /* Tapa la aplicación: durante el recorrido no recibe clics. */
+  /* Tapa la aplicación: durante el recorrido no recibe clics, salvo lo que el paso pone por encima (la Vista fija, para prender y apagar capas). */
   .shield {
     position: absolute;
     inset: 0;

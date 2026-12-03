@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatSigned, parseDecimal } from "../../ui/format";
+  import { formatNumber, parseDecimal } from "../../ui/format";
   import { decimalsFor, stepFrom, shownDecimals } from "../../lib/ui/slider-scale";
 
   /**
@@ -32,7 +32,7 @@
   /** Texto mientras se escribe; null cuando el campo muestra el valor vigente. */
   let draft = $state<string | null>(null);
   // Con los decimales del paso, o los del valor si tiene más (lo escrito se usa tal cual y se ve tal cual).
-  let shown = $derived(formatSigned(value, shownDecimals(value, step)));
+  let shown = $derived(formatNumber(value, shownDecimals(value, step)));
 
   $effect(() => {
     if (!autofocus) return;

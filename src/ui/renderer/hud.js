@@ -2,7 +2,8 @@ import { PALETTE } from "./palette.js";
 import { panel, arrow, clamp, fmt, FONT_FAMILY } from "./draw.js";
 import { CART, DESIGN_PX_PER_METRE } from "./train.js";
 import { forceArrows } from "./forces.js";
-import { symbolParts } from "../format.ts";
+import { formatNumber, symbolParts } from "../format.ts";
+import { lowerLoadLimit } from "../charts/definitions.js";
 import { formatValue } from "../../lib/value-format.ts";
 
 const GAUGE = Object.freeze({
@@ -46,12 +47,25 @@ function loadColor(load, minLoad, maxLoad) {
 }
 
 /**
- * Límites del medidor de fuerza g, como en su campo: «−1,0 g» y «5,0 g».
- * @param {{ minLoad: number, maxLoad: number }} config
+ * Límites que aplica el motor: con «siempre apoyado» el de abajo es 0 g
+ * (n_mín queda oculto en ese modo), como en la gráfica de fuerza g.
+ * @param {{ contactModel?: string, minLoad: number, maxLoad: number }} config
+ * @returns {{ lower: number, upper: number }}
+ */
+export function gaugeRange(config) {
+  return { lower: lowerLoadLimit(config), upper: config.maxLoad };
+}
+
+/**
+ * Límites del medidor de fuerza g, como en su campo: «−1,0 g» y «5,0 g»;
+ * con «siempre apoyado», «0 g» abajo.
+ * @param {{ contactModel?: string, minLoad: number, maxLoad: number }} config
  * @returns {[string, string]}
  */
 export function gaugeLimitTexts(config) {
-  return [formatValue("minLoad", config.minLoad), formatValue("maxLoad", config.maxLoad)];
+  const { lower } = gaugeRange(config);
+  const lowerText = config.contactModel === "strict" ? `${formatNumber(lower, 0)} g` : formatValue("minLoad", lower);
+  return [lowerText, formatValue("maxLoad", config.maxLoad)];
 }
 
 /**
@@ -62,19 +76,20 @@ export function drawGauge({ ctx, camera, scene }) {
   const { config, state } = scene;
   const centerX = camera.width - GAUGE.marginRight;
   const centerY = GAUGE.centerY;
-  const low = config.minLoad - GAUGE.padding;
-  const high = config.maxLoad + GAUGE.padding;
+  const { lower, upper } = gaugeRange(config);
+  const low = lower - GAUGE.padding;
+  const high = upper + GAUGE.padding;
   const angleFor = (/** @type {number} */ value) => Math.PI + ((clamp(value, low, high) - low) / (high - low)) * Math.PI;
-  const band = GAUGE.nearBand * (config.maxLoad - config.minLoad);
+  const band = GAUGE.nearBand * (upper - lower);
 
   panel(ctx, centerX - GAUGE.panelWidth / 2, GAUGE.panelTop, GAUGE.panelWidth, GAUGE.panelHeight, PALETTE.panel, PALETTE.panelBorder);
 
   const zones = [
-    [low, config.minLoad, PALETTE.danger],
-    [config.minLoad, config.minLoad + band, PALETTE.warning],
-    [config.minLoad + band, config.maxLoad - band, PALETTE.safe],
-    [config.maxLoad - band, config.maxLoad, PALETTE.warning],
-    [config.maxLoad, high, PALETTE.danger]
+    [low, lower, PALETTE.danger],
+    [lower, lower + band, PALETTE.warning],
+    [lower + band, upper - band, PALETTE.safe],
+    [upper - band, upper, PALETTE.warning],
+    [upper, high, PALETTE.danger]
   ];
 
   ctx.lineWidth = GAUGE.ring;
@@ -113,7 +128,7 @@ export function drawGauge({ ctx, camera, scene }) {
 
   ctx.textAlign = "center";
   ctx.font = `800 15px ${FONT_FAMILY}`;
-  ctx.fillStyle = loadColor(state.load, config.minLoad, config.maxLoad);
+  ctx.fillStyle = loadColor(state.load, lower, upper);
   ctx.fillText(`${fmt(state.load, 2)} g`, centerX, centerY + 6);
 
   ctx.font = `600 9px ${FONT_FAMILY}`;

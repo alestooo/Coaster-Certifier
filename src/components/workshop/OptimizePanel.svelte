@@ -41,12 +41,14 @@
 
   let { job, result, draftKey, ghost, onPreview, onApply }: Props = $props();
 
-  const OBJECTIVE_OPTIONS: { value: ObjectiveId; label: string; ariaLabel: string }[] = [
-    { value: "maxLoad", label: "Fuerza g", ariaLabel: OBJECTIVES.maxLoad.label },
-    { value: "margin", label: "Margen", ariaLabel: OBJECTIVES.margin.label },
-    { value: "height", label: "Altura", ariaLabel: OBJECTIVES.height.label },
-    { value: "length", label: "Largo", ariaLabel: OBJECTIVES.length.label }
-  ];
+  // El nombre corto entra en el selector; el completo («Menor…», «Mayor…») dice hacia dónde se busca.
+  const OBJECTIVE_SHORT_LABELS: Record<ObjectiveId, string> = { maxLoad: "Fuerza g", margin: "Margen", height: "Altura", length: "Largo" };
+  const OBJECTIVE_OPTIONS = (Object.keys(OBJECTIVE_SHORT_LABELS) as ObjectiveId[]).map(value => ({
+    value,
+    label: OBJECTIVE_SHORT_LABELS[value],
+    ariaLabel: OBJECTIVES[value].label,
+    hint: OBJECTIVES[value].label
+  }));
 
   const PHASES = { feasibility: "Buscando un diseño que apruebe", improve: "Mejorando", verify: "Verificando con la simulación completa" } as const;
 

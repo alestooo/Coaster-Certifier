@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { parseDecimal, formatNumber, formatSigned, formatSpeed, formatEnergy, symbolParts, formatScientific } from "../src/ui/format.ts";
+import { parseDecimal, formatNumber, formatSpeed, formatEnergy, symbolParts, formatScientific } from "../src/ui/format.ts";
 import { fmt } from "../src/ui/renderer/draw.js";
 import { formatNumber as chartNumber } from "../src/ui/charts/physicsChart.js";
 
@@ -18,13 +18,13 @@ describe("Formato numérico, unidades y símbolos", () => {
     expect(parseDecimal("-")).toBeNull();
   });
 
-  test("formatSigned usa el signo menos tipográfico", () => {
-    expect(formatSigned(-1, 1)).toBe("−1,0");
-    expect(formatSigned(5, 1)).toBe("5,0");
-  });
-
   test("formatSpeed da m/s como dato principal y km/h como secundario", () => {
     expect(formatSpeed(19.51)).toEqual({ main: "19,5 m/s", secondary: "70 km/h" });
+  });
+
+  test("formatEnergy sin valor da «—» solo, como las demás lecturas", () => {
+    expect(formatEnergy(null)).toBe("—");
+    expect(formatEnergy(undefined)).toBe("—");
   });
 
   test("formatEnergy expresa las energías en kJ", () => {
