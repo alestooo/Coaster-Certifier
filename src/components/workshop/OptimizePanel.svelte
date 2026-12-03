@@ -29,7 +29,7 @@
     job: OptimizerJob;
     /** Diseño auditado (configuración y dictamen). */
     result: AuditResult | null;
-    /** Borrador del diseño: si cambia (aunque todavía no se audite), el resultado ya no vale. */
+    /** Clave del borrador tal como se auditaría (`designKey`): si no es la del diseño auditado, el resultado no vale. */
     draftKey: string;
     /** Pista fantasma que se ve ahora (la del resultado si se lo está mirando). */
     ghost: SimulationConfig | null;
@@ -73,8 +73,8 @@
     const design = currentDesign;
     const goal = objective;
     untrack(() => {
-      const remembered = job.inputs;
-      if (design !== seenDesign && remembered?.design === design) {
+      const remembered = design !== seenDesign && config ? job.inputsFor(config) : null;
+      if (remembered) {
         objective = remembered.objective;
         chosen = [...remembered.variables];
         annexRanges = remembered.annexRanges;
@@ -87,25 +87,17 @@
   });
 
   // Cada cambio de entradas muestra lo que el trabajo tiene para ellas
-  // (guardado, en curso o nada). Si solo cambió el borrador, lo mostrado es
-  // del diseño anterior y no vale hasta que se audite el nuevo; deshacer
-  // cambia los dos a la vez y muestra lo guardado para el diseño al que vuelve.
-  let stale = false;
-  let seenDraft = untrack(() => draftKey);
-  let draftDesign = untrack(() => currentDesign);
+  // (guardado, en curso o nada). Mientras el borrador no es el diseño
+  // auditado (se edita, todavía se audita o no es válido), lo mostrado sería
+  // de otro diseño: no se muestra nada.
+  let stale = $derived(draftKey !== currentDesign);
   $effect(() => {
-    const target = config;
-    const design = currentDesign;
-    const draft = draftKey;
+    const target = stale ? null : config;
     const options = { objective, variables: [...chosen], annexRanges, budget: OPTIMIZATION_BUDGET };
     untrack(() => {
-      if (design !== draftDesign) stale = false;
-      else if (draft !== seenDraft) stale = true;
-      seenDraft = draft;
-      draftDesign = design;
       onPreview(null);
-      job.select(stale ? null : target, options);
-      if (target) job.remember(target, options.objective, options.variables, options.annexRanges);
+      job.select(target, options);
+      if (config) job.remember(config, options.objective, options.variables, options.annexRanges);
     });
   });
 
@@ -123,7 +115,6 @@
 
   function search() {
     if (!config) return;
-    stale = false;
     job.start(config, { objective, variables: chosen, annexRanges, budget: OPTIMIZATION_BUDGET });
   }
 

@@ -658,7 +658,7 @@
           <OptimizePanel
             job={optimizer}
             {result}
-            draftKey={designKey(session.draft)}
+            draftKey={designKey(session.preview?.config ?? session.draft)}
             ghost={optimizerGhost}
             onPreview={config => (optimizerGhost = config)}
             onApply={config => {

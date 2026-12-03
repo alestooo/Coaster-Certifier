@@ -548,6 +548,31 @@ test.describe("Taller de diseño", () => {
     await busy;
   });
 
+  test("A → B → A mientras se audita B: A queda lista para reproducir y el dictamen de B no la pisa", async ({ page }) => {
+    await openWorkshop(page);
+    const auditWorker = page.workers().find(worker => /audit/.test(worker.url()));
+    expect(auditWorker).toBeTruthy();
+    const busy = auditWorker!.evaluate(() => {
+      const until = Date.now() + 4000;
+      while (Date.now() < until);
+    });
+    await page.waitForTimeout(300);
+
+    await handle(page, /Cima de la subida A/).press("ArrowUp");
+    await expect(verdict(page)).toContainText(/Auditando/);
+    await page.keyboard.press("Control+z");
+    await expect(verdict(page)).toContainText("Aprobado", { timeout: 1000 });
+
+    // Termina la auditoría de B: no reemplaza a A.
+    await busy;
+    await page.waitForTimeout(1000);
+    await expect(verdict(page)).toContainText("Aprobado");
+    const play = page.getByRole("button", { name: "Reproducir" });
+    await expect(play).toBeEnabled();
+    await play.click();
+    await expect(page.getByRole("button", { name: "Pausar" })).toBeEnabled();
+  });
+
   test("con una masa fuera de rango, una corrección no se aplica y el aviso dice por qué", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);
@@ -1513,6 +1538,28 @@ test.describe("Taller de diseño", () => {
     await panel.getByRole("radio", { name: /Menor largo/ }).click();
     await expect(panel.getByText(/Verificado con la simulación completa/)).toHaveCount(0);
     await expect(panel.getByRole("button", { name: "Buscar una mejora" })).toBeEnabled();
+  });
+
+  test("con valores elegidos a mano, aplicar y deshacer recupera los valores y lo ya optimizado", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Optimizar el diseño" }).click();
+    const panel = page.getByRole("complementary", { name: "Optimizar" });
+    await panel.getByRole("radio", { name: /Menor altura H/ }).click();
+    const extra = panel.getByRole("button", { name: "Zona de frenado" });
+    await expect(extra).toHaveAttribute("aria-pressed", "false");
+    await extra.click();
+    await panel.getByRole("button", { name: "Buscar una mejora" }).click();
+    await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible({ timeout: 60_000 });
+
+    await panel.getByRole("region", { name: "Resultado de la optimización" }).getByRole("button").click();
+    const toast = notice(page, "Optimización aplicada");
+    await expect(toast).toBeVisible();
+    await toast.getByRole("button", { name: "Deshacer" }).click();
+
+    await expect(extra).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.getByRole("button", { name: "Ya optimizado con estos valores" })).toBeDisabled();
+    await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible();
   });
 
   test("en el teléfono, el aviso del optimizador queda por encima de la hoja", async ({ page }) => {

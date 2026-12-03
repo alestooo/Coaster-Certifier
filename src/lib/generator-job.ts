@@ -50,6 +50,8 @@ export function startGeneratorJob<P, R>(job: GeneratorJob<P, R>): RunningJob {
         let result = generator.next();
         while (!result.done && performance.now() < deadline) {
           job.onProgress(result.value);
+          // Un aviso de progreso puede detener el trabajo.
+          if (stopped) return;
           result = generator.next();
         }
         if (result.done) {
@@ -57,6 +59,7 @@ export function startGeneratorJob<P, R>(job: GeneratorJob<P, R>): RunningJob {
           return;
         }
         job.onProgress(result.value);
+        if (stopped) return;
         timer = setTimeout(step, 0);
       } catch (problem) {
         job.onError(message(problem));

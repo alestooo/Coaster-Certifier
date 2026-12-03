@@ -26,6 +26,23 @@ describe("Sesión de diseño", () => {
     vi.useRealTimers();
   });
 
+  test("el borrador resuelto tiene la clave del diseño confirmado: al empezar, tras un cambio, al aplicar y al deshacer", () => {
+    // El panel del optimizador compara esas dos claves para saber si lo que muestra es del diseño que se ve.
+    const same = () => designKey(session.preview.config) === designKey(session.config);
+    expect(same()).toBe(true);
+
+    session.patch({ brakingLength: 30 });
+    expect(same()).toBe(false);
+    vi.advanceTimersByTime(AFTER_COMMIT_MS);
+    expect(same()).toBe(true);
+
+    session.applyRecommendation({ ...session.config, initialHeight: session.config.initialHeight - 1 });
+    expect(same()).toBe(true);
+    session.undo();
+    expect(same()).toBe(true);
+    expect(session.config.brakingLength).toBe(30);
+  });
+
   test("un cambio se simula tras 120 ms", () => {
     // Act
     session.patch({ brakingLength: 30 });
