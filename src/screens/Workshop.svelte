@@ -677,7 +677,7 @@
 
 {#if guideModule.promise}
   {#await guideModule.promise then module}
-    <module.default bind:this={guideDialog.instance} onPreset={id => session.loadScenario(id)} onTour={startTour} />
+    <module.default bind:this={guideDialog.instance} onPreset={id => session.loadScenario(id)} />
   {/await}
 {/if}
 

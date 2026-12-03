@@ -1,12 +1,32 @@
 <script lang="ts">
-  import { CheckCircle2, XCircle, Gauge, ShieldCheck, OctagonPause, Info, Route } from "lucide-svelte";
-  import Button from "./ui/Button.svelte";
+  import { CheckCircle2, XCircle, Gauge, ShieldCheck, OctagonPause, Info, TrainFront, MoveDownRight, Activity, Sigma, Spline, BatteryCharging, Target, FlaskConical } from "lucide-svelte";
+  import type { IconComponent } from "../lib/ui/icon";
   import Dialog from "./ui/Dialog.svelte";
   import Tabs from "./ui/Tabs.svelte";
+  import RichText from "./ui/RichText.svelte";
   import TrackThumbnail from "./TrackThumbnail.svelte";
+  import ForceDiagram from "./guide/ForceDiagram.svelte";
   import { SCENARIO_CARDS, type ScenarioId } from "../game/scenarios";
+  import { MODEL_CARDS } from "../lib/guide-model";
+  import { rich } from "../lib/report/rich";
 
-  let { onPreset, onTour }: { onPreset: (id: ScenarioId) => void; onTour?: () => void } = $props();
+  let { onPreset }: { onPreset: (id: ScenarioId) => void } = $props();
+
+  /** Ícono de cada tarjeta de «Modelo». */
+  const MODEL_ICONS: Record<string, IconComponent> = {
+    train: TrainFront,
+    forces: MoveDownRight,
+    motion: Activity,
+    load: Gauge,
+    integration: Sigma,
+    elements: Spline,
+    energy: BatteryCharging,
+    optimization: Target,
+    validation: FlaskConical
+  };
+
+  /** Las fórmulas de una tarjeta van separadas por dos o más espacios: cada una en su renglón si no entran. */
+  const formulas = (formula: string) => formula.split(/\s{2,}/).map(part => rich(part));
 
   type Section = "scenarios" | "criteria" | "model";
   const SECTIONS: { id: Section; label: string }[] = [
@@ -33,19 +53,6 @@
 
 <Dialog bind:this={dialog} class="guide" title="Guía" wide>
   <div class="guide-body">
-    {#if onTour}
-      <div class="tour-row">
-        <span>¿Primera vez? El recorrido guiado muestra cada parte del taller en siete pasos.</span>
-        <Button
-          variant="secondary"
-          size="sm"
-          onclick={() => {
-            dialog.close();
-            onTour?.();
-          }} icon={Route}>Ver el recorrido guiado</Button
-        >
-      </div>
-    {/if}
     <Tabs label="Secciones de la guía" tabs={SECTIONS} active={section} onChange={id => (section = id as Section)}>
       {#snippet children(current)}
     {#if current === "scenarios"}
@@ -98,13 +105,19 @@
         </article>
       </div>
     {:else}
-      <div class="model">
-        <p>Tren como partícula (como el anexo) o, con más de un carro, como tren articulado: carros rígidos sobre la vía, cada uno con su peso, su normal y su fuerza g; los criterios miran el peor carro. Vía rígida en un plano vertical, gravedad uniforme, rodadura f = μ·|N| y aire ½·ρ·C_dA·v².</p>
-        <p>Ecuaciones: m·dv/dt = −m·g·sin θ − f − F_aire − F_freno − F_ajuste + F_lanzador + F_resorte y N = m·(g·cos θ + κ·v²). Se integran con Runge–Kutta 4 en pasos ≤ 1 ms, localizando con bisección los puntos de retorno, la entrada al frenado y los bordes de los lanzadores y los frenos de ajuste. Si la fricción detiene al tren dentro de un paso, ese tramo se resuelve en forma cerrada.</p>
-        <p>Lanzador LSM: F = min(m·a_máx, P/v). Frenos de ajuste por corrientes parásitas: F = −c·v (c por carro con el tren articulado). Subida por cadena con ángulo, eficiencia y rapidez de la cadena: no forma parte del recorrido (t = 0 en A), pero da la potencia del motor. Balance: E_m + E_disipada = E₀ + W_lanzadores (+ W_cadena con el tren articulado, mientras quedan carros en la subida).</p>
-        <p>Loop en lágrima definido por su altura h_L y el radio R en la cima (R_B = h_L − R en la base). Colina definida por h_c y el radio de la cresta ρ_c. La masa no cambia la rapidez ni las cargas en g: solo escala fuerzas y energías.</p>
-        <p>Optimizar (desde el dictamen): mejora un objetivo —menor fuerza g máxima, mayor margen, menor H o menor largo— cambiando solo los valores elegidos, con búsqueda por coordenadas y sección áurea; cada resultado se verifica con la simulación completa y dice qué lo limita.</p>
-        <p>Validación: pruebas automáticas con soluciones cerradas (plano inclinado, energía, frenado con y sin aire, velocidad terminal, lanzador, frenos de ajuste, resorte, loop, cresta, Tabla 5 del anexo) y una prueba de equivalencia con el modelo anterior. El CSV del script headless permite auditar cada estado.</p>
+      <div class="criteria model">
+        {#each MODEL_CARDS as card (card.id)}
+          {@const Icon = MODEL_ICONS[card.id]}
+          <article class:tall={card.id === "forces"}>
+            <Icon size={18} />
+            <h4>{card.title}</h4>
+            <p><RichText text={rich(card.text)} /></p>
+            <div class="formula">
+              {#each formulas(card.formula) as formula, index (index)}<span><RichText text={formula} /></span>{/each}
+            </div>
+            {#if card.id === "forces"}<ForceDiagram />{/if}
+          </article>
+        {/each}
       </div>
     {/if}
       {/snippet}
@@ -113,21 +126,6 @@
 </Dialog>
 
 <style>
-  .tour-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--primary-soft);
-    color: var(--primary-strong);
-    font-size: var(--text-12);
-    font-weight: var(--weight-bold);
-  }
-
   .guide-body {
     padding: var(--space-4) var(--space-6) var(--space-6);
   }
@@ -231,17 +229,34 @@
     color: var(--text);
   }
 
-  .criteria p,
-  .model p {
+  .criteria p {
     margin: 0;
     font-size: 12.5px;
     line-height: 1.6;
     color: var(--text-soft);
   }
 
-  .model {
-    display: grid;
-    gap: 10px;
+  /* El modelo usa la misma tarjeta, con el contenido arriba aunque la vecina sea más alta. */
+  .model article {
+    align-content: start;
+  }
+
+  /* «Fuerzas» lleva el diagrama: ocupa dos filas, al lado de «El tren» y de la ecuación. */
+  .model article.tall {
+    grid-row: span 2;
+  }
+
+  .formula {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--text-13);
+    line-height: 1.5;
   }
 
   @media (max-width: 700px) {

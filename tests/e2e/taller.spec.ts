@@ -1986,6 +1986,22 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("dialog", { name: "Créditos" })).toBeVisible();
   });
 
+  test("la Guía: Modelo en tarjetas con el diagrama de fuerzas, sin el cartel del recorrido", async ({ page }) => {
+    await openWorkshop(page);
+
+    await openHelp(page, "Guía");
+    const guide = page.getByRole("dialog", { name: "Guía" });
+    await expect(guide).toBeVisible();
+    await expect(guide).not.toContainText("¿Primera vez?");
+
+    await guide.getByRole("tab", { name: "Modelo" }).click();
+    await expect(guide.locator("article")).toHaveCount(9);
+    const diagram = guide.getByRole("img", { name: /peso/ });
+    await expect(diagram).toBeVisible();
+    const name = (await diagram.getAttribute("aria-label")) ?? "";
+    for (const force of ["peso", "normal", "rodadura", "aire"]) expect(name).toContain(force);
+  });
+
   test("el (?) es redondo, del alto del zoom y separado de él", async ({ page }) => {
     await openWorkshop(page);
 
