@@ -17,6 +17,7 @@
   import RulesPanel from "../components/workshop/RulesPanel.svelte";
   import TelemetryDrawer from "../components/workshop/TelemetryDrawer.svelte";
   import { DEFAULT_CHART_VIEW, type ChartView } from "../ui/charts/chart-spec.js";
+  import { chartsOpenByDefault } from "../lib/chart-layout";
   import ShortcutsDialog from "../components/workshop/ShortcutsDialog.svelte";
   import VerdictPanel from "../components/lab/VerdictPanel.svelte";
   import LoadError from "../components/LoadError.svelte";
@@ -51,8 +52,6 @@
 
   let { passengers: initialPassengers, active = true, onHome, onCredits }: Props = $props();
 
-  /** Ancho a partir del cual la telemetría arranca abierta (px). */
-  const WIDE_LAYOUT_MIN_PX = 701;
 
   // Se entra al trazado del anexo con los valores del anexo.
   const session = new DesignSession(
@@ -66,7 +65,8 @@
   let selectedElement = $state<number | null>(null);
   /** Alto con el que la hoja del panel tapa el lienzo en el teléfono. */
   let sheetHeight = $state(0);
-  let telemetryOpen = $state(typeof window === "undefined" || window.matchMedia(`(min-width: ${WIDE_LAYOUT_MIN_PX}px)`).matches);
+  // Las gráficas arrancan abiertas en una ventana ancha y alta; en el teléfono o en una ventana baja, cerradas.
+  let telemetryOpen = $state(typeof window === "undefined" || chartsOpenByDefault(window.innerWidth, window.innerHeight));
   /** Problema abierto sobre la pista, corrección en vista previa y aviso al terminar rechazado. */
   let openIssue = $state<number | null>(null);
   /** De dónde se abrió el problema: desde el Dictamen, el panel ofrece «‹ Dictamen». */

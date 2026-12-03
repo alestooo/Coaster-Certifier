@@ -2,7 +2,7 @@
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
 
 /** El almacenamiento del navegador, o null si no hay (o está bloqueado, como en algunos modos privados). */
-export function browserStorage(): KeyValueStorage | null {
+export function browserStorage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
   } catch {

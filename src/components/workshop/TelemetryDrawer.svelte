@@ -7,7 +7,7 @@
   import Segmented from "../ui/Segmented.svelte";
   import ChartBoard from "./ChartBoard.svelte";
   import { workshopParts } from "../../lib/workshop-parts";
-  import { TELEMETRY_HEIGHT_PX, telemetryHeightLimits, loadTelemetryHeight, saveTelemetryHeight } from "../../lib/chart-layout";
+  import { telemetryHeightLimits, defaultTelemetryHeight, loadTelemetryHeight, saveTelemetryHeight, forgetTelemetryHeight } from "../../lib/chart-layout";
   import { clampSize } from "../../lib/ui/resize";
   import { browserStorage } from "../../lib/browser-storage";
   // Solo las especificaciones: Chart.js viaja con ChartCard, que se precarga en reposo o al abrir las gráficas.
@@ -43,15 +43,19 @@
     { value: "distance" as const, label: "Posición" }
   ];
 
-  /** Alto que eligió la persona (se recuerda); el que se ve nunca sale de los límites de la ventana. */
-  let chosenHeight = $state(loadTelemetryHeight(browserStorage()) ?? TELEMETRY_HEIGHT_PX.default);
+  /**
+   * Alto que eligió la persona (se recuerda), o null: el de por defecto para
+   * esta ventana. El que se ve nunca sale de los límites de la ventana.
+   */
+  let chosenHeight = $state(loadTelemetryHeight(browserStorage()));
   let windowHeight = $state(typeof window === "undefined" ? 0 : window.innerHeight);
   let heightLimits = $derived(telemetryHeightLimits(windowHeight));
-  let bodyHeight = $derived(clampSize(chosenHeight, heightLimits));
+  let bodyHeight = $derived(clampSize(chosenHeight ?? defaultTelemetryHeight(windowHeight), heightLimits));
 
+  /** Vuelve al alto por defecto, que sigue a la ventana: se olvida el elegido. */
   function resetHeight() {
-    chosenHeight = TELEMETRY_HEIGHT_PX.default;
-    saveTelemetryHeight(browserStorage(), chosenHeight);
+    chosenHeight = null;
+    forgetTelemetryHeight(browserStorage());
   }
 
   let specs = $derived(chartSpecs(chartView));

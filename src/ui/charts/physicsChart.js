@@ -329,9 +329,15 @@ export function updatePhysicsChart(chart, history, options) {
   }));
 
   const values = chart.data.datasets.flatMap(dataset => dataset.data.map(point => point.y));
-  const range = yAxisRange(definition.id, options.config, values);
+  const range = yAxisRange(definition.rangeKind ?? definition.id, options.config, values);
   const scales = chart.options.scales;
 
+  if (scales?.x) {
+    // Con parsing: false Chart.js toma el rango de X del primer y el último punto; una X que va y vuelve necesita el de todos.
+    const xs = chart.data.datasets.flatMap(dataset => dataset.data.map(point => point.x)).filter(Number.isFinite);
+    scales.x.suggestedMin = xs.length ? xs.reduce((low, value) => Math.min(low, value), Infinity) : undefined;
+    scales.x.suggestedMax = xs.length ? xs.reduce((high, value) => Math.max(high, value), -Infinity) : undefined;
+  }
   if (scales?.x?.title) scales.x.title.text = axisTitle(x.id);
   // Con parsing: false Chart.js da los datos por ordenados en x y busca el punto por bisección; una x que va y vuelve necesita buscar en las dos direcciones.
   if (chart.options.interaction) chart.options.interaction.axis = trackAxis ? "x" : "xy";

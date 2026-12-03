@@ -386,7 +386,7 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
    - **Ocho tarjetas en filas parejas:** rapidez, energías, energía disipada, fuerza normal, aceleraciones, fuerza g, energía elástica del frenado y una **personalizada**. Van en cuatro columnas en un panel ancho, en dos en uno mediano y en una en el teléfono. Cada una muestra el recorrido auditado completo desde que se abre el diseño: lo recorrido sólido, lo que falta tenue y una línea en el cabezal, con marcadores A–F, tramos e incumplimientos.
    - **Personalizada:** cualquier magnitud contra cualquier otra (13: tiempo, posición sobre la vía, posición horizontal, altura, rapidez, aceleraciones tangencial y normal, fuerza g, fuerza normal y las cuatro energías). Con tiempo o posición en X lleva las mismas marcas; con otra magnitud, el cabezal es un punto sobre la curva.
    - **Ampliar:** cada tarjeta se ve sola en todo el panel; «Volver» o Esc regresan a la grilla con el foco donde estaba.
-   - **Alto ajustable:** se arrastra el borde de arriba del panel, o se usan ↑ y ↓ con el borde enfocado (Shift: pasos más grandes). Va de 200 px al 65 % de la ventana, se recuerda en el navegador, y un doble clic o Enter vuelven a 360 px.
+   - **Alto ajustable:** se arrastra el borde de arriba del panel, o se usan ↑ y ↓ con el borde enfocado (Shift: pasos más grandes). Va de 200 px al 65 % de la ventana, siempre dejándole al lienzo al menos 200 px. Se recuerda en el navegador, y un doble clic o Enter vuelven al alto por defecto: 360 px, o el 40 % de una ventana baja. En una ventana de menos de 600 px de alto, el panel arranca cerrado.
    - **Descargas:** cada tarjeta se descarga en PNG a 1600 × 900, y «Descargar todas (ZIP)» trae las ocho como se ven en el panel (su eje y la personalizada elegida). Mientras se audita, las descargas esperan el dictamen.
 
    ![Panel de gráficas a 1440 × 900: la fila de estado con «Gráficas», las lecturas en el cabezal a los 11 s, el eje horizontal y «Descargar todas (ZIP)», y las ocho tarjetas en dos filas de cuatro, la última con la rapidez contra la altura](docs/img/graficas.png)
@@ -420,7 +420,7 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
    | | Antes del rediseño | Ahora |
    |---|---|---|
    | JS + CSS que baja el menú | 178,5 KB (todo) | 30,5 KB |
-   | Al entrar al taller (escritorio, con las gráficas y el worker de auditoría) | +10,4 KB (solo el worker) | +202,0 KB |
+   | Al entrar al taller (escritorio, con las gráficas y el worker de auditoría; medido en el bloque 1) | +10,4 KB (solo el worker) | +202,0 KB |
    | Precarga en reposo (informe, guía, pasajeros, correcciones) | — | +22,7 KB |
    | Al abrir el Dictamen (motor del PDF: pdfmake y Roboto) | — | +760,6 KB |
    | Al armar el primer ZIP (fflate) | — | +12,2 KB |

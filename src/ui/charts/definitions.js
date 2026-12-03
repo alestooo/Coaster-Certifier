@@ -43,6 +43,7 @@ import { magnitude } from "./magnitudes.js";
  * @property {(config: SimulationConfig) => {from: number, to: number} | null} band Banda horizontal permitida.
  * @property {boolean} brakeMarker Marca vertical en el inicio del frenado (E).
  * @property {boolean} showLegend Leyenda solo con más de una serie (con una, el título ya la nombra).
+ * @property {string} [rangeKind] Qué rango del eje vertical usa (ver `yAxisRange`); por defecto, el de su `id`.
  */
 
 /**
@@ -237,6 +238,15 @@ export function customChartTitle(yId, xId) {
 
 /** Magnitudes de Y que llevan las referencias de una gráfica fija (sus límites). */
 const REFERENCE_KINDS = Object.freeze({ load: "load", normal: "normal" });
+/** Magnitudes de Y que usan el rango de una gráfica fija: sus límites a la vista, o el cero como piso. */
+const RANGE_KINDS = Object.freeze({
+  ...REFERENCE_KINDS,
+  speed: "speed",
+  kinetic: "energy",
+  gravitational: "energy",
+  mechanical: "energy",
+  dissipated: "dissipated"
+});
 
 /**
  * Definición de la gráfica personalizada: Y contra X, una sola serie. Con
@@ -258,7 +268,8 @@ export function customDefinition(yId, xId) {
     references: fixed ? fixed.references : () => [],
     band: fixed ? fixed.band : () => null,
     brakeMarker: false,
-    showLegend: false
+    showLegend: false,
+    rangeKind: RANGE_KINDS[/** @type {keyof typeof RANGE_KINDS} */ (y.id)] ?? "custom"
   };
 }
 

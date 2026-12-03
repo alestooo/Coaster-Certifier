@@ -314,7 +314,9 @@ function drawHeadPoint(chart, ctx) {
   if (head === undefined || !("point" in head) || !chart.scales.x || !chart.scales.y) return;
   const x = chart.scales.x.getPixelForValue(head.point.x);
   const y = chart.scales.y.getPixelForValue(head.point.y);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const { chartArea } = chart;
+  const outside = x < chartArea.left - 1 || x > chartArea.right + 1 || y < chartArea.top - 1 || y > chartArea.bottom + 1;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || outside) return;
 
   const scale = scaleOf(chart);
   ctx.save();

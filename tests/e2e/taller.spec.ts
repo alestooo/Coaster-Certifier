@@ -3011,6 +3011,7 @@ test.describe("Panel de gráficas", () => {
     await openCharts(page);
 
     expect(await chartsHeight(page)).toBeLessThanOrEqual(585 + 1);
+    expect((await page.locator(".stage canvas").boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(200);
 
     const at = await center(page.getByRole("separator", { name: "Alto de las gráficas" }));
     await page.mouse.move(at.x, at.y);
@@ -3018,6 +3019,23 @@ test.describe("Panel de gráficas", () => {
     await page.mouse.move(at.x, at.y + 1000, { steps: 5 });
     await page.mouse.up();
     expect(await chartsHeight(page)).toBeGreaterThanOrEqual(200 - 1);
+  });
+
+  test("en una laptop de 1366 × 650 el panel abre más bajo y el lienzo conserva su lugar", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openWorkshop(page);
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(chartCards(page)).toHaveCount(8);
+
+    await expect.poll(async () => Math.abs((await chartsHeight(page)) - 260)).toBeLessThanOrEqual(2);
+    expect((await page.locator(".stage canvas").boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(280);
+  });
+
+  test("en una ventana baja el panel de gráficas arranca cerrado", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 390 });
+    await openWorkshop(page);
+
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "false");
   });
 
   test("el borde no desplaza la página con el dedo", async ({ page }) => {
