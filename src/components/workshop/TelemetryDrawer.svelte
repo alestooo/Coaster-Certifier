@@ -92,7 +92,7 @@
 
 <svelte:window bind:innerHeight={windowHeight} />
 
-<section class="telemetry" aria-label="Gráficas y lecturas">
+<section class="telemetry" aria-label="Gráficas y lecturas" data-tour="charts">
   {#if open}
     <ResizeHandle
       label="Alto de las gráficas"

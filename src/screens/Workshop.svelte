@@ -672,7 +672,7 @@
 
 <!-- La guía y el informe viajan aparte (ver lib/workshop-parts). -->
 {#if touring}
-  <Tour onClose={closeTour} />
+  <Tour onClose={closeTour} onStep={() => Promise.resolve()} />
 {/if}
 
 {#if guideModule.promise}

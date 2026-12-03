@@ -20,4 +20,4 @@
   ]);
 </script>
 
-<ActionMenu label="Ayuda" icon={CircleHelp} {items} appearance="round" side="above" align="end" />
+<ActionMenu label="Ayuda" icon={CircleHelp} {items} appearance="round" side="above" align="end" tour="help" />

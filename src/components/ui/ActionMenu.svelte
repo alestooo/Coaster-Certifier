@@ -27,9 +27,11 @@
     appearance?: "button" | "round";
     side?: PopoverSide;
     align?: PopoverAlign;
+    /** Destino del recorrido guiado (`data-tour` del botón). */
+    tour?: string;
   }
 
-  let { label, icon: Icon, items, variant = "secondary", appearance = "button", side = "below", align = "start" }: Props = $props();
+  let { label, icon: Icon, items, variant = "secondary", appearance = "button", side = "below", align = "start", tour }: Props = $props();
 
   const uid = $props.id();
   const menuId = `${uid}-menu`;
@@ -98,6 +100,7 @@
   bind:this={trigger}
   type="button"
   class="trigger {variant} {appearance}"
+  data-tour={tour}
   class:toggle-button={appearance === "round"}
   aria-haspopup="menu"
   aria-expanded={open}

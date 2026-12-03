@@ -1,63 +1,99 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
+  import { X } from "lucide-svelte";
   import Button from "../ui/Button.svelte";
-  import { TOUR_STEPS, cardPlacement, type Rect } from "../../lib/tour";
+  import IconButton from "../ui/IconButton.svelte";
+  import { TOUR_STEPS, placeCard, type Rect, type TourStep } from "../../lib/tour";
 
   /**
-   * Recorrido guiado: oscurece la pantalla, resalta la parte de la que habla
-   * cada paso y muestra una tarjeta con Saltar, Atrás y Siguiente. Esc lo
-   * cierra; las flechas avanzan y retroceden. Mientras está abierto, la
-   * aplicación no recibe clics ni atajos.
+   * Recorrido guiado: cada paso le pide al taller que arme su escena
+   * (`onStep`), y recién entonces mide lo que resalta. Oscurece la pantalla
+   * con un hueco por destino y muestra una tarjeta con «Paso n de N», la X,
+   * Atrás y Siguiente. Esc lo cierra; las flechas avanzan y retroceden; el
+   * foco queda en la tarjeta. Mientras está abierto, la aplicación no recibe
+   * clics ni atajos.
    */
   interface Props {
-    /** Se terminó o se saltó (en los dos casos ya se vio). */
+    /** Se terminó o se cerró (en los dos casos ya se vio). */
     onClose: () => void;
+    /** Arma la escena del paso; el recorrido la espera antes de medir. */
+    onStep: (step: TourStep) => Promise<void>;
   }
 
-  let { onClose }: Props = $props();
+  let { onClose, onStep }: Props = $props();
 
+  const uid = $props.id();
   /** Aire alrededor de lo resaltado (px). */
   const SPOT_PADDING_PX = 6;
   /** Tamaño de la tarjeta antes de medirla (px). */
-  const CARD_FALLBACK = { width: 340, height: 190 };
+  const CARD_FALLBACK = { width: 360, height: 190 };
+  /** Lo resaltado puede seguir moviéndose un rato (un panel que entra): se vuelve a medir hasta entonces. */
+  const SETTLE_MS = 450;
+
+  interface Spot extends Rect {
+    id: string;
+  }
 
   let index = $state(0);
-  let target = $state.raw<Rect | null>(null);
+  let spots = $state.raw<Spot[]>([]);
   let viewport = $state({ width: 0, height: 0 });
   let cardWidth = $state(0);
   let cardHeight = $state(0);
   let card = $state<HTMLElement>();
+  /** El paso cuya escena se está armando: una respuesta vieja no mide ni mueve el foco. */
+  let request = 0;
+  let settleFrame = 0;
 
   let step = $derived(TOUR_STEPS[index]);
   let last = $derived(index === TOUR_STEPS.length - 1);
-  let spot = $derived(
-    target
-      ? {
-          left: Math.max(0, target.left - SPOT_PADDING_PX),
-          top: Math.max(0, target.top - SPOT_PADDING_PX),
-          right: Math.min(viewport.width, target.right + SPOT_PADDING_PX),
-          bottom: Math.min(viewport.height, target.bottom + SPOT_PADDING_PX)
-        }
-      : null
-  );
-  let at = $derived(cardPlacement(spot, cardWidth > 0 ? { width: cardWidth, height: cardHeight } : CARD_FALLBACK, viewport));
+  let at = $derived(placeCard(spots, cardWidth > 0 ? { width: cardWidth, height: cardHeight } : CARD_FALLBACK, viewport));
 
-  /** Mide lo que se resalta en este paso; si no está en pantalla, la tarjeta va al centro. */
-  function measure() {
-    viewport = { width: window.innerWidth, height: window.innerHeight };
-    const element = document.querySelector(`[data-tour="${step.target}"]`);
-    const box = element?.getBoundingClientRect();
-    target = box && box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : null;
+  function padded(id: string, box: DOMRect): Spot {
+    return {
+      id,
+      left: Math.max(0, box.left - SPOT_PADDING_PX),
+      top: Math.max(0, box.top - SPOT_PADDING_PX),
+      right: Math.min(viewport.width, box.right + SPOT_PADDING_PX),
+      bottom: Math.min(viewport.height, box.bottom + SPOT_PADDING_PX)
+    };
   }
 
-  // Cada paso: medir y llevar el foco a «Siguiente».
-  $effect(() => {
-    void index;
-    void tick().then(() => {
-      measure();
-      card?.querySelector<HTMLButtonElement>("[data-primary]")?.focus();
+  /** Mide lo que se resalta en este paso; lo que no está en pantalla no tiene hueco (sin ninguno, la tarjeta va al centro). */
+  function measure() {
+    viewport = { width: window.innerWidth, height: window.innerHeight };
+    spots = step.targets.flatMap(target => {
+      const box = document.querySelector(`[data-tour="${target}"]`)?.getBoundingClientRect();
+      return box && box.width > 0 && box.height > 0 ? [padded(target, box)] : [];
     });
+  }
+
+  function settle() {
+    cancelAnimationFrame(settleFrame);
+    const until = performance.now() + SETTLE_MS;
+    const frame = () => {
+      measure();
+      if (performance.now() < until) settleFrame = requestAnimationFrame(frame);
+    };
+    frame();
+  }
+
+  // Cada paso: armar la escena, medir y llevar el foco a «Siguiente».
+  $effect(() => {
+    const current = step;
+    const mine = ++request;
+    void untrack(() => onStep(current))
+      .catch(() => {
+        // Si la escena no se pudo armar, el paso se muestra igual: la tarjeta va donde entre.
+      })
+      .then(tick)
+      .then(() => {
+        if (mine !== request) return;
+        settle();
+        card?.querySelector<HTMLButtonElement>("[data-primary]")?.focus();
+      });
   });
+
+  $effect(() => () => cancelAnimationFrame(settleFrame));
 
   function next() {
     if (last) onClose();
@@ -96,18 +132,20 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="tour" onkeydown={key}>
   <div class="shield" aria-hidden="true"></div>
-  {#if spot}
-    <div
-      class="spot"
-      aria-hidden="true"
-      style:left={`${spot.left}px`}
-      style:top={`${spot.top}px`}
-      style:width={`${spot.right - spot.left}px`}
-      style:height={`${spot.bottom - spot.top}px`}
-    ></div>
-  {:else}
-    <div class="dim" aria-hidden="true"></div>
-  {/if}
+  <svg class="mask" width={viewport.width} height={viewport.height} aria-hidden="true">
+    <defs>
+      <mask id="{uid}-holes">
+        <rect width="100%" height="100%" fill="white" />
+        {#each spots as spot (spot.id)}
+          <rect class="hole" x={spot.left} y={spot.top} width={spot.right - spot.left} height={spot.bottom - spot.top} rx="10" fill="black" />
+        {/each}
+      </mask>
+    </defs>
+    <rect class="dim" width="100%" height="100%" mask="url(#{uid}-holes)" />
+    {#each spots as spot (spot.id)}
+      <rect class="hole ring" x={spot.left} y={spot.top} width={spot.right - spot.left} height={spot.bottom - spot.top} rx="10" />
+    {/each}
+  </svg>
 
   <div
     bind:this={card}
@@ -120,14 +158,16 @@
     bind:offsetWidth={cardWidth}
     bind:offsetHeight={cardHeight}
   >
-    <p class="count">Paso {index + 1} de {TOUR_STEPS.length}</p>
+    <div class="top">
+      <p class="count">Paso {index + 1} de {TOUR_STEPS.length}</p>
+      <IconButton label="Cerrar el recorrido" icon={X} size="sm" onclick={onClose} />
+    </div>
     <h2 id="tour-title">{step.title}</h2>
     <p id="tour-text">{step.text}</p>
-    <div class="dots" aria-hidden="true">
-      {#each TOUR_STEPS as item, position (item.id)}<i class:on={position === index}></i>{/each}
-    </div>
     <div class="actions">
-      <Button variant="ghost" size="sm" onclick={onClose}>Saltar</Button>
+      <div class="dots" aria-hidden="true">
+        {#each TOUR_STEPS as item, position (item.id)}<i class:on={position === index}></i>{/each}
+      </div>
       <span class="spacer"></span>
       <Button variant="secondary" size="sm" onclick={back} disabled={index === 0}>Atrás</Button>
       <Button variant="primary" size="sm" onclick={next} data-primary>{last ? "Empezar a diseñar" : "Siguiente"}</Button>
@@ -148,24 +188,28 @@
     inset: 0;
   }
 
-  .spot {
+  .mask {
     position: absolute;
-    border-radius: var(--radius-md);
-    box-shadow:
-      0 0 0 3px var(--primary),
-      0 0 0 100vmax rgb(24 14 44 / 55%);
+    inset: 0;
     pointer-events: none;
-    transition:
-      left 0.25s ease,
-      top 0.25s ease,
-      width 0.25s ease,
-      height 0.25s ease;
   }
 
   .dim {
-    position: absolute;
-    inset: 0;
-    background: rgb(24 14 44 / 55%);
+    fill: rgb(24 14 44 / 55%);
+  }
+
+  .ring {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 3;
+  }
+
+  .hole {
+    transition:
+      x 0.25s ease,
+      y 0.25s ease,
+      width 0.25s ease,
+      height 0.25s ease;
   }
 
   .card {
@@ -174,12 +218,20 @@
     left: 0;
     display: grid;
     gap: var(--space-2);
-    width: min(340px, calc(100vw - 24px));
+    width: min(360px, calc(100vw - 24px));
     padding: var(--space-4);
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--shadow-lg);
     transition: translate 0.25s ease;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
   }
 
   .count {
@@ -207,7 +259,8 @@
 
   .dots {
     display: flex;
-    gap: 5px;
+    flex: none;
+    gap: 4px;
   }
 
   .dots i {
@@ -235,7 +288,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .spot,
+    .hole,
     .card {
       transition: none;
     }

@@ -1973,7 +1973,7 @@ test.describe("Taller de diseño", () => {
     await page.keyboard.press("Escape");
 
     await openHelp(page, "Recorrido guiado");
-    await expect(page.getByRole("dialog", { name: "La pista" })).toContainText("Paso 1 de 7");
+    await expect(page.getByRole("dialog", { name: "La pista" })).toContainText("Paso 1 de 10");
     await page.keyboard.press("Escape");
 
     await openHelp(page, "Atajos de teclado");
@@ -2047,6 +2047,32 @@ test.describe("Taller de diseño", () => {
     const box = await page.getByRole("dialog", { name: "Créditos" }).boundingBox();
     expect(box?.x).toBe(0);
     expect(box?.width).toBe(390);
+  });
+
+  test("la tarjeta del recorrido: Paso n de N, X para cerrar, puntos, Atrás y Siguiente, sin Saltar", async ({ page }) => {
+    await openWorkshop(page);
+    await openHelp(page, "Recorrido guiado");
+
+    const first = page.getByRole("dialog", { name: "La pista" });
+    await expect(first).toContainText("Paso 1 de 10");
+    await expect(first.getByRole("button", { name: "Saltar" })).toHaveCount(0);
+    await expect(first.locator(".dots i")).toHaveCount(10);
+    await expect(first.getByRole("button", { name: "Atrás" })).toBeDisabled();
+    await expect(first.getByRole("button", { name: "Siguiente" })).toBeFocused();
+
+    await page.keyboard.press("ArrowRight");
+    const second = page.getByRole("dialog", { name: "Editar" });
+    await expect(second).toContainText("Paso 2 de 10");
+
+    // El foco queda en la tarjeta: la X, Atrás y Siguiente, y vuelta a empezar.
+    await expect(second.getByRole("button", { name: "Siguiente" })).toBeFocused();
+    for (let press = 0; press < 3; press++) await page.keyboard.press("Tab");
+    await expect(second.getByRole("button", { name: "Siguiente" })).toBeFocused();
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(first).toContainText("Paso 1 de 10");
+    await first.getByRole("button", { name: "Cerrar el recorrido" }).click();
+    await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
   });
 
   test("el (?) es redondo, del alto del zoom y separado de él", async ({ page }) => {
@@ -2812,21 +2838,24 @@ test.describe("Carga bajo demanda", () => {
 test.describe("Primera visita", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("aparece el recorrido guiado: siete pasos que resaltan cada parte, no vuelve a aparecer y la Ayuda lo reabre", async ({ page }) => {
+  test("aparece el recorrido guiado: diez pasos que resaltan cada parte, no vuelve a aparecer y la Ayuda lo reabre", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
 
     const first = page.getByRole("dialog", { name: "La pista" });
     await expect(first).toBeVisible({ timeout: 15_000 });
-    await expect(first).toContainText("Paso 1 de 7");
+    await expect(first).toContainText("Paso 1 de 10");
     await expect(page.getByText(/Arrastrá los círculos .* tocá un punto para ver sus opciones/)).toHaveCount(0);
 
-    for (let step = 1; step < 7; step++) await page.getByRole("button", { name: "Siguiente" }).click();
-    const last = page.getByRole("dialog", { name: "Pasajeros y carros" });
-    await expect(last).toContainText("Paso 7 de 7");
-    await expect(last).toContainText("(?)");
+    for (let step = 1; step < 10; step++) await page.getByRole("button", { name: "Siguiente" }).click();
+    const last = page.getByRole("dialog", { name: "Ayuda" });
+    await expect(last).toContainText("Paso 10 de 10");
+    await expect(last).toContainText("La guía, este recorrido, los atajos y los créditos están acá.");
+    // Las dos cajas en el mismo instante: la tarjeta se desliza entre pasos.
+    const room = await last.evaluate(card => card.getBoundingClientRect().right - (card.querySelector("[data-primary]")?.getBoundingClientRect().right ?? Infinity));
+    expect(room, "«Empezar a diseñar» entra en la tarjeta").toBeGreaterThanOrEqual(8);
     await page.getByRole("button", { name: "Empezar a diseñar" }).click();
-    await expect(page.getByRole("dialog", { name: "Pasajeros y carros" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Ayuda" })).toHaveCount(0);
 
     // Ya se vio: al volver no aparece.
     await page.reload();

@@ -6,57 +6,89 @@
 
 import { browserStorage, type KeyValueStorage } from "./browser-storage";
 
-export interface TourStep {
-  id: string;
-  /** Valor de `data-tour` del elemento que se resalta. */
-  target: string;
-  title: string;
-  text: string;
+/** Paneles laterales que un paso puede abrir. */
+export type TourPanel = "verdict" | "optimize" | "estimate" | "passengers";
+
+/**
+ * Lo que un paso arma antes de resaltar. Lo que no nombra queda como en la
+ * escena limpia: sin panel ni selección, la Vista cerrada y las gráficas como
+ * estaban antes del recorrido.
+ */
+export interface TourScene {
+  panel?: TourPanel;
+  /** Elegir un punto de la pista: se ven su menú y su panel. */
+  selectPoint?: boolean;
+  /** Abrir el panel Vista. */
+  view?: boolean;
+  /** Abrir el panel de gráficas. */
+  charts?: boolean;
 }
 
+export interface TourStep {
+  id: string;
+  /** Valores de `data-tour` de lo que se resalta (cada uno con su hueco). */
+  targets: readonly string[];
+  title: string;
+  text: string;
+  scene: TourScene;
+}
+
+const step = (id: string, targets: readonly string[], title: string, text: string, scene: TourScene = {}): TourStep =>
+  Object.freeze({ id, targets: Object.freeze([...targets]), title, text, scene: Object.freeze({ ...scene }) });
+
 export const TOUR_STEPS: readonly TourStep[] = Object.freeze([
-  {
-    id: "pista",
-    target: "track",
-    title: "La pista",
-    text: "Arrastrá los círculos para cambiar la forma, a escala real. A es la cima de la subida; E y F, la zona de frenado. Cada punto tiene su letra o su número (P2…), y «Vista» explica qué es cada uno."
-  },
-  {
-    id: "puntos",
-    target: "track",
-    title: "Agregar y quitar",
-    text: "Doble clic en la vía agrega un punto. Tocá un punto para abrir su menú: agregar a su lado un punto, una colina, un lanzador o frenos de ajuste, poner un loop o borrarlo. Ctrl+Z deshace."
-  },
-  {
-    id: "reproducir",
-    target: "playback",
-    title: "Reproducir y medir",
-    text: "Reproducí el recorrido desde A, a la velocidad que quieras. Abajo, las gráficas muestran la rapidez, la fuerza g y la energía en cada instante."
-  },
-  {
-    id: "dictamen",
-    target: "verdict",
-    title: "Dictamen en vivo",
-    text: "Cada cambio se simula al instante: aprobado o rechazado. Si algo falla, un pin sobre la pista dice dónde y ofrece correcciones verificadas, y el informe se descarga desde acá."
-  },
-  {
-    id: "optimizar",
-    target: "verdict",
-    title: "Optimizar",
-    text: "Desde el dictamen, «Optimizar» busca la menor fuerza g, el mayor margen, la menor altura o el menor largo cambiando solo los valores que elijas, y dice qué limita la mejora."
-  },
-  {
-    id: "estimacion",
-    target: "estimate",
-    title: "Estimación",
-    text: "Tiempos de la vuelta, pasajeros por hora, energía de la subida y del frenado, y la estructura: columnas, altura y huella."
-  },
-  {
-    id: "pasajeros",
-    target: "passengers",
-    title: "Pasajeros y carros",
-    text: "Elegí los pasajeros y cuántos carros lleva el tren: cada carro siente su propia fuerza g. Este recorrido se vuelve a abrir desde el botón (?) de la pista."
-  }
+  step("pista", ["track"], "La pista", "Arrastrá los puntos para cambiar la forma, a escala real. A es la cima de la subida; E y F, la zona de frenado."),
+  step(
+    "editar",
+    ["element-menu", "side-panel"],
+    "Editar",
+    "Tocá un punto: al lado aparece su menú (agregar un punto, una colina, un lanzador o frenos, poner un loop, borrar) y en el panel, sus valores. Doble clic en la vía agrega un punto.",
+    { selectPoint: true }
+  ),
+  step("reproducir", ["playback"], "Reproducir", "Reproducí el recorrido desde cualquier instante y a la velocidad que quieras. El espacio pausa y sigue."),
+  step(
+    "vista",
+    ["view"],
+    "Vista",
+    "Prendé o apagá lo que se dibuja sobre la pista: la franja de fuerza g, las flechas de fuerzas, la estela. Al pie, qué es cada letra.",
+    { view: true }
+  ),
+  step(
+    "graficas",
+    ["charts"],
+    "Gráficas",
+    "Ocho gráficas del recorrido con el cabezal de la reproducción. Ampliá una, armá la tuya con dos magnitudes o descargalas.",
+    { charts: true }
+  ),
+  step(
+    "dictamen",
+    ["verdict", "side-panel"],
+    "Dictamen y correcciones",
+    "Cada cambio se simula al instante. Si algo falla, un pin en la pista dice dónde y ofrece correcciones verificadas. El informe se descarga desde acá.",
+    { panel: "verdict" }
+  ),
+  step(
+    "optimizar",
+    ["side-panel"],
+    "Optimizar",
+    "Busca la menor fuerza g, el mayor margen, la menor altura o el menor largo cambiando solo los valores que elijas.",
+    { panel: "optimize" }
+  ),
+  step(
+    "estimacion",
+    ["estimate", "side-panel"],
+    "Estimación",
+    "Tiempos de la vuelta, pasajeros por hora, energía de la subida y del frenado, y la estructura.",
+    { panel: "estimate" }
+  ),
+  step(
+    "pasajeros",
+    ["passengers", "side-panel"],
+    "Pasajeros y carros",
+    "Elegí quiénes viajan y cuántos carros lleva el tren: cada carro siente su propia fuerza g.",
+    { panel: "passengers" }
+  ),
+  step("ayuda", ["help"], "Ayuda", "La guía, este recorrido, los atajos y los créditos están acá.")
 ]);
 
 export const TOUR_STORAGE_KEY = "coaster-certifier:recorrido-visto";
@@ -120,4 +152,57 @@ export function cardPlacement(target: Rect | null, card: Size, viewport: Size): 
   // Lo resaltado es casi toda la pantalla: la tarjeta va adentro, sobre su borde de abajo.
   const inside = clamp(target.bottom - CARD_GAP_PX - card.height, VIEWPORT_MARGIN_PX, viewport.height - VIEWPORT_MARGIN_PX - card.height);
   return { x, y: inside };
+}
+
+/** La caja que contiene a todas; sin ninguna, nada. */
+export function unionRect(rects: readonly Rect[]): Rect | null {
+  if (rects.length === 0) return null;
+  return rects.reduce((union, rect) => ({
+    left: Math.min(union.left, rect.left),
+    top: Math.min(union.top, rect.top),
+    right: Math.max(union.right, rect.right),
+    bottom: Math.max(union.bottom, rect.bottom)
+  }));
+}
+
+const overlaps = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Afuera de `target`: debajo, arriba, a la izquierda o a la derecha; si no entra en ningún lado, nada. */
+function outside(target: Rect, card: Size, viewport: Size): { x: number; y: number } | null {
+  const maxX = viewport.width - VIEWPORT_MARGIN_PX - card.width;
+  const maxY = viewport.height - VIEWPORT_MARGIN_PX - card.height;
+  const centerX = clamp((target.left + target.right) / 2 - card.width / 2, VIEWPORT_MARGIN_PX, maxX);
+  const alignedY = clamp(target.top, VIEWPORT_MARGIN_PX, maxY);
+
+  const below = target.bottom + CARD_GAP_PX;
+  if (below <= maxY) return { x: centerX, y: below };
+  const above = target.top - CARD_GAP_PX - card.height;
+  if (above >= VIEWPORT_MARGIN_PX) return { x: centerX, y: above };
+  const left = target.left - CARD_GAP_PX - card.width;
+  if (left >= VIEWPORT_MARGIN_PX) return { x: left, y: alignedY };
+  const right = target.right + CARD_GAP_PX;
+  if (right <= maxX) return { x: right, y: alignedY };
+  return null;
+}
+
+/**
+ * Esquina de la tarjeta con los destinos resaltados (uno o varios). En orden:
+ * - afuera de la unión de todos;
+ * - afuera de cada uno, del último al primero, sin tapar a ninguno (en el
+ *   teléfono, arriba de la hoja);
+ * - como `cardPlacement` con la unión (adentro, abajo y centrada).
+ */
+export function placeCard(targets: readonly Rect[], card: Size, viewport: Size): { x: number; y: number } {
+  const union = unionRect(targets);
+  if (!union) return cardPlacement(null, card, viewport);
+
+  const free = (at: { x: number; y: number }) => {
+    const box = { left: at.x, top: at.y, right: at.x + card.width, bottom: at.y + card.height };
+    return targets.every(target => !overlaps(box, target));
+  };
+  for (const candidate of [union, ...[...targets].reverse()]) {
+    const at = outside(candidate, card, viewport);
+    if (at && free(at)) return at;
+  }
+  return cardPlacement(union, card, viewport);
 }
