@@ -743,6 +743,7 @@
       onSelect={onSelectElement}
       bottomCover={sheetInset ? coveredBottom() : 0}
       {reading}
+      fixedHandles={handles}
     />
   {/if}
 

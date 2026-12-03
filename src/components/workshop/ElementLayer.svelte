@@ -15,7 +15,6 @@
   } from "../../lib/track-edit";
   import { loopHandleLayout, type ScreenPoint } from "../../lib/loop-handle-layout";
   import { menuPlacement, type Box } from "../../lib/toolbar-placement";
-  import { APPROACH_LENGTH } from "../../physics/index.js";
   import { onPointerRelease } from "../../lib/pointer-release";
   import { formatNumber } from "../../ui/format";
   import { letterName } from "../../lib/point-legend";
@@ -25,6 +24,7 @@
   import type { PointReading, PointHandle } from "../../lib/point-readout";
   import type { Camera } from "../../ui/renderer/camera.js";
   import type { SimulationConfig, TrackElement } from "../../lib/types";
+  import type { Handle } from "../../lib/handles";
 
   /**
    * Manijas de los elementos del trazado sobre el lienzo, en cualquier
@@ -46,9 +46,11 @@
     bottomCover?: number;
     /** Lectura de v, g y N de una manija; null cuando no hay dictamen vigente o se está editando. */
     reading?: ((handle: PointHandle) => PointReading) | null;
+    /** Manijas de la otra capa (A, la flecha de v₀ y F), donde se dibujan: el menú tampoco las tapa. */
+    fixedHandles?: readonly Handle[];
   }
 
-  let { camera, handles, config, selected, hidden, onDragState, onTrack, onSelect, bottomCover = 0, reading = null }: Props = $props();
+  let { camera, handles, config, selected, hidden, onDragState, onTrack, onSelect, bottomCover = 0, reading = null, fixedHandles = [] }: Props = $props();
 
   /** Distancia de la lectura a la manija (px): la misma que guarda el menú. */
   const READOUT_CLEARANCE_PX = 16;
@@ -130,13 +132,11 @@
     if (selectedLoop) box.top = Math.min(box.top, camera.toY(anchor.y + selectedLoop.height) - HANDLE_CLEARANCE_PX);
 
     // Las manijas de los demás elementos tampoco se tapan: tienen que poder tocarse con el menú abierto.
-    // A (con su flecha de v₀) y F son de la otra capa de manijas: se agregan por su posición.
+    // A (con su flecha de v₀) y F son de la otra capa de manijas: se agregan donde esa capa las dibuja.
     const around = (at: ScreenPoint, reach = HANDLE_CLEARANCE_PX) => ({ left: at.x - reach, right: at.x + reach, top: at.y - reach, bottom: at.y + reach });
-    const end = config.track[config.track.length - 1];
     const obstacles = [
       ...shown.filter(item => item.index !== selected).map(item => around(screenOf(item))),
-      around({ x: camera.toX(0), y: camera.toY(config.initialHeight) }, START_CLEARANCE_PX),
-      ...(end?.type === "end" ? [around({ x: camera.toX(end.x + APPROACH_LENGTH + config.brakingLength), y: camera.toY(0) })] : [])
+      ...fixedHandles.map(item => around({ x: camera.toX(item.x), y: camera.toY(item.y) }, item.id === "start" ? START_CLEARANCE_PX : HANDLE_CLEARANCE_PX))
     ];
 
     // En el teléfono, la hoja del panel tapa la parte de abajo del lienzo: el menú va en lo que se ve.

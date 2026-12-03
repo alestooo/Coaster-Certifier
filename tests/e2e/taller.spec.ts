@@ -120,6 +120,31 @@ async function applyFirstCorrection(page: Page) {
 }
 
 /** Un aviso de la región «Avisos», por su texto. */
+/** El botón que abre y cierra el panel de gráficas. */
+const chartsToggle = (page: Page) => page.getByRole("button", { name: "Gráficas de telemetría" });
+/** Las tarjetas del panel de gráficas, en orden. */
+const chartCards = (page: Page) => page.locator(".telemetry [data-chart]");
+const chartCard = (page: Page, name: string) => page.locator(".telemetry").getByRole("group", { name, exact: true });
+
+async function openCharts(page: Page) {
+  if ((await chartsToggle(page).getAttribute("aria-expanded")) !== "true") await chartsToggle(page).click();
+  await expect(chartCards(page)).toHaveCount(8);
+}
+
+/** Elige una magnitud en un eje de la gráfica personalizada. */
+async function chooseAxis(page: Page, axis: "Eje Y" | "Eje X", name: string) {
+  await page.getByRole("button", { name: new RegExp(`^${axis}:`) }).click();
+  await page.getByRole("listbox", { name: axis }).getByRole("option", { name: new RegExp(`^${name}`) }).click();
+  await expect(page.getByRole("button", { name: `${axis}: ${name}` })).toBeVisible();
+}
+
+/** Posiciones (redondeadas) de las tarjetas del panel. */
+const cardOrigins = (page: Page) =>
+  chartCards(page).evaluateAll(cards => cards.map(card => {
+    const box = card.getBoundingClientRect();
+    return { x: Math.round(box.x), y: Math.round(box.y) };
+  }));
+
 const notice = (page: Page, text: string) => page.getByRole("region", { name: "Avisos" }).getByRole("status").filter({ hasText: text });
 
 test.describe("Taller de diseño", () => {
@@ -1515,7 +1540,10 @@ test.describe("Taller de diseño", () => {
 
     const box = await page.locator(".stage canvas").boundingBox();
     if (!box) throw new Error("Lienzo sin caja");
-    await page.mouse.click(box.x + box.width / 2, box.y + 60);
+    // Cielo de verdad: arriba a la izquierda, lejos del menú del punto (que en un lienzo bajo puede ir arriba).
+    const sky = { x: box.x + 40, y: box.y + 40 };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, sky)).toBe("CANVAS");
+    await page.mouse.click(sky.x, sky.y);
 
     await expect(page.getByRole("toolbar", { name: /^Punto/ })).toHaveCount(0);
     await expect(page.getByRole("complementary", { name: /Punto/ })).toHaveCount(0);
@@ -1712,6 +1740,9 @@ test.describe("Taller de diseño", () => {
     test(`el menú del punto es vertical y no tapa las manijas de los demás puntos (${device})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openWorkshop(page);
+      // Con el lienzo de edición entero: con las gráficas y un panel abiertos a 900 px de alto no queda ningún
+      // lugar libre y el menú va donde tapa menos (ver «en un lienzo bajo…» en toolbar-placement.test.js).
+      if ((await chartsToggle(page).getAttribute("aria-expanded")) === "true") await chartsToggle(page).click();
       await chooseInPicker(page, /^Personalizado Hasta/);
       await page.getByRole("button", { name: /^Punto 2:/ }).click();
       await page.getByRole("button", { name: "Agregar loop" }).click();
@@ -1738,6 +1769,23 @@ test.describe("Taller de diseño", () => {
       if (device === "teléfono") await expect(page.locator("aside.side").getByRole("toolbar", { name: "Punto 2" })).toBeVisible();
     });
   }
+
+  test("con las gráficas abiertas y el lienzo bajo, el menú del punto no tapa A ni su flecha, que se dibujan donde empieza la vía", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await openCharts(page);
+    await chooseInPicker(page, /^Personalizado Hasta/);
+    await page.getByRole("button", { name: /^Punto 2:/ }).click();
+    await page.getByRole("button", { name: "Agregar loop" }).click();
+    const menu = page.getByRole("toolbar", { name: "Punto 2" });
+    await expect(menu).toBeVisible();
+    await page.waitForTimeout(300);
+
+    const box = await menu.boundingBox();
+    if (!box) throw new Error("Sin menú");
+    const at = await center(handle(page, /^Cima de la subida A/));
+    expect(at.x > box.x && at.x < box.x + box.width && at.y > box.y && at.y < box.y + box.height, "el menú tapa A").toBe(false);
+  });
 
   test("Personalizado: en el teléfono la mini barra entra completa en el lienzo", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1870,7 +1918,7 @@ test.describe("Taller de diseño", () => {
     });
     await openWorkshop(page);
     await verdict(page).click();
-    await page.getByRole("button", { name: "Descargar" }).click();
+    await page.getByRole("button", { name: "Descargar", exact: true }).click();
     await page.getByRole("menuitem", { name: "Imprimir…" }).click();
 
     await expect(page.locator("body")).toHaveAttribute("data-report-prints", "1", { timeout: 15_000 });
@@ -1881,7 +1929,7 @@ test.describe("Taller de diseño", () => {
   test("«Todo (ZIP)» trae el informe, los datos, el dictamen y las siete gráficas", async ({ page }) => {
     await openWorkshop(page);
     await verdict(page).click();
-    await page.getByRole("button", { name: "Descargar" }).click();
+    await page.getByRole("button", { name: "Descargar", exact: true }).click();
     const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), page.getByRole("menuitem", { name: "Todo (ZIP)" }).click()]);
     expect(download.suggestedFilename()).toMatch(/^coaster-certifier-trazado-del-anexo-.*\.zip$/);
 
@@ -2101,14 +2149,14 @@ test.describe("Taller de diseño", () => {
     await expect(input).toHaveValue("60");
   });
 
-  test("el selector de magnitud de la telemetría se maneja con el teclado y Esc no cambia nada", async ({ page }) => {
+  test("el selector de un eje de la personalizada se maneja con el teclado y Esc no cambia nada", async ({ page }) => {
     await openWorkshop(page);
-    const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });
+    const trigger = page.getByRole("button", { name: /^Eje Y:/ });
     const before = await trigger.getAttribute("aria-label");
 
     await trigger.focus();
     await page.keyboard.press("ArrowDown");
-    const list = page.getByRole("listbox", { name: "Magnitud graficada" });
+    const list = page.getByRole("listbox", { name: "Eje Y" });
     await expect(list).toBeVisible();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Escape");
@@ -2119,13 +2167,13 @@ test.describe("Taller de diseño", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Home");
     await page.keyboard.press("Enter");
-    await expect(trigger).toHaveAttribute("aria-label", /Magnitud graficada: Rapidez/);
+    await expect(trigger).toHaveAttribute("aria-label", "Eje Y: Tiempo");
   });
 
   test("un segundo clic sobre un selector o un menú lo cierra", async ({ page }) => {
     await openWorkshop(page);
-    const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });
-    const list = page.getByRole("listbox", { name: "Magnitud graficada" });
+    const trigger = page.getByRole("button", { name: /^Eje Y:/ });
+    const list = page.getByRole("listbox", { name: "Eje Y" });
 
     await trigger.click();
     await expect(list).toBeVisible();
@@ -2133,8 +2181,8 @@ test.describe("Taller de diseño", () => {
     await expect(list).toBeHidden();
 
     await verdict(page).click();
-    const download = page.getByRole("button", { name: "Descargar" });
-    const menu = page.getByRole("menu", { name: "Descargar" });
+    const download = page.getByRole("button", { name: "Descargar", exact: true });
+    const menu = page.getByRole("menu", { name: "Descargar", exact: true });
     await download.click();
     await expect(menu).toBeVisible();
     await download.click();
@@ -2149,13 +2197,13 @@ test.describe("Taller de diseño", () => {
         return { height: element.getBoundingClientRect().height, fontSize: style.fontSize, fontWeight: style.fontWeight, paddingLeft: style.paddingLeft };
       });
 
-    await page.getByRole("button", { name: /^Magnitud graficada:/ }).click();
-    const option = page.getByRole("listbox", { name: "Magnitud graficada" }).getByRole("option").first();
+    await page.getByRole("button", { name: /^Eje Y:/ }).click();
+    const option = page.getByRole("listbox", { name: "Eje Y" }).getByRole("option").first();
     await expect(option).toBeVisible();
     // El mismo panel anclado que los menús.
-    await expect(page.getByRole("listbox", { name: "Magnitud graficada" })).toHaveClass(/\bpopover-panel\b/);
+    await expect(page.getByRole("listbox", { name: "Eje Y" })).toHaveClass(/\bpopover-panel\b/);
     const selectRow = await rowStyle(option);
-    await expect(page.getByRole("listbox", { name: "Magnitud graficada" }).locator("svg")).toHaveCount(0);
+    await expect(page.getByRole("listbox", { name: "Eje Y" }).locator("svg")).toHaveCount(0);
     const detail = await option.locator(".list-detail").boundingBox();
     const box = await option.boundingBox();
     if (!detail || !box) throw new Error("Fila sin caja");
@@ -2165,10 +2213,10 @@ test.describe("Taller de diseño", () => {
     await page.keyboard.press("Escape");
 
     await verdict(page).click();
-    await page.getByRole("button", { name: "Descargar" }).click();
-    const item = page.getByRole("menu", { name: "Descargar" }).getByRole("menuitem").first();
+    await page.getByRole("button", { name: "Descargar", exact: true }).click();
+    const item = page.getByRole("menu", { name: "Descargar", exact: true }).getByRole("menuitem").first();
     await expect(item).toBeVisible();
-    await expect(page.getByRole("menu", { name: "Descargar" })).toHaveClass(/\bpopover-panel\b/);
+    await expect(page.getByRole("menu", { name: "Descargar", exact: true })).toHaveClass(/\bpopover-panel\b/);
     expect(await rowStyle(item)).toEqual(selectRow);
   });
 
@@ -2253,11 +2301,11 @@ test.describe("Taller de diseño", () => {
     await expectPressedLook(view);
   });
 
-  test("el selector de magnitud, abajo de la pantalla, abre hacia arriba y dentro de la ventana", async ({ page }) => {
+  test("el selector de un eje, abajo de la pantalla, abre hacia arriba y dentro de la ventana", async ({ page }) => {
     await openWorkshop(page);
-    const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });
+    const trigger = page.getByRole("button", { name: /^Eje Y:/ });
     await trigger.click();
-    const list = page.getByRole("listbox", { name: "Magnitud graficada" });
+    const list = page.getByRole("listbox", { name: "Eje Y" });
     await expect(list.getByRole("option").first()).toBeVisible();
 
     const box = await list.boundingBox();
@@ -2269,8 +2317,8 @@ test.describe("Taller de diseño", () => {
 
   test("abierto con el mouse, flecha abajo en un select va a la opción siguiente a la elegida", async ({ page }) => {
     await openWorkshop(page);
-    const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });
-    const listbox = page.getByRole("listbox", { name: "Magnitud graficada" });
+    const trigger = page.getByRole("button", { name: /^Eje Y:/ });
+    const listbox = page.getByRole("listbox", { name: "Eje Y" });
     await trigger.click();
     // El nombre de cada opción, sin su unidad (que va aparte, a la derecha).
     const names = await listbox.getByRole("option").evaluateAll(rows => rows.map(row => row.firstChild?.textContent?.trim() ?? ""));
@@ -2279,14 +2327,14 @@ test.describe("Taller de diseño", () => {
 
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    await expect(trigger).toHaveAccessibleName(`Magnitud graficada: ${next}`);
+    await expect(trigger).toHaveAccessibleName(`Eje Y: ${next}`);
   });
 
   test("abrir «Descargar» con el mouse no resalta ninguna opción; con el teclado, la primera", async ({ page }) => {
     await openWorkshop(page);
     await verdict(page).click();
-    const trigger = page.getByRole("button", { name: "Descargar" });
-    const menu = page.getByRole("menu", { name: "Descargar" });
+    const trigger = page.getByRole("button", { name: "Descargar", exact: true });
+    const menu = page.getByRole("menu", { name: "Descargar", exact: true });
 
     await trigger.click();
     await expect(menu).toBeVisible();
@@ -2513,7 +2561,7 @@ test.describe("Carga bajo demanda", () => {
     await page.route(engine, route => route.abort());
     await openWorkshop(page);
     await verdict(page).click();
-    await page.getByRole("button", { name: "Descargar" }).click();
+    await page.getByRole("button", { name: "Descargar", exact: true }).click();
     await page.getByRole("menuitem", { name: "Informe (PDF)" }).click();
     const alert = page.getByRole("alert").filter({ hasText: "No se pudo generar el PDF" });
     await expect(alert).toBeVisible();
@@ -2567,7 +2615,7 @@ test.describe("Carga bajo demanda", () => {
     await verdict(page).click();
     await expect.poll(() => code.has(CODE_MARKERS.pdf), { timeout: 10_000 }).toBe(true);
     await page.context().setOffline(true);
-    await page.getByRole("button", { name: "Descargar" }).click();
+    await page.getByRole("button", { name: "Descargar", exact: true }).click();
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Informe (PDF)" }).click()]);
     expect(download.suggestedFilename()).toMatch(/\.pdf$/);
   });
@@ -2657,7 +2705,7 @@ test.describe("Carga bajo demanda", () => {
     await expect(page.getByRole("dialog", { name: "Guía" })).toBeVisible();
   });
 
-  test("la grilla de telemetría dibuja las siete gráficas sin errores", async ({ page }) => {
+  test("el panel dibuja las ocho gráficas sin errores", async ({ page }) => {
     const errors: string[] = [];
     page.on("console", message => {
       if (message.type() === "error") errors.push(message.text());
@@ -2666,9 +2714,8 @@ test.describe("Carga bajo demanda", () => {
     await openWorkshop(page);
 
     await page.getByRole("button", { name: "Saltar al final" }).click();
-    await page.getByRole("button", { name: "Todas las gráficas" }).click();
     const canvases = page.locator(".telemetry canvas");
-    await expect(canvases).toHaveCount(7);
+    await expect(canvases).toHaveCount(8);
 
     // Pasar por una gráfica dibuja el tooltip sin errores.
     const box = await canvases.first().boundingBox();
@@ -2679,15 +2726,15 @@ test.describe("Carga bajo demanda", () => {
   });
 
   test("las gráficas descargadas miden 1600 × 900 a cualquier ancho de ventana", async ({ page }) => {
-    for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 900, height: 900 }]) {
       await page.setViewportSize(viewport);
       await openWorkshop(page);
+      await openCharts(page);
       await page.getByRole("button", { name: "Saltar al final" }).click();
-      await page.getByRole("button", { name: "Todas las gráficas" }).click();
 
-      const card = page.locator(".telemetry .chart-card").filter({ hasText: "Fuerza g" });
-      const [download] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Descargar gráfica como PNG" }).click()]);
-      expect(download.suggestedFilename()).toMatch(/\.png$/);
+      const card = chartCard(page, "Fuerza g");
+      const [download] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Descargar PNG" }).click()]);
+      expect(download.suggestedFilename()).toMatch(/^grafica-load-trazado-del-anexo-\d{4}-\d{2}-\d{2}-\d{4}\.png$/);
       const bytes = await readDownload(download);
       expect(pngSize(bytes), `a ${viewport.width} px`).toEqual({ width: 1600, height: 900 });
     }
@@ -2791,5 +2838,82 @@ test.describe("Pantalla táctil", () => {
 
     await card.tap();
     await expect(verdict(page)).toContainText("Aprobado");
+  });
+});
+
+test.describe("Panel de gráficas", () => {
+  test("a 1440 × 900 las ocho gráficas forman dos filas de cuatro, sin desplazar el panel", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await openCharts(page);
+
+    const rows = new Map<number, number>();
+    for (const { y } of await cardOrigins(page)) rows.set(y, (rows.get(y) ?? 0) + 1);
+    expect([...rows.values()]).toEqual([4, 4]);
+    expect(await page.locator("#telemetry-body").evaluate(body => body.scrollHeight <= body.clientHeight + 1)).toBe(true);
+  });
+
+  test("a 900 de ancho hay dos columnas; en el teléfono, una", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 900 });
+    await openWorkshop(page);
+    await openCharts(page);
+    expect(new Set((await cardOrigins(page)).map(origin => origin.x)).size).toBe(2);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await openCharts(page);
+    expect(new Set((await cardOrigins(page)).map(origin => origin.x)).size).toBe(1);
+  });
+
+  test("la personalizada grafica la magnitud elegida contra la elegida, sin errores al pasar el puntero", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", error => errors.push(error.message));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await openCharts(page);
+    await expect(chartCard(page, "Personalizada: Altura vs. tiempo")).toBeVisible();
+
+    await chooseAxis(page, "Eje Y", "Rapidez");
+    await chooseAxis(page, "Eje X", "Altura");
+
+    const card = chartCard(page, "Personalizada: Rapidez vs. altura");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("img")).toHaveAccessibleName(/^Rapidez vs\. altura/);
+    const box = await card.locator("canvas").boundingBox();
+    if (!box) throw new Error("Gráfica sin caja");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+    await page.getByRole("slider", { name: "Línea de tiempo del recorrido" }).fill("10");
+    await page.waitForTimeout(300);
+    expect(errors).toEqual([]);
+  });
+
+  test("mientras se audita, «Descargar PNG» queda deshabilitado", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText(/Rechazado/);
+    await openCharts(page);
+    const download = chartCard(page, "Fuerza g").getByRole("button", { name: "Descargar PNG" });
+    await expect(download).toBeEnabled();
+
+    // Como en «mientras se audita un diseño nuevo…»: el worker queda ocupado y el anexo que vuelve con Ctrl+Z espera su dictamen.
+    const auditWorker = page.workers().find(worker => /audit/.test(worker.url()));
+    expect(auditWorker).toBeTruthy();
+    const busy = auditWorker!.evaluate(() => {
+      const until = Date.now() + 4000;
+      while (Date.now() < until);
+    });
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Control+z");
+    await expect(verdict(page)).toContainText(/Auditando/);
+    await expect(download).toBeDisabled();
+
+    await busy;
+    await expect(verdict(page)).toContainText("Aprobado");
+    await expect(download).toBeEnabled();
   });
 });

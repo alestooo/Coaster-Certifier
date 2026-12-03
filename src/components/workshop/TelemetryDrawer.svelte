@@ -1,13 +1,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Activity, ChevronDown, ChevronUp, LayoutGrid } from "lucide-svelte";
+  import { Activity, ChevronDown, ChevronUp } from "lucide-svelte";
   import LoadError from "../LoadError.svelte";
-  import Select from "../ui/Select.svelte";
   import Segmented from "../ui/Segmented.svelte";
-  import IconButton from "../ui/IconButton.svelte";
+  import ChartBoard from "./ChartBoard.svelte";
   import { workshopParts } from "../../lib/workshop-parts";
-  // Solo las definiciones: Chart.js viaja con ChartCard, que se precarga en reposo o al abrir la telemetría.
-  import { CHART_KINDS } from "../../ui/charts/definitions.js";
+  import { TELEMETRY_HEIGHT_PX } from "../../lib/chart-layout";
+  // Solo las especificaciones: Chart.js viaja con ChartCard, que se precarga en reposo o al abrir las gráficas.
+  import { chartSpecs, type ChartView } from "../../ui/charts/chart-spec.js";
   import type { Playback } from "../../lib/playback.svelte";
   import type { AuditResult } from "../../lib/live-audit.svelte";
   import type { SimulationConfig, SimulationState, Track } from "../../lib/types";
@@ -22,26 +22,22 @@
     config: SimulationConfig;
     track: Track;
     open: boolean;
+    /** Eje horizontal de las gráficas fijas y magnitudes de la personalizada (también las usan las descargas). */
+    chartView: ChartView;
   }
 
-  let { playback, result, config, track, open = $bindable() }: Props = $props();
+  let { playback, result, config, track, open = $bindable(), chartView = $bindable() }: Props = $props();
 
   const J_PER_KJ = 1000;
-  const CHART_HEIGHT_PX = 150;
   /** Durante la reproducción, las lecturas y el cabezal de las gráficas cambian a lo sumo cada tanto (ms de tiempo real). */
   const TELEMETRY_INTERVAL_MS = 100;
 
-  /** Opciones del selector: el nombre de la magnitud y su unidad como detalle. */
-  const KIND_OPTIONS = CHART_KINDS.map(item => ({ value: item.id, label: item.label, description: item.unit }));
   const AXIS_OPTIONS = [
     { value: "time" as const, label: "Tiempo" },
     { value: "distance" as const, label: "Posición" }
   ];
 
-  let kind = $state("load");
-  let xAxis = $state<"time" | "distance">("time");
-  let expanded = $state(false);
-
+  let specs = $derived(chartSpecs(chartView));
   let initial = $derived(createInitialState(config));
   let history = $derived(result?.history ?? [initial]);
   let events = $derived(result?.final.events ?? []);
@@ -64,8 +60,8 @@
 
   /** El estado en el cabezal o, sin recorrido auditado, el tren parado en A. */
   let sample = $derived(shown ?? initial);
-  /** Cabezal de las gráficas en la unidad del eje (null sin recorrido auditado). */
-  let head = $derived(result && shown ? (xAxis === "time" ? shown.time : shown.distance) : null);
+  /** Estado en el cabezal de las gráficas (null sin recorrido auditado: van enteras y sólidas). */
+  let headState = $derived(result && shown ? shown : null);
 
   const charts = workshopParts.charts;
   $effect(() => {
@@ -90,28 +86,28 @@
 
     {#if open}
       <div class="chart-tools">
-        {#if !expanded}
-          <Select label="Magnitud graficada" value={kind} options={KIND_OPTIONS} onChange={value => (kind = value)} />
-        {/if}
-
-        <Segmented label="Eje horizontal" size="sm" value={xAxis} options={AXIS_OPTIONS} onChange={value => (xAxis = value)} />
-
-        <IconButton label="Todas las gráficas" icon={LayoutGrid} size="sm" variant="secondary" pressed={expanded} onclick={() => (expanded = !expanded)} />
+        <Segmented label="Eje horizontal" size="sm" value={chartView.xAxis} options={AXIS_OPTIONS} onChange={xAxis => (chartView = { ...chartView, xAxis })} />
       </div>
     {/if}
   </header>
 
   {#if open}
-    <div class="body" class:grid={expanded} id="telemetry-body">
+    <div class="body" id="telemetry-body" style:height={`${TELEMETRY_HEIGHT_PX.default}px`}>
       {#await charts.promise}
         <p class="loading">Cargando gráficas…</p>
       {:then module}
-        {#if module && expanded}
-          {#each CHART_KINDS as item (item.id)}
-            <module.default kind={item.id} {xAxis} showMarkers showSections {history} {config} {track} {events} {head} height={CHART_HEIGHT_PX} />
-          {/each}
-        {:else if module}
-          <module.default {kind} {xAxis} showMarkers showSections {history} {config} {track} {events} {head} height={CHART_HEIGHT_PX} showHead={false} />
+        {#if module}
+          <ChartBoard
+            Card={module.default}
+            {specs}
+            {history}
+            {config}
+            {track}
+            {events}
+            {headState}
+            canDownload={result !== null}
+            onCustomChange={custom => (chartView = { ...chartView, custom })}
+          />
         {/if}
       {:catch error}
         <LoadError message="No se pudieron descargar las gráficas." onRetry={() => charts.retry(error)} />
@@ -215,15 +211,10 @@
 
 
 
+  /* Alto fijo: la grilla lo llena y, si sus filas no entran, se desplaza adentro. */
   .body {
-    padding: 0 12px 8px;
-  }
-
-  .body.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-    gap: 12px;
-    max-height: 52dvh;
+    box-sizing: border-box;
+    padding: var(--space-1) 12px 10px;
     overflow: auto;
   }
 
@@ -242,10 +233,6 @@
 
     .chart-tools {
       width: 100%;
-    }
-
-    .chart-tools > :global(.trigger) {
-      flex: 1;
     }
   }
 

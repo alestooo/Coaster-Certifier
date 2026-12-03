@@ -16,6 +16,7 @@
   import { SEATS_PER_CART } from "../game/passengers";
   import RulesPanel from "../components/workshop/RulesPanel.svelte";
   import TelemetryDrawer from "../components/workshop/TelemetryDrawer.svelte";
+  import { DEFAULT_CHART_VIEW, type ChartView } from "../ui/charts/chart-spec.js";
   import ShortcutsDialog from "../components/workshop/ShortcutsDialog.svelte";
   import VerdictPanel from "../components/lab/VerdictPanel.svelte";
   import LoadError from "../components/LoadError.svelte";
@@ -96,6 +97,8 @@
   /** Resultado del optimizador que se previsualiza (solo con su panel abierto). */
   let optimizerGhost = $state.raw<SimulationConfig | null>(null);
   let notices: WorkshopNotices;
+  /** Eje de las gráficas y magnitudes de la personalizada: el panel y las descargas de gráficas los comparten. */
+  let chartView = $state.raw<ChartView>(DEFAULT_CHART_VIEW);
   /** Alto de las gráficas: la hoja del teléfono las tapa antes de tapar el lienzo. */
   let telemetryHeight = $state(0);
   let ping = $state(false);
@@ -528,7 +531,7 @@
   </div>
 
   <div class="telemetry-area" bind:offsetHeight={telemetryHeight}>
-    <TelemetryDrawer {playback} result={playback.ready ? result : null} config={session.config} track={session.track} bind:open={telemetryOpen} />
+    <TelemetryDrawer {playback} result={playback.ready ? result : null} config={session.config} track={session.track} bind:open={telemetryOpen} bind:chartView />
   </div>
 
   {#if panel}

@@ -21,9 +21,13 @@
     value: T;
     options: Option[];
     onChange: (value: T) => void;
+    /** Compacto (`sm`): el alto de un `Button` chico, para encabezados. */
+    size?: "md" | "sm";
+    /** Letra tenue antes del valor («Y», «X»); el nombre accesible sigue siendo `label`. */
+    prefix?: string;
   }
 
-  let { label, value, options, onChange }: Props = $props();
+  let { label, value, options, onChange, size = "md", prefix }: Props = $props();
 
   const uid = $props.id();
   const listId = `${uid}-list`;
@@ -100,7 +104,8 @@
 <button
   bind:this={trigger}
   type="button"
-  class="trigger"
+  class="trigger {size}"
+  title={`${label}: ${current?.label ?? ""}`}
   aria-haspopup="listbox"
   aria-expanded={open}
   aria-controls={listId}
@@ -109,8 +114,9 @@
   onclick={toggleFromClick}
   onkeydown={triggerKey}
 >
+  {#if prefix}<span class="prefix" aria-hidden="true">{prefix}</span>{/if}
   <span class="value">{current?.label ?? ""}</span>
-  <ChevronDown size={15} />
+  <ChevronDown size={size === "sm" ? 14 : 15} />
 </button>
 
 <Popover
@@ -168,7 +174,27 @@
     cursor: pointer;
   }
 
+  .trigger.sm {
+    gap: var(--space-1);
+    height: var(--control-sm);
+    padding: 0 var(--space-1) 0 var(--space-2);
+    font-size: var(--text-12);
+  }
+
+  .trigger :global(svg) {
+    flex: none;
+  }
+
+  .prefix {
+    flex: none;
+    color: var(--muted);
+    font-weight: var(--weight-black);
+  }
+
   .value {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -70,5 +70,22 @@ describe("Dónde va el menú vertical del punto", () => {
 
     expect(obstacles.filter(covers).length).toBeLessThanOrEqual(1);
   });
+
+  test("en un lienzo bajo, si centrado al costado tapa una manija y arriba o abajo no entra, se corre en vertical sobre ese costado", () => {
+    // Medido a 1440 × 900 con el panel de gráficas y un panel lateral abiertos: el lienzo mide 443 px de alto.
+    const low = { width: 1092, height: 443 };
+    const small = { width: 200, height: 211 };
+    const element = box(296, 205, 348, 282);
+    const start = box(143, 165, 203, 225);
+    const neighbour = box(440, 225, 472, 257);
+
+    const at = menuPlacement(element, 266, small, low, [start, neighbour]);
+    const covers = obstacle => obstacle.left < at.x + small.width && at.x < obstacle.right && obstacle.top < at.y + small.height && at.y < obstacle.bottom;
+
+    expect(at).toMatchObject({ side: "right", x: 348 + MENU_GAP_PX });
+    expect([start, neighbour].filter(covers)).toEqual([]);
+    // Lo mínimo: el borde de abajo, justo sobre la manija del vecino.
+    expect(at.y).toBe(225 - 211);
+  });
 });
 

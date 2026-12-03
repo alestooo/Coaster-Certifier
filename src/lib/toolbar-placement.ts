@@ -8,8 +8,10 @@
  * - arriba de la caja;
  * - debajo.
  * Gana el primero que entra en el lienzo sin tapar manijas de otros
- * elementos; si todos tapan alguna, el que tapa menos. A los costados queda
- * centrado en el punto. `x` e `y` son la esquina de arriba a la izquierda.
+ * elementos. A los costados queda centrado en el punto; si ahí tapa alguna
+ * manija y ningún otro lugar está libre (un lienzo bajo), se corre en
+ * vertical sobre ese costado lo mínimo para no taparla. Si todo tapa alguna,
+ * el que tapa menos. `x` e `y` son la esquina de arriba a la izquierda.
  */
 
 export interface Box {
@@ -60,8 +62,19 @@ export function menuPlacement(box: Box, pointY: number, menu: Size, canvas: Size
   };
 
   const fitting = candidates.filter(fits);
+  const clear = fitting.find(at => covered(at) === 0);
+  if (clear) return clear;
+
+  // Al costado, corrido para que el menú termine justo antes de una manija o empiece justo después: el más cerca del centrado.
+  const shifted = fitting
+    .filter(at => at.side === "right" || at.side === "left")
+    .flatMap(at => obstacles.flatMap(obstacle => [obstacle.top - menu.height, obstacle.bottom]).map(y => ({ ...at, y })))
+    .filter(at => fits(at) && covered(at) === 0)
+    .sort((a, b) => Math.abs(a.y - sideY) - Math.abs(b.y - sideY));
+  if (shifted.length) return shifted[0];
+
   if (fitting.length) {
-    // El primero que no tapa nada; si no hay, el que tapa menos (a igual cantidad, el de mayor preferencia).
+    // El que tapa menos (a igual cantidad, el de mayor preferencia).
     return fitting.reduce((best, at) => (covered(at) < covered(best) ? at : best));
   }
 
