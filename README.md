@@ -83,13 +83,13 @@ N       = m·(g·cos θ + κ·v²)                                              
 | Magnitud | Expresión | Función |
 | --- | --- | --- |
 | Fuerza g sobre los pasajeros (factor de carga, g) | `n = N / (m·g) = cos θ + κ·v²/g` | `loadFactor` |
-| Fricción efectiva (rodadura; también aire si C_dA = 0) | `f = μ·|N|`, opuesta al movimiento (estática cuando v = 0) | `frictionMagnitude`, `resistiveForce` |
-| Resistencia del aire | `F = −sign(v)·½·ρ·C_dA·v²` (ρ = 1,2 kg/m³, C_dA = 0 por defecto); con un carro, en la zona de frenado se integra en forma cerrada con `dv/dt = −(a_f + μg + k·v²)` | `airDragForce` |
+| Fricción efectiva (rodadura; también aire si C_d·A = 0) | `f = μ·|N|`, opuesta al movimiento (estática cuando v = 0) | `frictionMagnitude`, `resistiveForce` |
+| Resistencia del aire | `F = −sign(v)·½·ρ·C_d·A·v²` (ρ = 1,2 kg/m³, C_d·A = 0 por defecto); con un carro, en la zona de frenado se integra en forma cerrada con `dv/dt = −(a_f + μg + k·v²)` | `airDragForce` |
 | Frenos en la recta final | desaceleración constante `a_f` entre E y F; `d_det = v_E²/(2·a_f)`, `t_f = v_E/a_f` | `brakingDistance`, `brakingTime` |
 | Resorte de frenado | `F = −k·x`, `E_e = ½·k·x²`; amortiguador opcional `F = −c·v` | `springForce`, `damperForce`, `elasticEnergy` |
 | Lanzador LSM | `F = min(m·a_máx, P/|v|)` hacia adelante dentro de su tramo (m·a_máx en reposo); trabajo ideal sobre plano sin pérdidas: fuerza constante hasta `v₁ = P/(m·a_máx)` y después `v³ = v₁³ + 3·(P/m)·Δs` | `boosterForce`, `boosterWork` |
 | Frenos de ajuste | `F = −c·v` dentro de su tramo (corrientes parásitas; con el tren articulado, c por cada carro que está adentro); en plano sin fricción `v(s) = v₀ − (c/m)·s` (N carros adentro: `N·c/m`) | `calculateForces` |
-| Subida por cadena | no forma parte del recorrido evaluado (t = 0 en A); largo `H/sin α`, tiempo `L/v_c`, potencia del motor `P = (m·g·sin α + μ·m·g·cos α + ½·ρ·C_dA·v_c²)·v_c/η` | `liftMetrics` |
+| Subida por cadena | no forma parte del recorrido evaluado (t = 0 en A); largo `H/sin α`, tiempo `L/v_c`, potencia del motor `P = (m·g·sin α + μ·m·g·cos α + ½·ρ·C_d·A·v_c²)·v_c/η` | `liftMetrics` |
 | Energías | `E_c = ½·m·v²`, `E_p = m·g·y`, `E_m = E_c + E_p + E_e`, `E_m(t) + E_dis(t) = E_m(0) + W_entrada(t)` | `calculateEnergies` |
 | Energía disipada y de entrada | `dE_dis/dt = |f·v| + |F_freno·v| + |F_amort·v| + |F_aire·v| + |F_ajuste·v|`; `dW_entrada/dt = F_lanzador·v`, integradas junto con el movimiento | `step` |
 | Contacto en la cima del loop | `N > 0 ⇔ v_C² > g·R` | `loopTopMinimumSpeed`, `evaluateState` |
@@ -291,7 +291,7 @@ Si la configuración no trae `track`, se traduce de `mapId` con sus parámetros 
 | Independencia de la masa | v(t) idéntica para 500 y 5000 kg; E_dis escala ×10 | 1e-9 |
 | Convergencia | subpaso 1 ms frente a 0,25 ms | 1e-5 relativo en v |
 | Tabla 5 del anexo | loop circular H = 30 m, v₀ = 2 m/s, h_L = 21,5 m ⇒ 6,6 g en la base | 0,1 g |
-| Aire en una pendiente (μ = 0) | `v²(s) = v_t² + (v₀² − v_t²)·e^(−2k·s)`, `v_t² = g·sin θ/k`, `k = ρ·C_dA/(2m)` | 1e-4 relativo |
+| Aire en una pendiente (μ = 0) | `v²(s) = v_t² + (v₀² − v_t²)·e^(−2k·s)`, `v_t² = g·sin θ/k`, `k = ρ·C_d·A/(2m)` | 1e-4 relativo |
 | Aire en un plano (μ = 0) | `v(s) = v₀·e^(−k·s)` | 1e-4 relativo |
 | Frenos de estación con aire | detención en `ln(1 + k·v_E²/a_f)/(2k)` desde E | 1e-4 relativo |
 | Lanzador LSM en un plano | fuerza constante hasta `v₁ = P/(m·a_máx)`, después `v³ = v₁³ + 3·(P/m)·Δs`; `E_m + E_dis − E₀ − W_entrada = 0` | 1e-4 relativo; balance < 1e-3 J por kJ |
@@ -359,13 +359,13 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
      - Al aplicar, un aviso «Corrección aplicada» ofrece «Deshacer» mientras el diseño no cambie; se va solo a los 8 s.
    - **Lectura al pasar el cursor por la vía:** muestra s, t, v, fuerza g y fuerza normal en ese punto.
 
-   **Deshacer / Rehacer** (Ctrl+Z / Ctrl+Shift+Z) agrupa cada gesto en un solo paso. Volver a un diseño ya auditado (deshacer, rehacer o volver a un trazado) muestra su dictamen al instante, sin simular: se recuerdan los últimos 12.
+   **Deshacer / Rehacer** (Ctrl+Z / Ctrl+Shift+Z; ⌘ en Mac, también en sus tooltips) agrupa cada gesto en un solo paso. Volver a un diseño ya auditado (deshacer, rehacer o volver a un trazado) muestra su dictamen al instante, sin simular: se recuerdan los últimos 12.
 3. **Paneles a pedido**, uno a la vez, que se cierran con Esc:
    - *Elemento*: un clic en un punto, un loop, una colina o la recta final, sobre su manija o sobre su tramo de vía. El panel («Loop», «Colina», «Punto N de M», «Recta final») muestra su lectura del dictamen y sus valores (x, altura, h_L y R, o h_c y ρ_c, o la x de E), cada uno con un slider y un campo que acepta coma decimal. La cámara no se mueve, salvo que la hoja del panel tape el elemento (en el teléfono).
-   - *Salida* y *Frenado*: un clic en la caída inicial (o el primer tramo, si es plano) o en la zona de frenado. La cámara encuadra esa parte y el panel muestra H, v₀, μ y el aire (C_dA), con la subida por cadena (ponerla o quitarla, su ángulo, la eficiencia del motor, la rapidez de la cadena y la potencia que pide), o el sistema de frenado.
+   - *Salida* y *Frenado*: un clic en la caída inicial (o el primer tramo, si es plano) o en la zona de frenado. La cámara encuadra esa parte y el panel muestra H, v₀, μ y el aire (C_d·A), con la subida por cadena (ponerla o quitarla, su ángulo, la eficiencia del motor, la rapidez de la cadena y la potencia que pide), o el sistema de frenado.
    - *Lanzador* y *Frenos de ajuste*: x, altura y largo, más la potencia y la aceleración máxima del lanzador, o el coeficiente c de los frenos con la Δv que le quitan al tren. Mientras el tren está adentro, la zona se enciende en el lienzo.
    - *Dictamen*: fuerza g máxima y mínima, rapidez máxima, distancia de frenado, incumplimientos en lenguaje claro (cada uno lleva a su pin), las condiciones de diseño (entre ellas el radio mínimo para carros de 2,8 m, que avisa en qué curva sin rechazar el diseño), «Ver informe de certificación» y un menú «Descargar».
-   - *Reglas y precisión*: contacto con la vía, límites de fuerza g y parámetros numéricos.
+   - *Reglas y precisión*: contacto con la vía (un selector: cada opción dice en su tooltip qué exige), límites de fuerza g y parámetros numéricos.
    - *Estimación*: largo de la vía y de la subida, tiempo de subida, de recorrido y de ciclo, pasajeros por hora, rapidez y fuerza g máximas, segundos de flotación y por encima de 4 g, energía de la subida (kWh) y potencia del motor, energía y potencia pico de frenado, energía de los lanzadores, columnas (cantidad, altura total y la más alta), altura máxima y huella. El tiempo en la estación, los asientos y la separación entre columnas se editan.
    - *Optimizar* (desde el dictamen): se elige un objetivo (menor fuerza g máxima, mayor margen frente a los límites, menor altura H o menor largo) y qué valores se pueden cambiar; por defecto, los del elemento donde ocurre el valor crítico, más H. Con los rangos de la Tabla 2 del anexo (activados por defecto). La búsqueda corre en un Worker con progreso:
      1. **factibilidad**, si el diseño no aprueba: primero la búsqueda de correcciones; si no alcanza, la H que piden las condiciones de energía y, si tampoco, los valores elegidos acercándose a aprobar;
@@ -374,9 +374,9 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
 
      El resultado es la misma tarjeta que las correcciones (con el puntero, el foco o un toque se ve como pista fantasma; con un clic se aplica y el aviso ofrece «Deshacer»), con los cambios, la mejora y **qué la limita**: se simula un paso más de cada valor y se informa el criterio que falla (por ejemplo, «Contacto con la vía (N > 0) en el loop 1, si la altura inicial pasa a 24,65 m»), el equilibrio entre dos puntos o el borde del rango. También se deshace con Ctrl+Z. La masa y la fricción no se optimizan: son del tren y las ruedas, no de la pista.
 
-     La búsqueda es del taller, no del panel: si se cierra el panel, sigue en el Worker y queda guardada. Al volver con el mismo diseño se recuperan el objetivo, los valores y los rangos elegidos; si ya hay un resultado para esas entradas, se ve enseguida y el botón dice «Ya optimizado con estos valores». Cambiar el objetivo, los valores o los rangos permite buscar de nuevo.
+     La búsqueda es del taller, no del panel: si se cierra el panel, sigue en el Worker y queda guardada. Al volver con el mismo diseño se recuperan el objetivo, los valores y los rangos elegidos; si ya hay un resultado para esas entradas, se ve enseguida y el botón dice «Ya optimizado con estos valores» (o «Ya buscado con estos valores», si con ellas no se llegó a un diseño que apruebe). Cambiar el objetivo, los valores o los rangos permite buscar de nuevo.
    - *Tren y pasajeros*:
-     - cantidad de pasajeros (1 a 24, hasta llenar los 6 carros) con «−» y «+», escrita, con «Llenar los N asientos» o tocando un asiento libre; y masa por carrito;
+     - cantidad de pasajeros (1 a 24, hasta llenar los 6 carros) con «−» y «+», escrita, con «Llenar los N asientos» o tocando un asiento libre; y masa por carro;
      - los asientos se ven por carro (4 por carro); los pasajeros que se agregan tienen su propio nombre y apariencia;
      - por pasajero: avatar (rostro, cabello, ropa, accesorios), estado de ánimo, nombre y masa;
      - vista previa de su reacción a 0 g y a 5 g;
@@ -384,16 +384,16 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
 4. **Trazados y escenarios** en el selector de la barra: seis trazados con miniaturas a escala y los escenarios de referencia de la librería. La Guía se abre desde el botón (?), también en el teléfono, con tres pestañas: Escenarios, Criterios y Modelo (nueve tarjetas con su fórmula y un diagrama de cuerpo libre del carro en una pendiente). Los Créditos, desde el menú y desde el (?), muestran el logo, los integrantes y los datos del curso.
 5. **Escala real y escena.** Tren, pasajeros, vía, soportes, estación (30 m al final de la zona de frenado) y feria se dibujan a escala real; cuando el tren mide menos de 12 px, un halo con flecha lo señala sin agrandarlo. La subida por cadena es la de la física (§3), y A es su cima: la siguen los rieles, la cadena y sus eslabones, los soportes, el motor y los carros que todavía están detrás de A. Cada carro se dibuja rígido: apoya sus dos ejes sobre el riel y los enganches son barras de largo fijo, también en los loops.
 6. **Controles del lienzo.** Arriba a la derecha, **Vista** prende y apaga lo que se dibuja sobre la pista: la franja de fuerza g (con sus colores), los nombres de los tramos, la estela del tren, las flechas de fuerzas (con su leyenda), el medidor de fuerza g y el paisaje. Por defecto, todo menos las flechas y el medidor; lo elegido se recuerda en el navegador. Al pie, «Puntos de la pista» explica cada letra. Abajo a la derecha, junto al zoom, el botón **(?)** abre la Guía, el Recorrido guiado, los Atajos de teclado y los Créditos.
-   - **Flechas de fuerzas:** sobre el carro delantero, en pesos del carro: P (peso), N (normal), f (rodadura), F_aire, F_lanzador, F_freno (estación y ajuste) y F_resorte (con el amortiguador), todas las de ese carro. Con varios carros, la física informa la parte de cada uno: la rodadura sale de su propia normal, el lanzador y los frenos actúan solo sobre los carros que están en su zona, el resorte empuja entero al delantero y el aire se reparte por partes iguales (el modelo tiene un solo C_dA para el tren). No se dibuja el enganche con el carro de atrás. La normal va perpendicular al carro; las tangenciales, a lo largo de él, en el sentido de la fuerza.
+   - **Flechas de fuerzas:** sobre el carro delantero, en pesos del carro: P (peso), N (normal), f (rodadura), F_aire, F_lanzador, F_freno (estación y ajuste) y F_resorte (con el amortiguador), todas las de ese carro. Con varios carros, la física informa la parte de cada uno: la rodadura sale de su propia normal, el lanzador y los frenos actúan solo sobre los carros que están en su zona, el resorte empuja entero al delantero y el aire se reparte por partes iguales (el modelo tiene un solo C_d·A para el tren). No se dibuja el enganche con el carro de atrás. La normal va perpendicular al carro; las tangenciales, a lo largo de él, en el sentido de la fuerza.
 7. **Cámara.** El encuadre va del pie de la subida a F; se acerca con la rueda, con dos dedos o con los botones y se desplaza arrastrando el fondo. Doble clic fuera de la vía vuelve al encuadre, y hay un modo para seguir al tren. Al soltar una manija la vista no cambia mientras el trazado siga entrando en ella.
    - **Reproducción como un video.** La píldora que flota sobre el lienzo recorre el recorrido auditado, sin volver a simular. Muestra el instante y la duración («t = 9,0 / 24,6 s»). La línea de tiempo se arrastra o se maneja con el teclado: flechas ±1 s, RePág/AvPág ±5 s, Inicio y Fin. Tiene «Volver al punto A», «Saltar al final», la velocidad (¼× a 4×) y el espacio para reproducir o pausar; al final, el botón principal repite desde A. Mientras el diseño cambia dice «Auditando…», y al llegar al final de un recorrido rechazado el pin del incumplimiento avisa.
 8. **Gráficas** (Chart.js, ejes con unidades), en el pie del taller:
-   - **Fila de estado:** el botón «Gráficas» abre y cierra el panel, y al lado van las lecturas en el cabezal: rapidez, fuerza g, energía mecánica, tramo y tiempo. Con el panel abierto, a la derecha, el eje horizontal (tiempo o posición) y «Descargar todas (ZIP)».
+   - **Fila de estado:** el botón «Gráficas» abre y cierra el panel, y al lado van las lecturas en el cabezal: rapidez, fuerza g, energía mecánica y tramo (el instante se lee en la píldora de reproducción). Con el panel abierto, a la derecha, el eje horizontal (tiempo o posición) y «Descargar todas (ZIP)».
    - **Ocho tarjetas en filas parejas:** rapidez, energías, energía disipada, fuerza normal, aceleraciones, fuerza g, energía elástica del frenado y una **personalizada**. Van en cuatro columnas en un panel ancho, en dos en uno mediano y en una en el teléfono. Cada una muestra el recorrido auditado completo desde que se abre el diseño: lo recorrido sólido, lo que falta tenue y una línea en el cabezal, con marcadores A–F, tramos e incumplimientos.
    - **Personalizada:** cualquier magnitud contra cualquier otra (13: tiempo, posición sobre la vía, posición horizontal, altura, rapidez, aceleraciones tangencial y normal, fuerza g, fuerza normal y las cuatro energías). Con tiempo o posición en X lleva las mismas marcas; con otra magnitud, el cabezal es un punto sobre la curva.
    - **Ampliar:** cada tarjeta se ve sola en todo el panel; «Volver» o Esc regresan a la grilla con el foco donde estaba.
    - **Alto ajustable:** se arrastra el borde de arriba del panel, o se usan ↑ y ↓ con el borde enfocado (Shift: pasos más grandes). Va de 200 px al 65 % de la ventana, siempre dejándole al lienzo al menos 200 px. Se recuerda en el navegador, y un doble clic o Enter vuelven al alto por defecto: 360 px, o el 40 % de una ventana baja. En una ventana de menos de 600 px de alto, el panel arranca cerrado.
-   - **Descargas:** cada tarjeta se descarga en PNG a 1600 × 900, y «Descargar todas (ZIP)» trae las ocho como se ven en el panel (su eje y la personalizada elegida). Mientras se audita, las descargas esperan el dictamen.
+   - **Descargas:** cada tarjeta se descarga en PNG a 1600 × 900, y «Descargar todas (ZIP)» trae las ocho como se ven en el panel (su eje y la personalizada elegida). Mientras se audita, las descargas esperan el dictamen; si la auditoría falla, sus tooltips dicen «No hay dictamen».
 
    ![Panel de gráficas a 1440 × 900: la fila de estado con «Gráficas», las lecturas en el cabezal a los 11 s, el eje horizontal y «Descargar todas (ZIP)», y las ocho tarjetas en dos filas de cuatro, la última con la rapidez contra la altura](docs/img/graficas.png)
 9. **Informe de certificación**, un documento propio y no una captura de la pantalla:
@@ -421,15 +421,15 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
      Así abren al instante y siguen andando si después se corta la red. Cada pieza trae sus estilos dentro de su JS. Si una descarga falla, la app lo dice y ofrece «Reintentar»; si el que no llega es el taller, «Recargar la página».
    - El menú usa un logo WebP de 512 px y un video MP4 de fondo con póster. Con movimiento reducido queda solo el póster.
 
-   Bytes medidos con el build de producción (gzip):
+   Bytes del build de producción servido con `vite preview`, en Chrome a 1440 × 900: lo que pide el navegador en cada etapa, con JS y CSS medidos en gzip nivel 9 e imágenes y video en bytes crudos:
 
    | | Antes del rediseño | Ahora |
    |---|---|---|
-   | JS + CSS que baja el menú | 178,5 KB (todo) | 30,5 KB |
-   | Al entrar al taller (escritorio, con las gráficas y el worker de auditoría; medido en el bloque 1) | +10,4 KB (solo el worker) | +202,0 KB |
-   | Precarga en reposo (informe, guía, pasajeros, correcciones) | — | +22,7 KB |
-   | Al abrir el Dictamen (motor del PDF: pdfmake y Roboto) | — | +760,6 KB |
-   | Al armar el primer ZIP (fflate) | — | +12,2 KB |
+   | JS + CSS que baja el menú | 178,5 KB (todo) | 30,4 KB |
+   | Al entrar al taller (escritorio, con las gráficas y el worker de auditoría) | +10,4 KB (solo el worker) | +217,6 KB |
+   | Precarga en reposo (informe, guía, pasajeros, correcciones) | — | +23,1 KB |
+   | Al abrir el Dictamen (motor del PDF: pdfmake y Roboto) | — | +759,3 KB |
+   | Al armar el primer ZIP (fflate) | — | +11,8 KB |
    | Imágenes y video del menú | 2,7 MB (PNG de 2 MB + GIF de 712 KB) | 216 KB |
 
    CPU del hilo principal (métricas de Chrome por CDP, 1440 × 900, build de producción; antes del rediseño se midió en el servidor de desarrollo):
@@ -447,7 +447,7 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
 - El tren es una **partícula** (por defecto, como el anexo) o un **tren articulado** de N carros rígidos de masa m/N sobre la coordenada s, separados 3,25 m. Cada carro tiene su peso, su normal (su fuerza g) y su rodadura, y recibe las fuerzas de la zona en que está; los criterios miran el peor carro. Cada estado guarda la parte de cada carro en las fuerzas tangenciales (`cars[i].forces`), que suman las del tren. Los acoples no tienen dinámica propia (el tren es rígido a lo largo de s).
 - **Dibujo del tren** (`trainPose`): cada carro es rígido; apoya sus dos ejes (a 1,73 m) sobre el riel, y los enganches son barras de largo fijo `d − 2·1,33 m` entre articulaciones sobre la línea del chasis. La diferencia con la posición de la física (separación d sobre la vía) es de segundo orden en la curvatura: en el anexo, hasta 10,7 cm (el último de 6 carros, en la cima del loop). En una curva más cerrada que el carro (R < 3 m cóncava o R < 1,25 m convexa) no hay pose rígida: se dibuja la más próxima y el Dictamen avisa («Radio mínimo para carros de 2,8 m») sin rechazar el diseño, porque la física sigue siendo la de los carros sobre s.
 - La vía es rígida, en un plano vertical, sin peralte ni esfuerzos laterales; la gravedad es uniforme.
-- **Fricción** efectiva `μ·|N|` (Coulomb): representa la rodadura y, si no se modela el aire (C_dA = 0), también el aire. **Aire** cuadrático `½·ρ·C_dA·v²` (régimen turbulento, válido a las rapideces de una montaña rusa).
+- **Fricción** efectiva `μ·|N|` (Coulomb): representa la rodadura y, si no se modela el aire (C_d·A = 0), también el aire. **Aire** cuadrático `½·ρ·C_d·A·v²` (régimen turbulento, válido a las rapideces de una montaña rusa).
 - **Frenos de estación**: desaceleración constante a_f. **Frenos de ajuste**: corrientes parásitas `F = −c·v` (lineal en v, como los frenos magnéticos a rapidez moderada). **Lanzador LSM**: `F = min(m·a_máx, P/v)` (límite de fuerza a baja rapidez y de potencia después; sin el modelo eléctrico). **Resorte**: lineal con amortiguador viscoso opcional.
 - **Subida por cadena**: no forma parte del recorrido evaluado (t = 0 en A); da su largo, su tiempo y la energía y potencia del motor. Con el tren articulado, al salir los carros de atrás todavía van por la subida (su cima curva y la rampa, con su curvatura): la cadena los sostiene (el tren no baja de v_c mientras avanza; a un tren que retrocede no lo sostiene) y su trabajo entra al balance como energía de entrada, aparte de la de los lanzadores. Por eso, con subida, el tren articulado sale a máx(v₀, v_c). Como la cima (de 8 m de radio como mínimo) sobresale de A cuando la caída es empinada, un tren corto puede arrancar con el centro de masa por encima de A: en «Tres loops», con 2 carros, 0,37 m más arriba, y el delantero llega a 5,00 g en el loop 1 (la partícula, 4,50 g); con trenes largos, los de la rampa lo dejan por debajo (2,0 m en el anexo con 6 carros).
 

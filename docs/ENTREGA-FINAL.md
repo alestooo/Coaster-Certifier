@@ -39,13 +39,13 @@ Requiere Node.js ≥ 18.17. Sin motores físicos de terceros: la librería vive 
   - balance E_m + E_dis = E₀ + W_entrada.
 - **Validación:**
   - pruebas analíticas (plano inclinado, energía, frenado con y sin aire, velocidad terminal, lanzador en dos fases, frenos de ajuste lineales en v, resorte, loop, cresta, Tabla 5 del anexo);
-  - una prueba de equivalencia con el modelo anterior;
+  - el tren de un carro, idéntico al modelo de partícula;
   - los 12 escenarios de referencia.
 - **Taller web:**
   - edición libre sobre la pista (cualquier trazado, en 2D, con deshacer);
   - auditoría en vivo con dictamen, franja de fuerza g sobre la vía y correcciones verificadas por simulación;
   - reproducción del recorrido auditado como un video (desde cualquier punto, con el teclado, saltar al final y repetir);
-  - siete gráficas con ejes y unidades, con el recorrido completo: lo recorrido sólido, lo que falta tenue y el cabezal;
+  - ocho gráficas con ejes y unidades (siete fijas y una personalizada, cualquier magnitud contra otra), con el recorrido completo: lo recorrido sólido, lo que falta tenue y el cabezal;
   - estimador de capacidad, energía y estructura;
   - optimizador con objetivo y valores elegibles (rangos de la Tabla 2), resultado verificado como pista fantasma y qué limita la mejora;
   - informe de certificación en PDF de varias páginas, página web, CSV, JSON, gráficas y ZIP.
