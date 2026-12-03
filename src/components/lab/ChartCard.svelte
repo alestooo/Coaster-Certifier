@@ -66,7 +66,7 @@
   // Aparte: mover el cabezal no vuelve a diezmar ni a armar los datos.
   $effect(() => {
     if (!chart) return;
-    setChartHead(chart, head);
+    setChartHead(chart, head === null ? null : { column: head });
   });
 
   /** La imagen se dibuja aparte a 1600 × 900: no depende del tamaño de la tarjeta. */

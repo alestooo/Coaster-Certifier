@@ -9,6 +9,8 @@ import { Chart, LineController, LineElement, PointElement, LinearScale, Legend, 
 Chart.register(LineController, LineElement, PointElement, LinearScale, Legend, Tooltip, Title);
 
 import { chartDefinition, yAxisRange, CHART_PALETTE } from "./definitions.js";
+import { plotAxes } from "./chart-spec.js";
+import { axisTitle } from "./magnitudes.js";
 import { decimateHistory, DEFAULT_MAX_POINTS } from "./decimate.js";
 import { coasterAnnotationsPlugin, setAnnotationHead } from "./annotations.js";
 import { readChartTheme, resolveColor } from "./chart-theme.js";
@@ -20,12 +22,17 @@ import { readChartTheme, resolveColor } from "./chart-theme.js";
  * @typedef {import("../../physics/evaluation/criteria.js").ViolationEvent} ViolationEvent
  * @typedef {import("chart.js").Chart<"line", {x: number, y: number}[]>} PhysicsChart
  * @typedef {import("./annotation-types.js").VerticalMarker} VerticalMarker
+ * @typedef {import("./chart-spec.js").CustomAxes} CustomAxes
+ * @typedef {import("./chart-spec.js").ChartHead} ChartHead
+ * @typedef {import("./chart-spec.js").TrackAxis} TrackAxis
+ * @typedef {ReturnType<typeof plotAxes>} PlotAxes
  */
 
 /**
  * @typedef {Object} UpdateOptions
- * @property {string} kind Tipo de gráfica (ver CHART_KINDS).
- * @property {"time"|"distance"} [xAxis] Magnitud del eje horizontal.
+ * @property {string} kind Tipo de gráfica (ver CHART_KINDS) o «custom».
+ * @property {"time"|"distance"} [xAxis] Magnitud del eje horizontal de una gráfica fija.
+ * @property {CustomAxes} [custom] Magnitudes de Y y de X de la gráfica personalizada.
  * @property {SimulationConfig} config Configuración resuelta.
  * @property {Track} [track] Trazado construido.
  * @property {ReadonlyArray<ViolationEvent>} [events] Incumplimientos a marcar.
@@ -71,8 +78,8 @@ const imageBackgroundPlugin = {
   }
 };
 
-const X_AXIS_TITLES = Object.freeze({ time: "Tiempo (s)", distance: "Posición s (m)" });
-const X_AXIS_UNITS = Object.freeze({ time: "s", distance: "m" });
+/** Ejes vigentes de cada gráfica: el tooltip nombra la x y la unidad de y con ellos. */
+const plots = new WeakMap();
 const LINE_WIDTH = 2;
 const MAX_DECIMALS = 2;
 
@@ -149,7 +156,7 @@ export function createPhysicsChart(canvas, kind = "speed", options = {}) {
       scales: {
         x: {
           type: "linear",
-          title: { display: true, text: X_AXIS_TITLES.time, color: theme.text, font: image?.font },
+          title: { display: true, text: axisTitle("time"), color: theme.text, font: image?.font },
           grid: { color: theme.grid },
           ticks: { color: theme.text, maxTicksLimit: 10, font: image?.font, callback: value => formatNumber(Number(value)) }
         },
@@ -173,12 +180,10 @@ export function createPhysicsChart(canvas, kind = "speed", options = {}) {
               const first = items[0];
               if (!first) return "";
 
-              const xAxis = first.chart.canvas.dataset.xAxis === "distance" ? "distance" : "time";
-              return `${xAxis === "time" ? "t" : "s"} = ${formatNumber(Number(first.parsed.x))} ${X_AXIS_UNITS[xAxis]}`;
+              const { x } = plotOf(first.chart, kind);
+              return `${x.symbol} = ${formatNumber(Number(first.parsed.x))} ${x.unit}`;
             },
-            label: item =>
-              `${item.dataset.label}: ${formatNumber(Number(item.parsed.y))} ` +
-              chartDefinition(String(item.chart.canvas.dataset.kind ?? kind)).unit
+            label: item => `${item.dataset.label}: ${formatNumber(Number(item.parsed.y))} ${plotOf(item.chart, kind).definition.unit}`
           }
         },
         coasterAnnotations: { fontFamily: theme.font, scale: options.style ? options.style.font / SCREEN_FONT_SIZE : 1 }
@@ -186,12 +191,19 @@ export function createPhysicsChart(canvas, kind = "speed", options = {}) {
     }
   };
 
-  canvas.dataset.kind = definition.id;
-  canvas.dataset.xAxis = "time";
-
   const chart = new Chart(canvas, configuration);
   if (options.style) imageStyles.set(chart, options.style);
   return chart;
+}
+
+/**
+ * Los ejes vigentes de una gráfica (los de su tipo hasta el primer `update`).
+ * @param {import("chart.js").Chart} chart
+ * @param {string} kind
+ * @returns {PlotAxes}
+ */
+function plotOf(chart, kind) {
+  return plots.get(chart) ?? plotAxes({ kind });
 }
 
 /**
@@ -284,12 +296,11 @@ function brakeMarker(history, options, xAxis) {
  * @param {UpdateOptions} options
  */
 export function updatePhysicsChart(chart, history, options) {
-  const definition = chartDefinition(options.kind);
-  const xAxis = options.xAxis ?? "time";
+  const plot = plotAxes(options);
+  const { definition, x, trackAxis } = plot;
   const points = decimateHistory(history, options.maxPoints ?? DEFAULT_MAX_POINTS);
   const lineScale = imageStyles.has(chart) ? imageStyles.get(chart).line / LINE_WIDTH : 1;
-  chart.canvas.dataset.kind = definition.id;
-  chart.canvas.dataset.xAxis = xAxis;
+  plots.set(chart, plot);
 
   chart.data.datasets = definition.series.map(series => ({
     label: series.label,
@@ -297,14 +308,16 @@ export function updatePhysicsChart(chart, history, options) {
     backgroundColor: resolveColor(series.color),
     borderDash: series.dashed ? [5 * lineScale, 5 * lineScale] : [],
     borderWidth: (series.width ?? LINE_WIDTH) * lineScale,
-    data: points.map(state => ({ x: readX(state, xAxis), y: series.read(state) }))
+    data: points.map(state => ({ x: x.read(state), y: series.read(state) }))
   }));
 
   const values = chart.data.datasets.flatMap(dataset => dataset.data.map(point => point.y));
   const range = yAxisRange(definition.id, options.config, values);
   const scales = chart.options.scales;
 
-  if (scales?.x?.title) scales.x.title.text = X_AXIS_TITLES[xAxis];
+  if (scales?.x?.title) scales.x.title.text = axisTitle(x.id);
+  // Con parsing: false Chart.js da los datos por ordenados en x y busca el punto por bisección; una x que va y vuelve necesita buscar en las dos direcciones.
+  if (chart.options.interaction) chart.options.interaction.axis = trackAxis ? "x" : "xy";
 
   if (scales?.y) {
     if (scales.y.title) scales.y.title.text = definition.yTitle;
@@ -320,12 +333,12 @@ export function updatePhysicsChart(chart, history, options) {
       scale: chart.options.plugins.coasterAnnotations?.scale,
       horizontalLines: definition.references(options.config).map(line => ({ ...line, color: line.color && resolveColor(line.color) })),
       band: definition.band(options.config),
-      markers: [
-        ...criticalPointMarkers(history, options, xAxis),
-        ...(definition.brakeMarker ? brakeMarker(history, options, xAxis) : [])
-      ],
-      events: eventMarkers(options, xAxis),
-      sections: sectionBands(history, options, xAxis)
+      // Marcas, incumplimientos y tramos se ubican sobre el recorrido: solo con X = t o s.
+      markers: trackAxis
+        ? [...criticalPointMarkers(history, options, trackAxis), ...(definition.brakeMarker ? brakeMarker(history, options, trackAxis) : [])]
+        : [],
+      events: trackAxis ? eventMarkers(options, trackAxis) : [],
+      sections: trackAxis ? sectionBands(history, options, trackAxis) : []
     };
   }
 
@@ -339,8 +352,9 @@ export function updatePhysicsChart(chart, history, options) {
  * ni recalcula datos, escalas ni diseño (con varias gráficas a la vez,
  * `update` en cada movimiento no entra en un cuadro). Las imágenes del
  * informe no lo usan: van enteras y sólidas.
+ * Con un eje X que no avanza con el recorrido, el cabezal es un punto.
  * @param {PhysicsChart} chart
- * @param {number | null} head En la unidad del eje x (s o m); null, sin cabezal.
+ * @param {ChartHead | null} head Columna en la unidad del eje x (s o m) o punto (x, y); null, sin cabezal.
  */
 export function setChartHead(chart, head) {
   setAnnotationHead(chart, head);

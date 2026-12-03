@@ -57,3 +57,24 @@ describe("Gráficas dentro del sistema de diseño", () => {
     }
   });
 });
+
+import { customDefinition } from "../src/ui/charts/definitions.js";
+
+describe("Gráfica personalizada", () => {
+  test("la personalizada lleva el símbolo y la unidad de Y, una sola serie y sin leyenda", () => {
+    const definition = customDefinition("speed", "height");
+    expect(definition.yTitle).toBe("v (m/s)");
+    expect(definition.unit).toBe("m/s");
+    expect(definition.series).toHaveLength(1);
+    expect(definition.showLegend).toBe(false);
+  });
+
+  test("con Y = n, la personalizada lleva los límites de fuerza g", () => {
+    const config = resolveConfig({});
+    expect(customDefinition("load", "distance").references(config)).toEqual(chartDefinition("load").references(config));
+    expect(customDefinition("load", "distance").band(config)).toEqual(chartDefinition("load").band(config));
+    expect(customDefinition("normal", "time").references(config)).toEqual(chartDefinition("normal").references(config));
+    expect(customDefinition("speed", "time").references(config)).toEqual([]);
+    expect(customDefinition("speed", "time").band(config)).toBeNull();
+  });
+});

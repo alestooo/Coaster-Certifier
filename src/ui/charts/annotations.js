@@ -2,8 +2,10 @@
  * Plugin de Chart.js que dibuja anotaciones sobre las gráficas físicas:
  * líneas horizontales de referencia, banda permitida, marcadores de
  * puntos críticos, marcadores de incumplimientos y bandas por tramo.
- * Con un cabezal de reproducción, cada curva va sólida hasta él y tenue
- * después, con una línea vertical en el cabezal.
+ * Con un cabezal de reproducción en columna, cada curva va sólida hasta él
+ * y tenue después, con una línea vertical en el cabezal; con un cabezal en
+ * punto (un eje X que va y vuelve), la curva va entera y sólida y el
+ * cabezal es un punto sobre ella.
  *
  * Qué dibujar se declara en `chart.options.plugins.coasterAnnotations`
  * (ver `annotation-types.d.ts`).
@@ -12,6 +14,7 @@
 /** @typedef {import("chart.js").Chart} Chart */
 /** @typedef {import("./annotation-types.js").CoasterAnnotations} CoasterAnnotations */
 /** @typedef {import("./annotation-types.js").VerticalMarker} VerticalMarker */
+/** @typedef {import("./chart-spec.js").ChartHead} ChartHead */
 
 export const ANNOTATION_PLUGIN_ID = "coasterAnnotations";
 
@@ -33,18 +36,22 @@ const DEFAULT_SECTION_COLOR = "rgba(128,80,200,0.06)";
 const LABEL_BACKGROUND = "rgba(255,255,255,0.85)";
 const HEAD_COLOR = "#3c2a55";
 const HEAD_LINE_WIDTH = 1.5;
+/** Punto del cabezal sobre una curva que va y vuelve (px a escala 1). */
+const HEAD_POINT_RADIUS = 4;
+const HEAD_POINT_BORDER = "#ffffff";
+const HEAD_POINT_BORDER_WIDTH = 2;
 /** Opacidad de lo que falta recorrer, después del cabezal. */
 const FADED_ALPHA = 0.3;
 /** Margen del recorte de las curvas alrededor del área (px): el trazo de una curva en el borde no se corta. */
 const CLIP_MARGIN = 4;
 
-/** Cabezal de la reproducción de cada gráfica (en la unidad del eje x). */
+/** Cabezal de la reproducción de cada gráfica: columna (unidad del eje x) o punto. */
 const heads = new WeakMap();
 
 /**
  * Fija el cabezal de una gráfica; null la deja entera y sólida.
  * @param {Chart} chart
- * @param {number | null} head En la unidad del eje x.
+ * @param {ChartHead | null} head
  */
 export function setAnnotationHead(chart, head) {
   if (head === null) heads.delete(chart);
@@ -258,8 +265,8 @@ function drawVerticalMarkers(chart, ctx, markers, defaultColor, labelAtTop) {
  */
 function headPixel(chart) {
   const head = heads.get(chart);
-  if (head === undefined || !chart.scales.x) return null;
-  const x = chart.scales.x.getPixelForValue(head);
+  if (head === undefined || !("column" in head) || !chart.scales.x) return null;
+  const x = chart.scales.x.getPixelForValue(head.column);
   return Number.isFinite(x) ? x : null;
 }
 
@@ -293,6 +300,30 @@ function drawHead(chart, ctx) {
   ctx.beginPath();
   ctx.moveTo(x, chartArea.top);
   ctx.lineTo(x, chartArea.bottom);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Punto del cabezal sobre la curva (cuando el eje X no avanza con el recorrido).
+ * @param {Chart} chart
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function drawHeadPoint(chart, ctx) {
+  const head = heads.get(chart);
+  if (head === undefined || !("point" in head) || !chart.scales.x || !chart.scales.y) return;
+  const x = chart.scales.x.getPixelForValue(head.point.x);
+  const y = chart.scales.y.getPixelForValue(head.point.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+  const scale = scaleOf(chart);
+  ctx.save();
+  ctx.fillStyle = HEAD_COLOR;
+  ctx.strokeStyle = HEAD_POINT_BORDER;
+  ctx.lineWidth = HEAD_POINT_BORDER_WIDTH * scale;
+  ctx.beginPath();
+  ctx.arc(x, y, HEAD_POINT_RADIUS * scale, 0, 2 * Math.PI);
+  ctx.fill();
   ctx.stroke();
   ctx.restore();
 }
@@ -333,5 +364,6 @@ export const coasterAnnotationsPlugin = {
     drawVerticalMarkers(chart, chart.ctx, markers, DEFAULT_MARKER_COLOR, true);
     drawVerticalMarkers(chart, chart.ctx, events, DEFAULT_EVENT_COLOR, false);
     drawHead(chart, chart.ctx);
+    drawHeadPoint(chart, chart.ctx);
   }
 };

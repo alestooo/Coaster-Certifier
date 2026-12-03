@@ -7,6 +7,8 @@
  * No contiene fórmulas físicas: solo lee valores ya calculados.
  */
 
+import { magnitude } from "./magnitudes.js";
+
 /**
  * @typedef {import("../../physics/integration/step.js").SimulationState} SimulationState
  * @typedef {import("../../physics/config.js").SimulationConfig} SimulationConfig
@@ -60,7 +62,8 @@ export const CHART_PALETTE = Object.freeze({
   limit: "var(--danger)",
   band: "rgba(57,147,107,0.10)",
   marker: "var(--danger)",
-  section: "rgba(128,80,200,0.06)"
+  section: "rgba(128,80,200,0.06)",
+  custom: "var(--primary)"
 });
 
 /** Tipos de gráfica disponibles, en el orden planificado en el Avance 1. */
@@ -219,6 +222,43 @@ const DEFINITIONS = Object.freeze([
 export function chartDefinition(kind) {
   const definition = DEFINITIONS.find(candidate => candidate.id === kind) ?? DEFINITIONS[0];
   return { ...definition, showLegend: definition.series.length > 1 };
+}
+
+/**
+ * Título de la gráfica personalizada: «Altura vs. tiempo».
+ * @param {string} yId
+ * @param {string} xId
+ */
+export function customChartTitle(yId, xId) {
+  const x = magnitude(xId).label;
+  return `${magnitude(yId).label} vs. ${x.charAt(0).toLowerCase()}${x.slice(1)}`;
+}
+
+/** Magnitudes de Y que llevan las referencias de una gráfica fija (sus límites). */
+const REFERENCE_KINDS = Object.freeze({ load: "load", normal: "normal" });
+
+/**
+ * Definición de la gráfica personalizada: Y contra X, una sola serie. Con
+ * Y = n o N lleva los límites de las tarjetas «Fuerza g» y «Fuerza normal».
+ * @param {string} yId
+ * @param {string} xId
+ * @returns {ChartDefinition}
+ */
+export function customDefinition(yId, xId) {
+  const y = magnitude(yId);
+  const reference = REFERENCE_KINDS[/** @type {keyof typeof REFERENCE_KINDS} */ (y.id)];
+  const fixed = reference ? chartDefinition(reference) : null;
+  return {
+    id: "custom",
+    label: customChartTitle(yId, xId),
+    unit: y.unit,
+    yTitle: `${y.symbol} (${y.unit})`,
+    series: [{ key: y.id, label: y.label, color: CHART_PALETTE.custom, read: y.read }],
+    references: fixed ? fixed.references : () => [],
+    band: fixed ? fixed.band : () => null,
+    brakeMarker: false,
+    showLegend: false
+  };
 }
 
 /** Margen añadido alrededor de los límites de fuerza g (g). */
