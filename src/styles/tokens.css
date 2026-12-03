@@ -66,6 +66,8 @@
   --control-md: 32px;
   --control-lg: 36px;
   --control-xl: 40px;
+  /* Controles flotantes del lienzo (zoom, Vista, Ayuda): mismo alto, una sola fila. */
+  --canvas-control: 42px;
 
   /* Superficies flotantes. */
   --tooltip-bg: rgb(45 33 64 / 92%);

@@ -33,6 +33,11 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
     expect(offenders(/<select\b/)).toEqual([]);
   });
 
+  test("solo las piezas comunes usan la API popover", () => {
+    const allowed = ["src/components/ui/Popover.svelte", "src/components/ui/Select.svelte"];
+    expect(offenders(/\bpopover="/).filter(path => !allowed.includes(path))).toEqual([]);
+  });
+
   test("las listas desplegables y los menús usan la misma fila (.list-row)", () => {
     const lists = COMPONENTS.filter(file => /ui\/(Select|ActionMenu)\.svelte$/.test(file.path));
     expect(lists).toHaveLength(2);

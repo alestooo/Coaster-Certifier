@@ -1,6 +1,7 @@
 <script lang="ts">
   import { BookOpen, ChevronDown, CircleCheck, CircleX } from "lucide-svelte";
   import TrackThumbnail from "../TrackThumbnail.svelte";
+  import Popover from "../ui/Popover.svelte";
   import { MAPS, mapName, type MapId } from "../../game/maps";
   import { SCENARIO_CARDS, type ScenarioId } from "../../game/scenarios";
 
@@ -15,20 +16,21 @@
   let { mapId, onTemplate, onScenario, onGuide }: Props = $props();
 
   const POPOVER_ID = "template-picker";
-  let popover: HTMLElement;
+  let trigger: HTMLButtonElement | undefined = $state();
+  let popover: Popover;
 
   function choose(action: () => void) {
-    popover.hidePopover();
+    popover.hide();
     action();
   }
 </script>
 
-<button type="button" class="trigger" popovertarget={POPOVER_ID} aria-haspopup="dialog" title="Elegir trazado o escenario">
+<button bind:this={trigger} type="button" class="trigger" popovertarget={POPOVER_ID} aria-haspopup="dialog" title="Elegir trazado o escenario">
   <span class="name">{mapName(mapId)}</span>
   <ChevronDown size={15} />
 </button>
 
-<div id={POPOVER_ID} popover="auto" class="picker" bind:this={popover} role="dialog" aria-label="Trazados y escenarios">
+<Popover bind:this={popover} id={POPOVER_ID} label="Trazados y escenarios" anchor={trigger} class="picker">
   <section>
     <h2>Trazados</h2>
     <ul class="maps">
@@ -65,7 +67,7 @@
       {/each}
     </ul>
   </section>
-</div>
+</Popover>
 
 <style>
   .trigger {
@@ -95,18 +97,10 @@
     white-space: nowrap;
   }
 
-  .picker {
-    inset: 56px auto auto 52px;
+  /* La superficie y la colocación son las de `Popover`; acá, el ancho y el respiro de la grilla. */
+  :global(.popover-panel.picker) {
     width: min(620px, calc(100vw - 24px));
-    max-height: calc(100dvh - 72px);
-    margin: 0;
     padding: 14px;
-    overflow: auto;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-lg);
-    color: var(--text);
     box-sizing: border-box;
   }
 
@@ -261,11 +255,6 @@
   }
 
   @media (max-width: 700px) {
-    .picker {
-      inset: 56px 12px auto 12px;
-      width: auto;
-    }
-
     .maps {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

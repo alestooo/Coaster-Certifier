@@ -26,6 +26,8 @@
     display: flex;
     align-items: center;
     gap: 2px;
+    box-sizing: border-box;
+    height: var(--canvas-control);
     padding: 4px;
     border: 1px solid var(--border);
     border-radius: 999px;

@@ -2,9 +2,11 @@
  * Listas desplegables y menús: un solo panel y una sola fila para el select,
  * el menú de acciones y los menús de la barra. Abrir con el mouse no marca
  * ninguna fila; con el teclado, la activa lleva `.is-active`. La elegida de
- * un select se tiñe (sin check).
+ * un select se tiñe (sin check). Los paneles anclados (`Popover`, p. ej. Vista)
+ * usan la misma superficie.
  */
-.list-panel {
+.list-panel,
+.popover-panel {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -21,7 +23,8 @@
   translate: 0 -100%;
 }
 
-.list-panel:focus-visible {
+.list-panel:focus-visible,
+.popover-panel:focus-visible {
   outline: none;
 }
 

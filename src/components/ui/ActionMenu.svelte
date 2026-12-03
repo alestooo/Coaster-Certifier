@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ChevronDown } from "lucide-svelte";
+  import Popover from "./Popover.svelte";
   import { nextIndex } from "../../lib/ui/roving";
-  import { placeBelow, fitLeft, LIST_MAX_HEIGHT_PX } from "../../lib/ui/popover-place";
+  import { LIST_MAX_HEIGHT_PX, type PopoverAlign, type PopoverSide } from "../../lib/ui/popover-place";
   import type { IconComponent } from "../../lib/ui/icon";
 
   /**
@@ -22,13 +23,18 @@
     icon?: IconComponent;
     items: Item[];
     variant?: "primary" | "secondary";
+    /** «round»: un círculo con solo el ícono (el texto queda como nombre accesible). */
+    appearance?: "button" | "round";
+    side?: PopoverSide;
+    align?: PopoverAlign;
   }
 
-  let { label, icon: Icon, items, variant = "secondary" }: Props = $props();
+  let { label, icon: Icon, items, variant = "secondary", appearance = "button", side = "below", align = "start" }: Props = $props();
 
   const uid = $props.id();
-  let trigger: HTMLButtonElement;
-  let menu: HTMLDivElement;
+  const menuId = `${uid}-menu`;
+  let trigger: HTMLButtonElement | undefined = $state();
+  let popover: Popover;
   let entries: HTMLDivElement[] = $state([]);
   let open = $state(false);
   /**
@@ -46,23 +52,18 @@
   }
   /** Fila activa; -1 = ninguna (recién abierto con el mouse). */
   let active = $state(-1);
-  let place = $state(placeBelow({ top: 0, bottom: 0, left: 0, width: 0 }, 0));
 
   /** Con el teclado se abre en una fila; con el mouse, en ninguna. */
   function show(index = -1) {
-    const rect = trigger.getBoundingClientRect();
-    place = placeBelow(rect, window.innerHeight);
     active = index;
-    menu.showPopover();
-    // Ya medida: si a la derecha no entra, se alinea al borde derecho del disparador.
-    place = { ...place, left: fitLeft(rect, Math.max(menu.offsetWidth, rect.width), window.innerWidth) };
+    popover.show();
     // Foco ya: una tecla pulsada justo después de abrir no debe caer en el botón.
-    (entries[index] ?? menu).focus();
+    (entries[index] ?? popover.panel()).focus();
   }
 
   function run(index: number) {
-    menu.hidePopover();
-    trigger.focus();
+    popover.hide();
+    trigger?.focus();
     items[index].onSelect();
   }
 
@@ -85,49 +86,46 @@
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      menu.hidePopover();
-      trigger.focus();
+      popover.hide();
+      trigger?.focus();
     } else if (event.key === "Tab") {
-      menu.hidePopover();
+      popover.hide();
     }
-  }
-
-  function toggled(event: ToggleEvent) {
-    open = event.newState === "open";
   }
 </script>
 
 <button
   bind:this={trigger}
   type="button"
-  class="trigger {variant}"
+  class="trigger {variant} {appearance}"
   aria-haspopup="menu"
   aria-expanded={open}
-  aria-controls={`${uid}-menu`}
+  aria-controls={menuId}
+  aria-label={appearance === "round" ? label : undefined}
+  title={appearance === "round" ? label : undefined}
   onpointerdown={() => (closeOnClick = open)}
   onclick={toggleFromClick}
   onkeydown={triggerKey}
 >
-  {#if Icon}<Icon size={15} />{/if}
-  <span>{label}</span>
-  <ChevronDown size={15} />
+  {#if Icon}<Icon size={appearance === "round" ? 18 : 15} />{/if}
+  {#if appearance === "button"}
+    <span>{label}</span>
+    <ChevronDown size={15} />
+  {/if}
 </button>
 
-<div
-  bind:this={menu}
-  popover="auto"
-  id={`${uid}-menu`}
-  class="list-panel"
-  class:flip={place.flip}
+<Popover
+  bind:this={popover}
+  id={menuId}
+  {label}
   role="menu"
-  aria-label={label}
-  tabindex="-1"
-  style:top={`${place.top}px`}
-  style:left={`${place.left}px`}
-  style:min-width={`${place.minWidth}px`}
-  style:max-height={`${LIST_MAX_HEIGHT_PX}px`}
+  {side}
+  {align}
+  anchor={trigger}
+  matchWidth={appearance === "button"}
+  maxHeight={LIST_MAX_HEIGHT_PX}
+  onToggle={value => (open = value)}
   onkeydown={menuKey}
-  ontoggle={toggled}
 >
   {#each items as item, index (item.id)}
     {@const ItemIcon = item.icon}
@@ -147,7 +145,7 @@
       {item.label}
     </div>
   {/each}
-</div>
+</Popover>
 
 <style>
   .trigger {
@@ -181,5 +179,23 @@
   .trigger:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
+  }
+
+  /* Redondo: del alto de la barra flotante del lienzo, con su misma superficie. */
+  .trigger.round {
+    width: var(--canvas-control);
+    height: var(--canvas-control);
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: rgb(255 255 255 / 92%);
+    color: var(--text-soft);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(6px);
+  }
+
+  .trigger.round[aria-expanded="true"] {
+    background: var(--primary-soft);
+    color: var(--primary-strong);
   }
 </style>
