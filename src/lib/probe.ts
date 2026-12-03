@@ -39,7 +39,7 @@ export function probeAt(history: readonly SimulationState[], track: Track, dista
  */
 export function probeLines(readout: ProbeReadout | null, options: { stoppedByViolation?: boolean } = {}): string[] {
   if (!readout) {
-    return [options.stoppedByViolation ? "La simulación se detuvo en el primer incumplimiento, antes de este punto" : "El tren no llega hasta aquí"];
+    return [options.stoppedByViolation ? "La simulación se detuvo en el primer incumplimiento, antes de este punto" : "El tren no llega hasta acá"];
   }
 
   return [

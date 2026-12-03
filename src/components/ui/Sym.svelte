@@ -11,7 +11,7 @@
   let parts = $derived(symbolParts(symbol));
 </script>
 
-<span class="sym" aria-hidden="true">{parts.base}{#if parts.sub}<sub>{parts.sub}</sub>{/if}</span>{#if spoken}<span class="spoken">{spoken}</span>{/if}
+<span class="sym" aria-hidden="true">{parts.base}{#if parts.sub}<sub>{parts.sub}</sub>{/if}{parts.rest ?? ""}</span>{#if spoken}<span class="spoken">{spoken}</span>{/if}
 
 <style>
   .sym {

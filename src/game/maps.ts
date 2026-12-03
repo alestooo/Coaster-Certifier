@@ -1,4 +1,5 @@
 import type { ConfigInput } from "../lib/types";
+import { MAX_TRACK_ELEMENTS } from "../physics/track/elements.js";
 
 export type MapId = "slope" | "valley" | "loop" | "reference" | "custom" | "incline";
 
@@ -70,8 +71,8 @@ export const MAPS: MapDefinition[] = [
   {
     id: "custom",
     name: "Personalizado",
-    description: "Mové puntos, creá valles y agregá hasta tres loops.",
-    tag: "Hasta 3 loops y 9 puntos",
+    description: "Mové puntos, creá valles y agregá loops, colinas, lanzadores y frenos.",
+    tag: `Hasta ${MAX_TRACK_ELEMENTS} elementos`,
     available: true,
     // El diseño inicial editable (puntos por defecto de la librería): la miniatura muestra lo que se carga.
     template: { mapId: "custom" }

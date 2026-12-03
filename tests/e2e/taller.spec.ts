@@ -1562,6 +1562,40 @@ test.describe("Taller de diseño", () => {
     await expect(passengers).not.toContainText("propia fuerza g");
   });
 
+  test("las fórmulas de las condiciones y los criterios de la Guía se leen sin guiones bajos", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    const checks = page.getByRole("complementary", { name: "Dictamen" }).locator(".checks");
+    await checks.getByText(/Condiciones de diseño/).click();
+    await expect(checks.locator("li").first()).toBeVisible();
+    expect(await checks.innerText()).not.toContain("_");
+
+    await openHelp(page, "Guía");
+    await page.getByRole("tab", { name: "Criterios" }).click();
+    const guide = page.getByRole("dialog", { name: /Guía/ });
+    await expect(guide.getByText("Contacto con la vía")).toBeVisible();
+    expect(await guide.locator(".criteria").innerText()).not.toContain("_");
+    await page.keyboard.press("Escape");
+
+    // La ayuda (i) del radio del loop habla de h_L: se lee con subíndice real.
+    const top = await center(handle(page, /Cima del loop/));
+    await page.mouse.click(top.x + 14, top.y + 4);
+    const loop = page.getByRole("complementary", { name: "Loop" });
+    await loop.getByRole("button", { name: "Qué es: Radio en la cima" }).click();
+    const help = loop.locator(".help").filter({ hasText: /loop es circular/ });
+    await expect(help.locator("sub").first()).toHaveText("L");
+    expect(await help.innerText()).not.toContain("_");
+  });
+
+  test("en Mac, los tooltips de Deshacer y Rehacer dicen ⌘, como el diálogo de atajos", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
+    await openWorkshop(page);
+
+    await expect(page.getByRole("button", { name: "Deshacer", exact: true }).first()).toHaveAttribute("title", /⌘/);
+    await expect(page.getByRole("button", { name: "Rehacer", exact: true })).toHaveAttribute("title", /⌘/);
+    expect(await page.getByRole("button", { name: "Deshacer", exact: true }).first().getAttribute("title")).not.toContain("Ctrl");
+  });
+
   test("el dictamen muestra el instante del incumplimiento con un decimal, como la reproducción", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);

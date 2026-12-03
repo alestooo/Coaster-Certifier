@@ -118,8 +118,8 @@
   </div>
 
   <div class="row">
-    <span>Masa por carrito (vacío)</span>
-    <NumberField value={cartMass} step={1} unit="kg" label="Masa por carrito (vacío)" onCommit={onCartMass} />
+    <span>Masa por carro (vacío)</span>
+    <NumberField value={cartMass} step={1} unit="kg" label="Masa por carro (vacío)" onCommit={onCartMass} />
   </div>
 
   <div class="seats" role="group" aria-label="Pasajeros">

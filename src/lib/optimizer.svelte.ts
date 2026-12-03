@@ -81,6 +81,16 @@ interface Search {
   progress: OptimizationProgress | null;
 }
 
+/**
+ * Texto del botón de búsqueda: sin nada guardado para las entradas elegidas,
+ * invita a buscar; con un resultado guardado dice si aprobó («Ya optimizado»)
+ * o no («Ya buscado»: con esos valores no se encontró un diseño que apruebe).
+ */
+export function searchLabel(status: OptimizerJob["status"], result: Pick<OptimizationResult, "ok"> | null): string {
+  if (status !== "done" || !result) return "Buscar una mejora";
+  return result.ok ? "Ya optimizado con estos valores" : "Ya buscado con estos valores";
+}
+
 export class OptimizerJob {
   status = $state<OptimizerStatus>("idle");
   progress = $state.raw<OptimizationProgress | null>(null);

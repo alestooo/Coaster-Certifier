@@ -26,6 +26,8 @@
     headState: SimulationState | null;
     /** Hay un recorrido auditado del diseño que se ve: sin él no hay nada que descargar. */
     canDownload: boolean;
+    /** Por qué no se puede descargar (tooltip del botón apagado). */
+    unavailableText?: string;
     /** La personalizada cambia de magnitudes. */
     onCustomChange?: (axes: CustomAxes) => void;
     /** La tarjeta ocupa todo el panel. */
@@ -34,7 +36,7 @@
     onCollapse?: () => void;
   }
 
-  let { spec, history, config, track, events, headState, canDownload, onCustomChange, expanded = false, onExpand, onCollapse }: Props = $props();
+  let { spec, history, config, track, events, headState, canDownload, unavailableText = "Esperá el dictamen", onCustomChange, expanded = false, onExpand, onCollapse }: Props = $props();
 
   /** Puntos dibujados en pantalla (la imagen descargada usa más). */
   const SCREEN_MAX_POINTS = 1500;
@@ -102,7 +104,7 @@
         icon={Download}
         size="sm"
         disabled={!canDownload}
-        title={canDownload ? "Descargar PNG" : "Esperá el dictamen"}
+        title={canDownload ? "Descargar PNG" : unavailableText}
         onclick={download}
       />
     </div>

@@ -6,6 +6,7 @@
   import type { MapId } from "../../game/maps";
   import type { ScenarioId } from "../../game/scenarios";
   import type { PanelMode } from "./panel";
+  import { modifierKey } from "../../lib/shortcuts";
 
   interface Props {
     mapId: MapId;
@@ -25,6 +26,9 @@
   }
 
   let { mapId, passengerSummary, canUndo, canRedo, report, status, invalid, panel, onHome, onTemplate, onScenario, onPanel, onUndo, onRedo }: Props = $props();
+
+  /** ⌘ en Mac, Ctrl en los demás: lo mismo que el diálogo de atajos. */
+  const modifier = modifierKey(typeof navigator === "undefined" ? "" : navigator.platform);
 
   let verdict = $derived.by(() => {
     if (invalid) return { kind: "warn", icon: TriangleAlert, short: "Valor inválido", text: "Valor fuera de rango: el dictamen es del último diseño válido" };
@@ -58,8 +62,8 @@
   <span class="spacer"></span>
 
   <div class="group" role="group" aria-label="Historial">
-    <button type="button" class="icon" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!canUndo} onclick={onUndo}><Undo2 size={16} /></button>
-    <button type="button" class="icon" aria-label="Rehacer" title="Rehacer (Ctrl+Shift+Z)" disabled={!canRedo} onclick={onRedo}><Redo2 size={16} /></button>
+    <button type="button" class="icon" aria-label="Deshacer" title={`Deshacer (${modifier}+Z)`} disabled={!canUndo} onclick={onUndo}><Undo2 size={16} /></button>
+    <button type="button" class="icon" aria-label="Rehacer" title={`Rehacer (${modifier}+Shift+Z)`} disabled={!canRedo} onclick={onRedo}><Redo2 size={16} /></button>
   </div>
 
   <button type="button" class="icon labelled toggle-button" aria-pressed={panel === "rules"} title="Reglas de certificación y precisión" onclick={() => onPanel("rules")}>

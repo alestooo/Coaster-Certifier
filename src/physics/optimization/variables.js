@@ -32,7 +32,7 @@ const SYMBOLS = Object.freeze({
   brakingLength: "d_f",
   brakeDeceleration: "a_f",
   springConstant: "k",
-  springDamping: "c_r",
+  springDamping: "c",
   boosterPower: "P",
   boosterAcceleration: "a_máx",
   trimDamping: "c",

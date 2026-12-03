@@ -201,7 +201,7 @@ export function drawForces({ ctx, camera, scene }, lead) {
  * @param {number} y
  */
 function drawForceSymbol(ctx, symbol, color, x, y) {
-  const { base, sub } = symbolParts(symbol);
+  const { base, sub, rest = "" } = symbolParts(symbol);
   const baseFont = `800 11px ${FONT_FAMILY}`;
   const subFont = `700 8px ${FONT_FAMILY}`;
 
@@ -210,7 +210,9 @@ function drawForceSymbol(ctx, symbol, color, x, y) {
   const baseWidth = ctx.measureText(base).width;
   ctx.font = subFont;
   const subWidth = sub ? ctx.measureText(sub).width : 0;
-  const left = x - (baseWidth + subWidth) / 2;
+  ctx.font = baseFont;
+  const restWidth = rest ? ctx.measureText(rest).width : 0;
+  const left = x - (baseWidth + subWidth + restWidth) / 2;
 
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
@@ -227,6 +229,11 @@ function drawForceSymbol(ctx, symbol, color, x, y) {
     ctx.font = subFont;
     ctx.strokeText(sub, left + baseWidth, y + SUBSCRIPT_DROP_PX);
     ctx.fillText(sub, left + baseWidth, y + SUBSCRIPT_DROP_PX);
+  }
+  if (rest) {
+    ctx.font = baseFont;
+    ctx.strokeText(rest, left + baseWidth + subWidth, y);
+    ctx.fillText(rest, left + baseWidth + subWidth, y);
   }
 
   ctx.restore();

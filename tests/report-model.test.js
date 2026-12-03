@@ -142,6 +142,13 @@ describe("modelo del informe", () => {
     expect(items(springDoc)["Compresión máxima"]).toMatch(/^\d+,\d m de \d+,\d m$/);
   });
 
+  test("frenado: las energías van en kJ, como en la interfaz", () => {
+    const block = section(anexoDoc, "Frenado").blocks.find(block => block.kind === "definitions");
+    const energy = block.items.find(item => plain(item.term).startsWith("Energía por disipar"));
+
+    expect(plain(energy.value)).toMatch(/^\d+,\d kJ$/);
+  });
+
   test("resorte: compresión en el frenado", () => {
     const braking = section(springDoc, "Frenado");
     const labels = braking.blocks.find(block => block.kind === "definitions").items.map(item => plain(item.term));

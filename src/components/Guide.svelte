@@ -86,22 +86,22 @@
         <article>
           <ShieldCheck size={18} />
           <h4>Contacto con la vía</h4>
-          <p>La vía debe empujar al tren: N = m·(g·cos θ + κ·v²) &gt; 0. Con «ruedas anti-levantamiento» puede ser negativa fuera del loop, pero la fuerza g no baja de n_mín.</p>
+          <p><RichText text={rich("La vía debe empujar al tren: N = m·(g·cos θ + κ·v²) > 0. Con «ruedas anti-levantamiento» puede ser negativa fuera del loop, pero la fuerza g no baja de n_mín.")} /></p>
         </article>
         <article>
           <Gauge size={18} />
           <h4>Fuerza g sobre los pasajeros</h4>
-          <p>Lo que siente el pasajero, n = N/(m·g): 1 g es estar sentado en reposo. Debe quedar entre n_mín y n_máx (el anexo fija −1 g y +5 g); la base del loop y las crestas son los puntos críticos.</p>
+          <p><RichText text={rich("Lo que siente el pasajero, n = N/(m·g): 1 g es estar sentado en reposo. Debe quedar entre n_mín y n_máx (el anexo fija −1 g y +5 g); la base del loop y las crestas son los puntos críticos.")} /></p>
         </article>
         <article>
           <Info size={18} />
           <h4>Recorrido completo</h4>
-          <p>El tren debe superar las subidas con v &gt; v_mín y llegar a la zona de frenado sin retroceder hasta A.</p>
+          <p><RichText text={rich("El tren debe superar las subidas con v > v_mín y llegar a la zona de frenado sin retroceder hasta A.")} /></p>
         </article>
         <article>
           <OctagonPause size={18} />
           <h4>Frenado</h4>
-          <p>Frenos: detención antes de F con d_det = v_E²/(2·a_f) y a_f ≤ 1 g. Resorte: x ≤ x_máx y sin rebote indefinido (un resorte ideal nunca detiene al tren).</p>
+          <p><RichText text={rich("Frenos: detención antes de F con d_det = v_E²/(2·a_f) y a_f ≤ 1 g. Resorte: x ≤ x_máx y sin rebote indefinido (un resorte ideal nunca detiene al tren).")} /></p>
         </article>
       </div>
     {:else}

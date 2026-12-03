@@ -61,14 +61,25 @@ export function formatSpeed(metersPerSecond: number): { main: string; secondary:
 }
 
 /** Energía en kJ, la unidad de la interfaz (el CSV sigue en J). */
-export function formatEnergy(joules: number, digits = 1): string {
-  return formatWithUnit(joules / J_PER_KJ, "kJ", digits);
+export function formatEnergy(joules: number | null | undefined, digits = 1): string {
+  return formatWithUnit(joules === null || joules === undefined ? joules : joules / J_PER_KJ, "kJ", digits);
 }
 
-/** Separa el símbolo del anexo en base y subíndice: «h_L» → h con subíndice L. */
-export function symbolParts(symbol: string): { base: string; sub?: string } {
+/** Letras y dígitos de un subíndice (la misma regla que `rich`): «·A» ya no es parte de «C_d·A». */
+const SUBSCRIPT = /^[\p{L}0-9]+/u;
+
+/**
+ * Separa el símbolo del anexo en base, subíndice y lo que sigue: «h_L» → h
+ * con subíndice L; «C_d·A» → C con subíndice d y «·A» normal.
+ */
+export function symbolParts(symbol: string): { base: string; sub?: string; rest?: string } {
   const separator = symbol.indexOf("_");
-  return separator > 0 ? { base: symbol.slice(0, separator), sub: symbol.slice(separator + 1) } : { base: symbol };
+  if (separator <= 0) return { base: symbol };
+
+  const after = symbol.slice(separator + 1);
+  const sub = SUBSCRIPT.exec(after)?.[0] ?? after;
+  const rest = after.slice(sub.length);
+  return rest ? { base: symbol.slice(0, separator), sub, rest } : { base: symbol.slice(0, separator), sub };
 }
 
 const SUPERSCRIPT_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹";

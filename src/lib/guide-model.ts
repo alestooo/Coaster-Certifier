@@ -22,7 +22,7 @@ export const MODEL_CARDS: readonly ModelCard[] = Object.freeze([
     id: "forces",
     title: "Fuerzas",
     text: "Sobre el carro actúan el peso, la normal de la vía, la rodadura y el aire. La vía es rígida y está en un plano vertical, con gravedad uniforme.",
-    formula: "f = μ·|N|    F_{aire} = ½·ρ·C_dA·v²"
+    formula: "f = μ·|N|    F_{aire} = ½·ρ·C_d·A·v²"
   },
   {
     id: "motion",
@@ -63,7 +63,7 @@ export const MODEL_CARDS: readonly ModelCard[] = Object.freeze([
   {
     id: "validation",
     title: "Validación",
-    text: "Pruebas automáticas contra soluciones cerradas: plano inclinado, energía, frenado con y sin aire, velocidad terminal, lanzador, frenos de ajuste, resorte, loop, cresta, la Tabla 5 del anexo y una prueba de equivalencia con el modelo anterior. El CSV del script headless permite auditar cada estado.",
-    formula: "d_{det} = v_E²/(2·a_f)    v_t² = 2·m·g·sin θ/(ρ·C_dA)"
+    text: "Pruebas automáticas contra soluciones cerradas: plano inclinado, energía, frenado con y sin aire, velocidad terminal, lanzador, frenos de ajuste, resorte, loop, cresta, la Tabla 5 del anexo y el tren de un carro contra el modelo de partícula. La descarga «Datos de cada instante (CSV)» permite auditar cada estado.",
+    formula: "d_{det} = v_E²/(2·a_f)    v_t² = 2·m·g·sin θ/(ρ·C_d·A)"
   }
 ]);

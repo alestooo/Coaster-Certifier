@@ -13,3 +13,11 @@ export function stoppedByViolation(status: string): boolean {
 export function endedRejected(status: string): boolean {
   return CUT_STATUSES.has(status) || status === "stalled";
 }
+
+/**
+ * Por qué un botón que necesita el dictamen está apagado: mientras se audita
+ * hay que esperar; si la auditoría falló no va a llegar.
+ */
+export function missingVerdictText(status: string): string {
+  return status === "error" ? "No hay dictamen" : "Esperá el dictamen";
+}

@@ -561,6 +561,7 @@
     <TelemetryDrawer
       {playback}
       result={playback.ready ? result : null}
+      status={session.audit.status}
       config={session.config}
       track={session.track}
       bind:open={telemetryOpen}

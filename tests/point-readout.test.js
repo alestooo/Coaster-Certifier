@@ -107,6 +107,6 @@ describe("Lectura sobre las manijas", () => {
 
     // Assert
     expect(afterViolation.lines).toEqual(["La simulación se detuvo en el primer incumplimiento, antes de este punto"]);
-    expect(beyondStall.lines).toEqual(["El tren no llega hasta aquí"]);
+    expect(beyondStall.lines).toEqual(probeLines(null));
   });
 });

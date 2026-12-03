@@ -1,5 +1,5 @@
 import { describe, test, expect, afterEach } from "vitest";
-import { OptimizerJob, optimizationKey } from "../src/lib/optimizer.svelte.ts";
+import { OptimizerJob, optimizationKey, searchLabel } from "../src/lib/optimizer.svelte.ts";
 import { designKey } from "../src/lib/design-key.ts";
 import { resolveConfig, findScenario, optimizeDesign } from "../src/physics/index.js";
 
@@ -228,3 +228,23 @@ describe("Trabajo del optimizador", () => {
     expect(job.inputsFor(b)).toEqual({ design: designKey(b), objective: "length", variables: ["brakingLength"], annexRanges: false });
   });
 });
+
+describe("El botón de búsqueda dice qué hay guardado", () => {
+  test("sin resultado invita a buscar; con uno que aprueba, «Ya optimizado»; con uno que no, «Ya buscado»", async () => {
+    const config = resolveConfig(findScenario("certification").config);
+    const job = new OptimizerJob();
+    expect(searchLabel(job.status, job.result)).toBe("Buscar una mejora");
+
+    // Sin valores elegidos la búsqueda falla siempre (ok: false), sin simular.
+    const options = { objective: "maxLoad", variables: [], annexRanges: false, budget: 10 };
+    job.start(config, options);
+    await stored(job, config, options);
+
+    expect(job.status).toBe("done");
+    expect(job.result?.ok).toBe(false);
+    expect(searchLabel(job.status, job.result)).toBe("Ya buscado con estos valores");
+    expect(searchLabel("done", { ...job.result, ok: true })).toBe("Ya optimizado con estos valores");
+    job.stop();
+  });
+});
+

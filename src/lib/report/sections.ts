@@ -3,7 +3,7 @@
  * Cada función arma una sección a partir del resultado auditado; el
  * número se asigna al final, según cuáles correspondan.
  */
-import { formatNumber, formatScientific, formatSeconds, kmh } from "../../ui/format";
+import { formatEnergy, formatNumber, formatScientific, formatSeconds, kmh } from "../../ui/format";
 import { MAX_POSE_DRIFT_M } from "../../physics/index.js";
 import { resultLines, elementRows, liftText, energyRows } from "../report-text";
 import { designCheckText } from "../design-checks-text";
@@ -112,7 +112,7 @@ export function brakingSection({ verdict, config }: AuditResult): Draft | null {
     entry("Margen restante", braking.remainingLength === null ? "—" : `${formatNumber(braking.remainingLength, MEASURED_DECIMALS)} m`),
     entry("Fuerza de frenado", `${formatNumber(braking.brakeForce, 0)} N`),
     entry(rich("Impulso (m·v_E)"), `${formatNumber(braking.impulse, 0)} N·s`),
-    entry(rich("Energía por disipar (½·m·v_E^2)"), `${formatNumber(braking.energyToDissipate, 0)} J`),
+    entry(rich("Energía por disipar (½·m·v_E^2)"), formatEnergy(braking.energyToDissipate)),
     ...(config.brakeMode === "spring" ? [entry("Compresión máxima", `${formatNumber(braking.maxCompression, valueDecimals("maxCompression"))} m de ${formatValue("maxCompression", config.maxCompression)}`)] : [])
   ];
 
@@ -127,13 +127,13 @@ export function sectionsSection({ verdict }: AuditResult): Draft {
     if (!part.reached) return [...head, missing("No alcanzado", 7)];
     return [
       ...head,
-      text(`${formatNumber(part.entrySpeed)} m/s`),
-      text(`${formatNumber(part.exitSpeed)} m/s`),
+      text(`${formatNumber(part.entrySpeed, MEASURED_DECIMALS)} m/s`),
+      text(`${formatNumber(part.exitSpeed, MEASURED_DECIMALS)} m/s`),
       text(`${formatNumber(part.maxLoad)} g`),
       text(`${formatNumber(part.minLoad)} g`),
       text(`${formatNumber(part.minNormal, 0)} N`),
-      text(`${formatNumber(part.duration)} s`),
-      text(`${formatNumber(part.dissipated, 0)} J`)
+      text(`${formatNumber(part.duration, MEASURED_DECIMALS)} s`),
+      text(formatEnergy(part.dissipated))
     ];
   });
   return { id: "sections", title: "Tramos", blocks: [{ kind: "table", columns, rows }] };
@@ -246,7 +246,7 @@ export function methodSection({ config, report }: AuditResult): Draft {
   const items = [
     train,
     "La vía es rígida y está en un plano vertical: el tren no puede salirse de ella, y la fuerza normal N es la que la vía hace para mantenerlo en su curva.",
-    `Fuerzas: el peso m·g, la normal N, el rozamiento μ·|N| contra el movimiento, la resistencia del aire ½·ρ·C_dA·v^2 (ρ = ${formatNumber(config.airDensity, 1)} kg/m³), el empuje de los lanzadores y los frenos.`,
+    `Fuerzas: el peso m·g, la normal N, el rozamiento μ·|N| contra el movimiento, la resistencia del aire ½·ρ·C_d·A·v^2 (ρ = ${formatNumber(config.airDensity, 1)} kg/m³), el empuje de los lanzadores y los frenos.`,
     `Integración numérica con Runge-Kutta de orden 4 y paso de hasta ${formatNumber(config.maxSubstep * 1000, 2)} ms; los eventos (paso por un punto, detención, incumplimiento) se ubican por bisección.`,
     "La fuerza g es n = N/(m·g), lo que siente un pasajero respecto de su peso. El diseño se aprueba si en todo instante cumple las reglas y el tren se detiene dentro de la zona de frenado.",
     "El balance de energía (cinética, potencial, disipada y aportada) se verifica en cada paso; su error máximo figura en «Extremos del recorrido».",

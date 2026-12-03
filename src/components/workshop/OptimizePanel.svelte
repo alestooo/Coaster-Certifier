@@ -8,7 +8,7 @@
   import ChangeCard from "./ChangeCard.svelte";
   import { fixTitle } from "../../lib/fix-text";
   import { optimizationVariables, defaultVariables, OBJECTIVES, OPTIMIZATION_BUDGET } from "../../physics/index.js";
-  import type { OptimizerJob, ObjectiveId } from "../../lib/optimizer.svelte";
+  import { searchLabel, type OptimizerJob, type ObjectiveId } from "../../lib/optimizer.svelte";
   import { formatNumber } from "../../ui/format";
   import { valueDecimals } from "../../lib/value-format";
   import { designKey } from "../../lib/design-key";
@@ -198,7 +198,7 @@
     {:else}
       <div class="actions">
         <Button variant="primary" onclick={search} disabled={chosen.length === 0 || optimized} icon={Sparkles}>
-          {optimized ? "Ya optimizado con estos valores" : "Buscar una mejora"}
+          {searchLabel(job.status, job.result)}
         </Button>
       </div>
       {#if chosen.length === 0}<p class="note">Elegí al menos un valor para cambiar.</p>{/if}

@@ -122,7 +122,7 @@
       limits={[ESTIMATE_ASSUMPTIONS.supportSpacing.range[0], ESTIMATE_ASSUMPTIONS.supportSpacing.range[1]]}
       onInput={value => (supportSpacing = value)}
     />
-    <p class="note">El ángulo y la eficiencia de la subida se editan en «Salida» (un clic en la caída inicial). La masa es la del tren y los pasajeros.</p>
+    <p class="note">La subida (ángulo, rapidez de la cadena y eficiencia) se edita en «Salida» (un clic en la caída inicial). La masa es la del tren y los pasajeros.</p>
   </section>
 {:else}
   <p class="note">La estimación aparece cuando termina la auditoría del diseño.</p>

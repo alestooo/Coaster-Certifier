@@ -352,7 +352,7 @@ export class DesignSession {
 
     if (invalidCart || invalidPassenger) {
       throw new ConfigError(
-        `Cada pasajero debe pesar entre ${MIN_PASSENGER_MASS} y ${MAX_PASSENGER_MASS} kg y cada carrito entre ${minCart} y ${maxCart} kg.`,
+        `Cada pasajero debe pesar entre ${MIN_PASSENGER_MASS} y ${MAX_PASSENGER_MASS} kg y cada carro entre ${minCart} y ${maxCart} kg.`,
         "mass"
       );
     }

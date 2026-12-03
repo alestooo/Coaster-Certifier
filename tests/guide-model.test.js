@@ -49,9 +49,14 @@ describe("«Modelo» de la Guía en tarjetas", () => {
     for (const item of MODEL_CARDS) expect(item.formula, item.id).not.toMatch(/= −c·v/);
   });
 
-  test("no se pierde nada de lo que decía el modelo: c por carro en el tren articulado y la equivalencia con el modelo anterior", () => {
+  test("no se pierde nada de lo que decía el modelo: c por carro en el tren articulado y el tren de un carro contra la partícula", () => {
     expect(card("elements").text).toMatch(/c por carro/);
-    expect(card("validation").text).toMatch(/equivalencia con el modelo anterior/);
+    expect(card("validation").text).toMatch(/un carro contra el modelo de partícula/);
+  });
+
+  test("«Validación» no usa jerga de desarrollo: nombra la descarga del CSV", () => {
+    expect(card("validation").text).not.toMatch(/modelo anterior|script headless/);
+    expect(card("validation").text).toMatch(/Datos de cada instante \(CSV\)/);
   });
 });
 

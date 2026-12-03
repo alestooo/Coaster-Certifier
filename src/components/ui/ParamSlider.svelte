@@ -4,6 +4,8 @@
   import NumberField from "./NumberField.svelte";
   import { valueToSlider, sliderToValue, decimalsFor, stepFrom, SLIDER_STEPS } from "../../lib/ui/slider-scale";
   import { formatNumber } from "../../ui/format";
+  import RichText from "./RichText.svelte";
+  import { rich } from "../../lib/report/rich";
 
   /**
    * Un valor del diseño: slider (con los límites del diseño actual) y valor
@@ -121,7 +123,7 @@
   />
 
   {#if showHelp}
-    <p class="help" id={`help-${id}`}>{help}</p>
+    <p class="help" id={`help-${id}`}><RichText text={rich(help)} /></p>
   {/if}
 
   {#if error}

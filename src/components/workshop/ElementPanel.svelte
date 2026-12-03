@@ -29,7 +29,7 @@
 
   const toKilo = ([min, max]: [number, number]): [number, number] => [min / 1000, max / 1000];
 
-  const REMOVE_LOOP_HINT = "Para quitar el loop, usá «Quitar loop» en la barra sobre el punto.";
+  const REMOVE_LOOP_HINT = "Para quitar el loop, usá «Quitar loop» en el menú del punto.";
 
   let reason = $state("");
   let element = $derived(config.track[index]);

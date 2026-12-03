@@ -104,15 +104,15 @@ export const FIELD_GROUPS: FieldGroup[] = [
         label: "Fricción (rodadura y aire)",
         unit: "",
         step: 0.001,
-        help: "Coeficiente efectivo: la fricción vale f = μ·N y se opone al movimiento (μ = 0,02 es el 2 % de la normal; en 0 no hay pérdidas). Si el aire está en 0 (C_dA = 0), μ también lo representa; con aire, μ queda solo como rodadura."
+        help: "Coeficiente efectivo: la fricción vale f = μ·N y se opone al movimiento (μ = 0,02 es el 2 % de la normal; en 0 no hay pérdidas). Si el aire está en 0 (C_d·A = 0), μ también lo representa; con aire, μ queda solo como rodadura."
       },
       {
         key: "airDragArea",
-        symbol: "C_dA",
+        symbol: "C_d·A",
         label: "Área de arrastre (aire)",
         unit: "m²",
         step: 0.1,
-        help: "Resistencia del aire F = ½·ρ·C_dA·v², con ρ = 1,2 kg/m³: crece con el cuadrado de la rapidez. Un tren de varios carros ronda 2 a 4 m². En 0 no hay aire.",
+        help: "Resistencia del aire F = ½·ρ·C_d·A·v², con ρ = 1,2 kg/m³: crece con el cuadrado de la rapidez. Un tren de varios carros ronda 2 a 4 m². En 0 no hay aire.",
         hint: config =>
           config.airDragArea === 0
             ? ""
@@ -278,7 +278,7 @@ const ELEMENT_FIELDS: FieldDefinition[] = [
     label: "Altura de la colina",
     unit: "m",
     step: 0.5,
-    help: "Altura de la cresta D sobre el suelo. Para quitar la colina, usá «Borrar colina» en la barra sobre ella."
+    help: "Altura de la cresta D sobre el suelo. Para quitar la colina, usá «Borrar colina» en el menú de la colina."
   },
   {
     key: "hillCrestRadius",

@@ -13,15 +13,18 @@
   // Solo las especificaciones: Chart.js viaja con ChartCard, que se precarga en reposo o al abrir las gráficas.
   import { chartSpecs, type ChartView } from "../../ui/charts/chart-spec.js";
   import type { Playback } from "../../lib/playback.svelte";
-  import type { AuditResult } from "../../lib/live-audit.svelte";
+  import type { AuditResult, AuditStatus } from "../../lib/live-audit.svelte";
   import type { SimulationConfig, SimulationState, Track } from "../../lib/types";
   import { formatNumber } from "../../ui/format";
   import { createInitialState } from "../../physics/index.js";
+  import { missingVerdictText } from "../../lib/run-status";
 
   interface Props {
     playback: Playback;
     /** Dictamen del diseño vigente (null mientras se audita). */
     result: AuditResult | null;
+    /** Estado de la auditoría: si falló, los botones dicen que no hay dictamen en vez de pedir esperar. */
+    status: AuditStatus;
     /** Diseño vigente: el tren parado en A cuando todavía no hay recorrido. */
     config: SimulationConfig;
     track: Track;
@@ -32,7 +35,9 @@
     onDownloadAll: () => void;
   }
 
-  let { playback, result, config, track, open = $bindable(), chartView = $bindable(), onDownloadAll }: Props = $props();
+  let { playback, result, status, config, track, open = $bindable(), chartView = $bindable(), onDownloadAll }: Props = $props();
+
+  let unavailableText = $derived(missingVerdictText(status));
 
   const J_PER_KJ = 1000;
   /** Durante la reproducción, las lecturas y el cabezal de las gráficas cambian a lo sumo cada tanto (ms de tiempo real). */
@@ -121,7 +126,7 @@
     {#if open}
       <div class="chart-tools">
         <Segmented label="Eje horizontal" size="sm" value={chartView.xAxis} options={AXIS_OPTIONS} onChange={xAxis => (chartView = { ...chartView, xAxis })} />
-        <Button size="sm" icon={Download} disabled={!result} title={result ? undefined : "Esperá el dictamen"} onclick={onDownloadAll}>Descargar todas (ZIP)</Button>
+        <Button size="sm" icon={Download} disabled={!result} title={result ? undefined : unavailableText} onclick={onDownloadAll}>Descargar todas (ZIP)</Button>
       </div>
     {/if}
   </header>
@@ -141,6 +146,7 @@
             {events}
             {headState}
             canDownload={result !== null}
+            {unavailableText}
             onCustomChange={custom => (chartView = { ...chartView, custom })}
           />
         {/if}

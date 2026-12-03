@@ -51,3 +51,11 @@ describe("Notación científica con coma", () => {
     expect(formatScientific(-0.0031, 1)).toBe("−3,1·10⁻³");
   });
 });
+
+describe("Símbolos con algo después del subíndice", () => {
+  test("«C_d·A» pone solo «d» abajo y deja «·A» normal", () => {
+    expect(symbolParts("C_d·A")).toEqual({ base: "C", sub: "d", rest: "·A" });
+    expect(symbolParts("x_máx")).toEqual({ base: "x", sub: "máx" });
+    expect(symbolParts("H")).toEqual({ base: "H" });
+  });
+});

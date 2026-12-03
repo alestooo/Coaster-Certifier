@@ -10,6 +10,9 @@
   import { formatValue } from "../../lib/value-format";
   import ActionMenu from "../ui/ActionMenu.svelte";
   import { designCheckText } from "../../lib/design-checks-text";
+  import RichText from "../ui/RichText.svelte";
+  import { missingVerdictText } from "../../lib/run-status";
+  import { rich } from "../../lib/report/rich";
   import { carLabel } from "../../lib/report-text";
   import { brakingCard as brakingCardFor } from "../../lib/braking-card";
   import type { DownloadItem } from "../../lib/report/exporter";
@@ -118,7 +121,7 @@
               class="issue"
               disabled={status !== "ready"}
               onclick={() => onShowIssue(index)}
-              title={status === "ready" ? "Ver en la pista y cómo corregirlo" : "Esperá el dictamen del diseño nuevo"}
+              title={status === "ready" ? "Ver en la pista y cómo corregirlo" : `${missingVerdictText(status)} del diseño nuevo`}
             >
               <AlertTriangle size={15} />
               <span class="issue-text">
@@ -145,7 +148,7 @@
           {@const text = designCheckText(check)}
           <li class:fail={!check.ok} class:warn={!check.ok && check.severity === "warning"}>
             <strong><CheckMark ok={check.ok} severity={check.severity} size={14} /> {text.name}</strong>
-            <span><code>{check.formula}</code> · {text.detail}</span>
+            <span><code><RichText text={rich(check.formula)} /></code> · <RichText text={rich(text.detail)} /></span>
           </li>
         {/each}
       </ul>

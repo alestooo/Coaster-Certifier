@@ -29,10 +29,16 @@ describe("Lectura al pasar el cursor por la vía", () => {
     const readout = { distance: 84.23, time: 3.14, speed: 14.2, load: 3.123, normalKn: 17.8, section: "Loop 1" };
 
     expect(probeLines(readout)).toEqual(["s = 84,2 m · t = 3,1 s", "v = 14,2 m/s · 3,12 g · N = 17,8 kN"]);
-    expect(probeLines(null)).toEqual(["El tren no llega hasta aquí"]);
+    expect(probeLines(null)).toEqual(["El tren no llega hasta acá"]);
   });
 
   test("si la simulación se detuvo en un incumplimiento, la sonda no dice que el tren no llega", () => {
     expect(probeLines(null, { stoppedByViolation: true })).toEqual(["La simulación se detuvo en el primer incumplimiento, antes de este punto"]);
+  });
+});
+
+describe("Lectura donde el tren no llega", () => {
+  test("dice «acá», como el resto de la interfaz", () => {
+    expect(probeLines(null)[0]).toBe("El tren no llega hasta acá");
   });
 });

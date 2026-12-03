@@ -21,10 +21,11 @@
     events: Verdict["violations"];
     headState: SimulationState | null;
     canDownload: boolean;
+    unavailableText: string;
     onCustomChange: (axes: CustomAxes) => void;
   }
 
-  let { Card, specs, history, config, track, events, headState, canDownload, onCustomChange }: Props = $props();
+  let { Card, specs, history, config, track, events, headState, canDownload, unavailableText, onCustomChange }: Props = $props();
 
   let board: HTMLDivElement;
   let width = $state(0);
@@ -82,6 +83,7 @@
         {events}
         {headState}
         {canDownload}
+        {unavailableText}
         {onCustomChange}
         expanded={expanded === spec.kind}
         onExpand={() => expand(spec.kind)}
