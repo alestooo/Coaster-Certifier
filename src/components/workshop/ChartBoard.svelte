@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { DownloadNotice } from "../lab/download-notice";
   import { tick } from "svelte";
   import type ChartCard from "../lab/ChartCard.svelte";
   import { chartColumns, CHART_CARD_MIN_PX } from "../../lib/chart-layout";
@@ -23,11 +24,11 @@
     canDownload: boolean;
     unavailableText: string;
     onCustomChange: (axes: CustomAxes) => void;
-    /** Una descarga de PNG falló: el aviso con «Reintentar». */
-    onDownloadError: (message: string, retry: () => void) => void;
+    /** Cómo terminó la descarga de una gráfica suelta (lista, o el error con «Reintentar»). */
+    onDownloadNotice: (notice: DownloadNotice) => void;
   }
 
-  let { Card, specs, history, config, track, events, headState, canDownload, unavailableText, onCustomChange, onDownloadError }: Props = $props();
+  let { Card, specs, history, config, track, events, headState, canDownload, unavailableText, onCustomChange, onDownloadNotice }: Props = $props();
 
   let board: HTMLDivElement;
   let width = $state(0);
@@ -92,7 +93,7 @@
         {canDownload}
         {unavailableText}
         {onCustomChange}
-        {onDownloadError}
+        {onDownloadNotice}
         expanded={expanded === spec.kind}
         onExpand={() => expand(spec.kind)}
         onCollapse={collapse}

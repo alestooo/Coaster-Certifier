@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import { createReportExporter, DOWNLOAD_LABELS, reportJson, chartImageJobs } from "../src/lib/report/exporter.ts";
 import { scenarioConfig } from "./report-helpers.js";
 import { auditResultFor } from "./helpers.js";
@@ -37,6 +37,26 @@ describe("exportador de descargas", () => {
     await exporter.items.find(item => item.id === "csv").run();
     expect(progress).toEqual(["Preparando los datos…", null]);
     expect(errors).toEqual(["No se pudieron preparar los datos."]);
+  });
+
+  describe("con un documento donde descargar (retoques: avisar cuando la descarga está lista)", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    test("al terminar bien, avisa qué se descargó; si falla, no", async () => {
+      const result = await auditResultFor(scenarioConfig("certification"));
+      const done = [];
+      const errors = [];
+      const exporter = createReportExporter({ result: () => result, passengers: () => [], onError: message => errors.push(message), onDone: message => done.push(message) });
+      vi.stubGlobal("document", { createElement: () => ({ click() {} }) });
+
+      await exporter.items.find(item => item.id === "csv").run();
+      await exporter.items.find(item => item.id === "json").run();
+      vi.unstubAllGlobals();
+      await exporter.items.find(item => item.id === "csv").run();
+
+      expect(done).toEqual(["Datos descargados (CSV)", "Dictamen descargado (JSON)"]);
+      expect(errors).toEqual(["No se pudieron preparar los datos."]);
+    });
   });
 
   test("el informe lista los pasajeros del resultado auditado, no los que se están editando", async () => {

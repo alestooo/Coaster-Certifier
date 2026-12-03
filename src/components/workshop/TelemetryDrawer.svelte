@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { DownloadNotice } from "../lab/download-notice";
   import { untrack } from "svelte";
   import { ChartLine, Download } from "lucide-svelte";
   import LoadError from "../LoadError.svelte";
@@ -33,11 +34,11 @@
     chartView: ChartView;
     /** Descarga las ocho gráficas que se ven, en un ZIP. */
     onDownloadAll: () => void;
-    /** Una descarga de una gráfica suelta falló: el aviso con «Reintentar». */
-    onDownloadError: (message: string, retry: () => void) => void;
+    /** Cómo terminó la descarga de una gráfica suelta (lista, o el error con «Reintentar»). */
+    onDownloadNotice: (notice: DownloadNotice) => void;
   }
 
-  let { playback, result, status, config, track, open = $bindable(), chartView = $bindable(), onDownloadAll, onDownloadError }: Props = $props();
+  let { playback, result, status, config, track, open = $bindable(), chartView = $bindable(), onDownloadAll, onDownloadNotice }: Props = $props();
 
   /** La grilla: con una gráfica ampliada, Esc en cualquier lugar del panel vuelve a la grilla. */
   let board = $state<{ handleEscape: (event: KeyboardEvent) => void }>();
@@ -156,7 +157,7 @@
             canDownload={result !== null}
             {unavailableText}
             onCustomChange={custom => (chartView = { ...chartView, custom })}
-            {onDownloadError}
+            {onDownloadNotice}
           />
         {/if}
       {:catch error}

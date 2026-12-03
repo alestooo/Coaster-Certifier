@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { FixChange } from "../../lib/fix-text";
   import SidePanel from "./SidePanel.svelte";
   import SelectionPanel from "./SelectionPanel.svelte";
   import ElementPanel from "./ElementPanel.svelte";
@@ -54,7 +55,7 @@
     onOpenReport: () => Promise<boolean>;
     onOptimize: () => void;
     onSelectElement: (index: number | null) => void;
-    onApply: (config: SimulationConfig, kind: "fix" | "optimization") => void;
+    onApply: (config: SimulationConfig, kind: "fix" | "optimization", changes: readonly FixChange[]) => void;
     onGesture: (active: boolean) => void;
   }
 
@@ -172,7 +173,7 @@
             {fixes}
             {ghost}
             onPreview={(config: SimulationConfig | null) => (ghost = config)}
-            onApply={(config: SimulationConfig) => onApply(config, "fix")}
+            onApply={(config: SimulationConfig, changes: readonly FixChange[]) => onApply(config, "fix", changes)}
           />
         {/if}
       {:catch error}
@@ -195,9 +196,9 @@
         draftKey={designKey(session.preview?.config ?? session.draft)}
         ghost={optimizerGhost}
         onPreview={config => (optimizerGhost = config)}
-        onApply={config => {
+        onApply={(config, changes) => {
           optimizerGhost = null;
-          onApply(config, "optimization");
+          onApply(config, "optimization", changes);
         }}
       />
     </SidePanel>

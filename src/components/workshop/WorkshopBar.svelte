@@ -80,15 +80,17 @@
     class="verdict {verdict.kind}"
     class:active={panel === "verdict"}
     aria-pressed={panel === "verdict"}
-    title="Ver el dictamen"
+    title={verdict.kind === "ok" || verdict.kind === "idle" ? "Ver el dictamen" : `${verdict.text}. Ver el dictamen`}
     data-tour="verdict"
     onclick={() => onPanel("verdict")}
   >
     <span class="verdict-icon">{#if verdict.icon}<verdict.icon size={16} />{:else}<Spinner size={16} />{/if}</span>
-    <span class="verdict-text" role="status" aria-live="polite">
-      <span class="long">{verdict.text}</span><span class="short">{verdict.short}</span>
-    </span>
+    <!-- Se ve una palabra (en el teléfono, solo el ícono); el motivo completo es el nombre del botón. -->
+    <span class="verdict-word" aria-hidden="true">{verdict.short}</span>
+    <span class="visually-hidden">{verdict.text}</span>
   </button>
+  <!-- Fuera del botón (lo de adentro de un botón no se anuncia): cada cambio de dictamen se lee una vez. -->
+  <span class="visually-hidden" role="status" aria-live="polite">{verdict.text}</span>
 </header>
 
 <style>
@@ -157,20 +159,10 @@
   }
 
   .verdict {
-    max-width: min(420px, 38vw);
     padding: 0 12px;
     border-radius: 999px;
     border-color: var(--border);
     background: var(--surface-soft);
-  }
-
-  .verdict-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .verdict .short {
-    display: none;
   }
 
   .verdict.ok {
@@ -205,12 +197,19 @@
       display: none;
     }
 
-    .verdict .long {
-      display: none;
+  }
+
+  /* Teléfono: solo el ícono y el color; el motivo va en los avisos. */
+  @media (max-width: 700px) {
+    .verdict {
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
     }
 
-    .verdict .short {
-      display: inline;
+    .verdict-word {
+      display: none;
     }
   }
 

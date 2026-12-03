@@ -50,6 +50,8 @@ export interface ExporterDeps {
   onError: (message: string, retry: () => void) => void;
   /** Qué se está preparando (el PDF y los ZIP tardan unos segundos); null cuando ya no queda ninguna. */
   onProgress?: (label: string | null) => void;
+  /** Qué se terminó de descargar («Informe descargado (PDF)»); imprimir no avisa (el diálogo ya se ve). */
+  onDone?: (message: string) => void;
   /** Cómo esperar a que el navegador esté ocioso (la precarga no debe trabar la interfaz). */
   whenIdle?: (task: () => void) => void;
   /** Lo que muestra el panel de gráficas: las imágenes de los ZIP son esas (por defecto, las de al abrir). */
@@ -93,6 +95,16 @@ const PROGRESS: Readonly<Record<DownloadId, string>> = Object.freeze({
   json: "Preparando el dictamen…",
   charts: "Dibujando las gráficas…",
   all: "Armando el ZIP con todo…"
+});
+
+/** Lo que se avisa al terminar bien; imprimir abre su propio diálogo y no avisa. */
+const DONE: Readonly<Partial<Record<DownloadId, string>>> = Object.freeze({
+  pdf: "Informe descargado (PDF)",
+  html: "Informe descargado (HTML)",
+  csv: "Datos descargados (CSV)",
+  json: "Dictamen descargado (JSON)",
+  charts: "Gráficas descargadas (ZIP)",
+  all: "Todo descargado (ZIP)"
 });
 
 const FIGURES: readonly FigureKind[] = ["load", "speed", "energy"];
@@ -217,6 +229,8 @@ export function createReportExporter(deps: ExporterDeps): ReportExporter {
     deps.onProgress?.(PROGRESS[id]);
     try {
       await actions[id](result, issuedAt ?? now());
+      const done = DONE[id];
+      if (done) deps.onDone?.(done);
     } catch {
       deps.onError(FAILURES[id], retry);
     } finally {

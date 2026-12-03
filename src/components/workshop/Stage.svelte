@@ -54,6 +54,8 @@
     /** Alto de la hoja del panel en el teléfono (0 si el panel va al costado). */
     sheetInset?: number;
     onSelectElement: (index: number | null) => void;
+    /** Un doble clic no pudo agregar un punto: el motivo va a los avisos. */
+    onPointRefused: (reason: string) => void;
     /** Opciones del botón (?): la ayuda vive en el lienzo, en todos los anchos. */
     help: { onGuide: () => void; onTour: () => void; onShortcuts: () => void; onCredits: () => void };
     /** El recorrido guiado muestra la Vista abierta. */
@@ -74,6 +76,7 @@
     selectedElement,
     sheetInset = 0,
     onSelectElement,
+    onPointRefused,
     help,
     viewHeld = false
   }: Props = $props();
@@ -105,8 +108,6 @@
   /** Punto de la vía bajo el cursor, para la lectura de v, g y N. */
   let hover = $state.raw<{ x: number; y: number; distance: number } | null>(null);
   let panning = $state(false);
-  /** Motivo por el que no se pudo agregar un punto con doble clic. */
-  let pointMessage = $state("");
   let pendingSelect: ReturnType<typeof setTimeout> | null = null;
   /** Gesto de rueda en curso: la escala cambia en cada evento y no se cachea una capa por evento. */
   let wheeling = $state(false);
@@ -134,12 +135,6 @@
 
   let playback = $derived(session.playback);
   let live = $derived(!playback.playing && session.preview ? session.preview : { config: session.config, track: session.track });
-
-  // Un aviso de «no se puede agregar» vale hasta que el trazado cambia.
-  $effect(() => {
-    void live.config.track;
-    untrack(() => (pointMessage = ""));
-  });
 
   // Con otra pista (deshacer con el teclado, plantilla), la lectura vieja quedaría flotando fuera de la vía.
   $effect(() => {
@@ -748,11 +743,10 @@
 
     const result = insertPoint(live.config, hit.x, hit.y);
     if ("error" in result) {
-      pointMessage = result.error;
+      onPointRefused(result.error);
       return;
     }
 
-    pointMessage = "";
     session.setTrack(result.track, { step: true });
     onSelectElement(result.index);
   }
@@ -832,13 +826,6 @@
     </div>
   {/if}
 
-  <div class="overlay top-left">
-    <!-- Los avisos responden a lo que se acaba de hacer; la ayuda general está en el recorrido guiado. -->
-    {#if pointMessage}
-      <p class="hint warn" role="status">{pointMessage}</p>
-    {/if}
-  </div>
-
   <div class="overlay top-right">
     <ViewMenu {layers} onChange={changeLayers} config={live.config} track={live.track} current={auditCurrent} held={viewHeld} />
   </div>
@@ -902,11 +889,6 @@
     pointer-events: auto;
   }
 
-  .top-left {
-    top: 12px;
-    left: 12px;
-  }
-
   .top-right {
     top: 12px;
     right: 12px;
@@ -922,27 +904,6 @@
     bottom: 12px;
     gap: var(--space-2);
   }
-
-  .hint {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    padding: 7px 8px 7px 12px;
-    border-radius: 999px;
-    background: var(--overlay-surface);
-    box-shadow: var(--shadow-sm);
-    color: var(--text-soft);
-    font-size: 12px;
-    font-weight: 700;
-    backdrop-filter: blur(6px);
-  }
-
-  .hint.warn {
-    background: var(--accent-soft);
-    color: var(--warn-text);
-  }
-
 
   /* En el teléfono, la barra de reproducción sube sobre la hoja. */
   @media (max-width: 700px) {

@@ -343,7 +343,7 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
    - **Teclado:** Tab elige una manija. Las flechas mueven los puntos y las crestas 1 m, y las manijas de un eje un paso (Shift = ×10). Supr borra el elemento. En A, v₀ y F, Enter o doble clic permite escribir el valor. La lista completa está en «Atajos de teclado», en el botón (?).
 
    El trazado «Personalizado» del selector es solo un punto de partida más: se edita igual que los demás.
-2. **Auditoría en vivo, sobre la vía.** Cada cambio se simula completo en un Web Worker y la píldora de la barra muestra el dictamen: «Aprobado» o «Rechazado: …» con el motivo. El resultado se dibuja en la propia pista:
+2. **Auditoría en vivo, sobre la vía.** Cada cambio se simula completo en un Web Worker y la píldora de la barra muestra el dictamen en una palabra, «Aprobado» o «Rechazado» (en el teléfono, solo su ícono y su color); el motivo de un rechazo aparece en un aviso con «Ver problema». El resultado se dibuja en la propia pista:
    - **Franja de fuerza g:** cada tramo se tiñe con lo que sienten los pasajeros. Se apaga desde «Vista», donde están sus colores.
 
      | Color | Leyenda | Umbral (al pasar el puntero) |
@@ -356,12 +356,13 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
    - **Pin en cada incumplimiento:** al tocarlo (o al elegir el problema en el Dictamen, que deja «‹ Dictamen» para volver) se abre el panel «Problema»: qué pasa, «Por qué pasa» y hasta tres **correcciones verificadas** (cada una se comprueba simulando el recorrido completo). Con varios carros, el pin está donde estaba el carro que incumplió, y el Dictamen y el informe lo nombran («en Subida (carro 6)»).
      - Cada corrección es una tarjeta con los valores que cambia, con los decimales de su campo. Con el puntero encima (o el foco del teclado) la pista corregida se dibuja punteada en verde; si no se ve entera, la vista la encuadra. Un clic (o Enter) la aplica.
      - En el teléfono, el primer toque la muestra («Tocá de nuevo para aplicar») y el segundo la aplica.
-     - Al aplicar, un aviso «Corrección aplicada» ofrece «Deshacer» mientras el diseño no cambie; se va solo a los 8 s.
+     - Al aplicar, un aviso «Corrección aplicada» dice qué cambió y ofrece «Deshacer» mientras el diseño no cambie; se va solo a los 8 s (una línea abajo muestra cuánto le queda).
+   - **Avisos:** todos con el mismo aviso, arriba al centro del lienzo: lo aplicado, un rechazo, una descarga en curso, lista o fallida (con «Reintentar»). En el teléfono el aviso es una sola fila junto a «Vista», en la franja de arriba que el encuadre deja sin pista.
    - **Lectura al pasar el cursor por la vía:** muestra s, t, v, fuerza g y fuerza normal en ese punto.
 
    **Deshacer / Rehacer** (Ctrl+Z / Ctrl+Shift+Z; ⌘ en Mac, también en sus tooltips) agrupa cada gesto en un solo paso. Volver a un diseño ya auditado (deshacer, rehacer o volver a un trazado) muestra su dictamen al instante, sin simular: se recuerdan los últimos 12.
 3. **Paneles a pedido**, uno a la vez, que se cierran con Esc:
-   - *Elemento*: un clic en un punto, un loop, una colina o la recta final, sobre su manija o sobre su tramo de vía. El panel («Loop», «Colina», «Punto N de M», «Recta final») muestra su lectura del dictamen y sus valores (x, altura, h_L y R, o h_c y ρ_c, o la x de E), cada uno con un slider y un campo que acepta coma decimal. La cámara no se mueve, salvo que la hoja del panel tape el elemento (en el teléfono).
+   - *Elemento*: un clic en un punto, un loop, una colina o la recta final, sobre su manija o sobre su tramo de vía (arrastrar una manija la mueve sin abrir nada; el temblor de menos de 4 px cuenta como clic). El panel («Loop», «Colina», «Punto N de M», «Recta final») muestra su lectura del dictamen y sus valores (x, altura, h_L y R, o h_c y ρ_c, o la x de E), cada uno con un slider y un campo que acepta coma decimal. La cámara no se mueve, salvo que la hoja del panel tape el elemento (en el teléfono).
    - *Salida* y *Frenado*: un clic en la caída inicial (o el primer tramo, si es plano) o en la zona de frenado. La cámara encuadra esa parte y el panel muestra H, v₀, μ y el aire (C_d·A), con la subida por cadena (ponerla o quitarla, su ángulo, la eficiencia del motor, la rapidez de la cadena y la potencia que pide), o el sistema de frenado.
    - *Lanzador* y *Frenos de ajuste*: x, altura y largo, más la potencia y la aceleración máxima del lanzador, o el coeficiente c de los frenos con la Δv que le quitan al tren. Mientras el tren está adentro, la zona se enciende en el lienzo.
    - *Dictamen*: fuerza g máxima y mínima, rapidez máxima, distancia de frenado, incumplimientos en lenguaje claro (cada uno lleva a su pin), las condiciones de diseño (entre ellas el radio mínimo para carros de 2,8 m, que avisa en qué curva sin rechazar el diseño), «Ver informe de certificación» y un menú «Descargar».

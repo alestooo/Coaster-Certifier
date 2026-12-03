@@ -2,36 +2,32 @@
   import type { Snippet } from "svelte";
 
   /**
-   * Región única de avisos del taller: abajo al centro del lienzo, por encima
-   * de sus controles de abajo (y, así, de las gráficas). `lift` la sube
-   * cuando la hoja del panel (teléfono) tapa la parte de abajo del lienzo.
+   * Región única de avisos del taller: arriba al centro del lienzo, cerca del
+   * botón del dictamen y lejos de la reproducción, la cámara y la hoja del
+   * teléfono. En el teléfono va en la fila del botón «Vista» (la franja que el
+   * encuadre deja sin pista), de borde a borde hasta ese botón, y los avisos
+   * se apilan en el mismo lugar: el último queda arriba.
    */
-  interface Props {
-    /** Cuánto tapa la hoja la parte de abajo del lienzo (px). */
-    lift?: number;
-    children: Snippet;
-  }
-
-  let { lift = 0, children }: Props = $props();
+  let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="notices" role="region" aria-label="Avisos" style:--lift={`${lift}px`}>
+<div class="notices" role="region" aria-label="Avisos">
   {@render children()}
 </div>
 
 <style>
   .notices {
-    /* Arriba de la reproducción, la cámara y el (?) (a 12 px del borde, de un control de alto). */
-    --clearance: calc(var(--canvas-control) + 2 * var(--space-3));
+    /* Lo que ocupa a cada lado el botón «Vista» (arriba a la derecha) con su margen. */
+    --side: calc(var(--space-3) + var(--canvas-control) + var(--space-2));
 
     position: absolute;
+    top: var(--space-3);
     left: 50%;
-    bottom: calc(var(--lift) + var(--clearance));
     z-index: 60;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    width: min(360px, calc(100% - 32px));
+    width: min(400px, calc(100% - 2 * var(--side)));
     translate: -50% 0;
     pointer-events: none;
   }
@@ -40,10 +36,17 @@
     pointer-events: auto;
   }
 
-  /* En el teléfono la píldora de reproducción sube a 60 px del borde (ver Stage). */
   @media (max-width: 700px) {
     .notices {
-      --clearance: calc(60px + var(--canvas-control) + var(--space-3));
+      display: grid;
+      left: var(--space-3);
+      right: var(--side);
+      width: auto;
+      translate: none;
+    }
+
+    .notices > :global(*) {
+      grid-area: 1 / 1;
     }
   }
 </style>

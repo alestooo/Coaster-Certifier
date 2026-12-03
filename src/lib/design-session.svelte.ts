@@ -141,7 +141,7 @@ export class DesignSession {
   #commitTimer: ReturnType<typeof setTimeout> | null = null;
   #historyTimer: ReturnType<typeof setTimeout> | null = null;
   /** Durante un gesto (arrastre) los cambios se acumulan en un solo paso de deshacer. */
-  #inGesture = false;
+  #inGesture = $state(false);
   /**
    * Pasajeros de cada configuración pedida a la auditoría (por su clave): el
    * informe de un resultado lista los suyos, no los que se están editando.
@@ -215,6 +215,11 @@ export class DesignSession {
     if (options.step) this.#flushPending();
     this.patch({ track }, { discardInvalid: true });
     if (options.step) this.#commitAndRecord();
+  }
+
+  /** Hay un gesto en curso (un arrastre): el dictamen no se avisa hasta soltar. */
+  get gesturing(): boolean {
+    return this.#inGesture;
   }
 
   /** Empieza un gesto continuo: todo lo que cambie hasta `endGesture` es un solo paso de deshacer. */

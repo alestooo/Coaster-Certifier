@@ -4,7 +4,7 @@
   import Disclosure from "../ui/Disclosure.svelte";
   import ChangeCard from "./ChangeCard.svelte";
   import { explainFailure } from "../../physics/index.js";
-  import { fixTitle } from "../../lib/fix-text";
+  import { fixTitle, type FixChange } from "../../lib/fix-text";
   import { formatNumber } from "../../ui/format";
   import type { FixSearch } from "../../lib/fix-search.svelte";
   import type { PlainIssue } from "../../lib/audit";
@@ -24,7 +24,7 @@
     /** Pista fantasma que se ve ahora. */
     ghost: SimulationConfig | null;
     onPreview: (config: SimulationConfig | null) => void;
-    onApply: (config: SimulationConfig) => void;
+    onApply: (config: SimulationConfig, changes: readonly FixChange[]) => void;
   }
 
   let { issue, result, fixes, ghost, onPreview, onApply }: Props = $props();
@@ -87,7 +87,7 @@
           result={outcome(option.maxLoad, option.time)}
           previewing={ghost === option.config}
           onPreview={on => preview(option.config, on)}
-          onApply={() => onApply(option.config)}
+          onApply={() => onApply(option.config, option.changes)}
         />
       </li>
     {/each}

@@ -6,7 +6,7 @@
   import Meter from "../ui/Meter.svelte";
   import Sym from "../ui/Sym.svelte";
   import ChangeCard from "./ChangeCard.svelte";
-  import { fixTitle } from "../../lib/fix-text";
+  import { fixTitle, type FixChange } from "../../lib/fix-text";
   import { optimizationVariables, defaultVariables, OBJECTIVES, OPTIMIZATION_BUDGET } from "../../physics/index.js";
   import { searchLabel, optimizationLine, type OptimizerJob, type ObjectiveId } from "../../lib/optimizer.svelte";
   import { formatNumber } from "../../ui/format";
@@ -36,7 +36,7 @@
     ghost: SimulationConfig | null;
     /** Muestra (o quita, con null) la pista fantasma del resultado. */
     onPreview: (config: SimulationConfig | null) => void;
-    onApply: (config: SimulationConfig) => void;
+    onApply: (config: SimulationConfig, changes: readonly FixChange[]) => void;
   }
 
   let { job, result, draftKey, ghost, onPreview, onApply }: Props = $props();
@@ -123,7 +123,7 @@
 
   function apply() {
     if (!outcome?.config) return;
-    onApply(outcome.config);
+    onApply(outcome.config, outcome.changes ?? []);
   }
 
   /** Muestra el resultado sobre la pista, o lo quita si es el que se ve. */

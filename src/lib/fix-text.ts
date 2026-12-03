@@ -85,6 +85,16 @@ export function changeValues(change: FixChange): string {
   return `${formatNumber(change.before, digits)} → ${formatNumber(change.after, digits)}${unit}`;
 }
 
+/** Cuántos cambios se nombran en el aviso de lo aplicado; el resto se cuenta. */
+const NOTICE_CHANGES = 2;
+
+/** Renglones del aviso de lo aplicado: «Altura inicial: 30,0 → 33,5 m» y «y 2 cambios más». */
+export function changeLines(changes: readonly FixChange[]): string[] {
+  const lines = changes.slice(0, NOTICE_CHANGES).map(change => `${labelOf(change)}: ${changeValues(change)}`);
+  const rest = changes.length - NOTICE_CHANGES;
+  return rest > 0 ? [...lines, `y ${rest} ${rest === 1 ? "cambio" : "cambios"} más`] : lines;
+}
+
 /** Tooltip de un renglón: el nombre completo y el porqué físico. */
 export function changeTooltip(change: FixChange): string {
   return `${labelOf(change)}. ${changeReason(change)}`;

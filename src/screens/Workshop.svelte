@@ -31,6 +31,7 @@
   import { formatNumber } from "../ui/format";
   import { OptimizerJob } from "../lib/optimizer.svelte";
   import type { SimulationConfig } from "../lib/types";
+  import { changeLines, type FixChange } from "../lib/fix-text";
 
 
   interface Props {
@@ -118,8 +119,6 @@
   let notices: WorkshopNotices;
   /** Eje de las gráficas y magnitudes de la personalizada: el panel y las descargas de gráficas los comparten. */
   let chartView = $state.raw<ChartView>(DEFAULT_CHART_VIEW);
-  /** Alto de las gráficas: la hoja del teléfono las tapa antes de tapar el lienzo. */
-  let telemetryHeight = $state(0);
   let ping = $state(false);
   let pingTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -173,6 +172,7 @@
     result: () => session.audit.result,
     passengers: audited => session.passengersFor(audited.key),
     onError: (message, retry) => (downloadNotice = { kind: "error", message, retry }),
+    onDone: message => (downloadNotice = { kind: "success", message }),
     onProgress: label => {
       if (label) downloadNotice = { kind: "progress", message: label };
       else if (downloadNotice?.kind === "progress") downloadNotice = null;
@@ -436,11 +436,11 @@
    * masa fuera de rango), avisa por qué y no cambia nada. Aplicado con el
    * teclado desde el panel del problema (que se cierra), el foco va a «Deshacer».
    */
-  function applyWithNotice(config: SimulationConfig, kind: "fix" | "optimization") {
+  function applyWithNotice(config: SimulationConfig, kind: "fix" | "optimization", changes: readonly FixChange[]) {
     const active = document.activeElement;
     const keyboard = kind === "fix" && active instanceof HTMLElement && active.matches(":focus-visible");
     if (session.applyRecommendation(config)) {
-      void notices.announce(kind === "fix" ? "Corrección aplicada" : "Optimización aplicada", keyboard);
+      void notices.announce(kind === "fix" ? "Corrección aplicada" : "Optimización aplicada", changeLines(changes), keyboard);
     } else {
       notices.refuse(kind === "fix" ? "la corrección" : "la optimización");
     }
@@ -507,6 +507,7 @@
       {selectedElement}
       sheetInset={sheetHeight}
       onSelectElement={selectElement}
+      onPointRefused={reason => notices.refusePoint(reason)}
       help={{ onGuide: () => void openGuide(), onTour: () => tour.start(), onShortcuts: () => shortcuts.open(), onCredits }}
       {viewHeld}
     />
@@ -514,19 +515,21 @@
       bind:this={notices}
       bind:hiddenErrors
       {session}
-      lift={Math.max(0, sheetHeight - telemetryHeight)}
       onUndo={undo}
       onShowPassengers={() => openPanel("passengers")}
       {downloadNotice}
       showDownload={!reportOpen}
       onDismissDownload={() => (downloadNotice = null)}
-      hasResult={!!result}
+      {report}
+      current={session.audit.status === "ready" && !session.errorMessage}
+      quiet={tour.touring || session.gesturing}
+      onShowIssue={() => void openIssuePanel(0, "verdict")}
       onOpenGuide={() => void openGuide()}
       onOpenReport={() => void openReport()}
     />
   </div>
 
-  <div class="telemetry-area" bind:offsetHeight={telemetryHeight}>
+  <div class="telemetry-area">
     <TelemetryDrawer
       {playback}
       result={playback.ready ? result : null}
@@ -536,7 +539,7 @@
       bind:open={telemetryOpen}
       bind:chartView
       onDownloadAll={() => void exporter.items.find(item => item.id === "charts")?.run()}
-      onDownloadError={(message, retry) => (downloadNotice = { kind: "error", message, retry })}
+      onDownloadNotice={notice => (downloadNotice = notice)}
     />
   </div>
 

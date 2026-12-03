@@ -16,6 +16,8 @@ async function openWorkshop(page: Page) {
 }
 
 const verdict = (page: Page) => page.locator(".bar .verdict");
+/** Lo que el encuadre deja libre arriba del lienzo, sin pista (`MARGIN_TOP` de la cámara, px). */
+const TRACK_TOP_MARGIN_PX = 54;
 const handle = (page: Page, name: RegExp) => page.getByRole("slider", { name });
 const brakeEnd = (page: Page) => handle(page, /Fin de la zona de frenado/);
 const brakeEntry = (page: Page) => handle(page, /Inicio de la zona de frenado/);
@@ -119,7 +121,6 @@ async function applyFirstCorrection(page: Page) {
   await card.click();
 }
 
-/** Un aviso de la región «Avisos», por su texto. */
 /** El botón que abre y cierra el panel de gráficas. */
 const chartsToggle = (page: Page) => page.getByRole("button", { name: "Gráficas", exact: true });
 /** Las tarjetas del panel de gráficas, en orden. */
@@ -698,6 +699,105 @@ test.describe("Taller de diseño", () => {
     await toast.getByRole("button", { name: "Deshacer" }).click();
     await expect(verdict(page)).toContainText(/Rechazado/);
     await expect(toast).toHaveCount(0);
+  });
+
+  /** Un aviso de la región «Avisos» por su tono y su texto (los del dictamen no tienen rol: los anuncia el botón). */
+  const toneNotice = (page: Page, tone: string, text: string | RegExp) =>
+    page.getByRole("region", { name: "Avisos" }).locator(`[data-tone="${tone}"]`).filter({ hasText: text });
+
+  test("al aplicar una corrección, el aviso dice qué cambió, con ícono de éxito, «Deshacer» y cuenta regresiva (retoques)", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+
+    await applyFirstCorrection(page);
+
+    const toast = notice(page, "Corrección aplicada");
+    await expect(toast).toHaveAttribute("data-tone", "success");
+    await expect(toast.locator(".detail").first()).toHaveText(/.+: .+ → .+/);
+    await expect(toast.getByRole("button", { name: "Deshacer" })).toBeVisible();
+    await expect(toast.locator(".countdown")).toBeAttached();
+  });
+
+  test("un diseño rechazado avisa el motivo con «Ver problema», sin anunciarlo dos veces (retoques)", async ({ page }) => {
+    await openWorkshop(page);
+
+    await chooseInPicker(page, /Loop circular/);
+
+    const rejected = toneNotice(page, "error", "Rechazado: fuerza g demasiado alta");
+    await expect(rejected).toBeVisible();
+    await expect(page.getByRole("region", { name: "Avisos" }).getByRole("alert")).toHaveCount(0);
+    await rejected.getByRole("button", { name: "Ver problema" }).click();
+    await expect(issuePanel(page)).toBeVisible();
+    await expect(rejected).toHaveCount(0);
+  });
+
+  test("al volver a aprobar, el aviso del rechazo se va y el de lo aplicado no se repite con «Aprobado» (retoques)", async ({ page }) => {
+    // Con el reloj quieto, el aviso no se vence solo: si se va, es porque el diseño aprobó.
+    await page.clock.install();
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    const rejected = toneNotice(page, "error", "Rechazado: fuerza g demasiado alta");
+    await expect(rejected).toBeVisible();
+
+    await applyFirstCorrection(page);
+
+    await expect(verdict(page)).toContainText("Aprobado");
+    await expect(rejected).toHaveCount(0);
+    await expect(notice(page, "Corrección aplicada")).toBeVisible();
+    await expect(toneNotice(page, "success", /^Aprobado/)).toHaveCount(0);
+  });
+
+  test("una descarga avisa mientras se prepara y cuando está lista (retoques)", async ({ page }) => {
+    // El motor del PDF tarda en llegar: se ve el aviso «en curso».
+    await page.route(/(pdfmake|vfs_fonts)[^/]*\.js/, async route => {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Descargar", exact: true }).click();
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      (async () => {
+        await page.getByRole("menuitem", { name: "Informe (PDF)" }).click();
+        await expect(toneNotice(page, "progress", "Generando el PDF")).toBeVisible();
+      })()
+    ]);
+
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+    await expect(toneNotice(page, "success", "Informe descargado (PDF)")).toBeVisible();
+    await expect(toneNotice(page, "progress", "Generando el PDF")).toHaveCount(0);
+  });
+
+  test("el botón del dictamen dice una sola palabra; el motivo es su nombre (retoques)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+
+    await expect(verdict(page).locator(".verdict-word")).toHaveText("Rechazado");
+    await expect(verdict(page)).toHaveAccessibleName("Rechazado: fuerza g demasiado alta");
+  });
+
+  test("en el teléfono, el botón del dictamen es solo el ícono y los avisos no tapan la barra, «Vista» ni la pista (retoques)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+
+    await expect(verdict(page).locator(".verdict-word")).toBeHidden();
+    await expect(verdict(page)).toHaveAccessibleName("Rechazado: fuerza g demasiado alta");
+    const button = await verdict(page).boundingBox();
+    expect(button && button.width >= 40 && button.height >= 40).toBe(true);
+
+    const toast = await toneNotice(page, "error", "Rechazado").boundingBox();
+    const bar = await page.locator(".bar").boundingBox();
+    const view = await page.getByRole("button", { name: "Vista", exact: true }).boundingBox();
+    const stage = await page.locator(".stage").boundingBox();
+    if (!toast || !bar || !view || !stage) throw new Error("Sin cajas");
+    expect(toast.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(toast.x + toast.width).toBeLessThanOrEqual(view.x);
+    // Cabe en la franja de arriba que el encuadre deja sin pista (la fila de «Vista»).
+    expect(toast.y + toast.height).toBeLessThanOrEqual(stage.y + TRACK_TOP_MARGIN_PX);
   });
 
   test("el aviso de deshacer se va si el diseño cambia por otra vía, y solo a los 8 s si no se lo toca", async ({ page }) => {
@@ -1989,7 +2089,8 @@ test.describe("Taller de diseño", () => {
     const e = await center(brakeEntry(page));
     const pxPerMeter = (e.x - point.x) / (168 - 120);
     await page.mouse.dblclick(e.x - 9 * pxPerMeter, e.y);
-    const warning = page.locator(".hint.warn");
+    // El mismo aviso que los demás errores (retoques), en la región «Avisos».
+    const warning = toneNotice(page, "error", "No se pudo agregar el punto");
     await expect(warning).toContainText("demasiado cerca");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(warning).toBeVisible();

@@ -1,36 +1,26 @@
 <script lang="ts">
-  import { X } from "lucide-svelte";
   import Button from "./ui/Button.svelte";
-  import IconButton from "./ui/IconButton.svelte";
 
   /**
-   * Aviso de algo que falló: una parte de la app que no se pudo descargar
-   * (con «Reintentar») o algo que no se pudo hacer (con la acción que lo
-   * arregla, o sin acción).
+   * Error en el lugar de lo que no se pudo descargar (el taller, las gráficas,
+   * un panel), con la acción que lo repara. Los avisos sueltos sobre el lienzo
+   * son `Toast`.
    */
   interface Props {
     message: string;
-    /** Qué hacer; por defecto, reintentar cuando vuelva la conexión. Vacío si el mensaje ya lo dice. */
+    /** Qué hacer; por defecto, reintentar cuando vuelva la conexión. */
     hint?: string;
     actionLabel?: string;
-    /** La acción del botón; sin ella, el aviso no tiene botón. */
-    onRetry?: () => void;
-    /** Si se da, el aviso se puede cerrar. */
-    onDismiss?: () => void;
-    /** Aviso suelto sobre el lienzo (con sombra); quien lo muestra decide dónde va. */
-    floating?: boolean;
+    onRetry: () => void;
   }
 
-  let { message, hint = "Revisá la conexión y probá de nuevo.", actionLabel = "Reintentar", onRetry, onDismiss, floating = false }: Props = $props();
+  let { message, hint = "Revisá la conexión y probá de nuevo.", actionLabel = "Reintentar", onRetry }: Props = $props();
 </script>
 
-<div class="load-error" class:floating role="alert">
-  <p>{hint ? `${message} ${hint}` : message}</p>
+<div class="load-error" role="alert">
+  <p>{message} {hint}</p>
   <div class="actions">
-    {#if onRetry}<Button size="sm" variant="secondary" onclick={onRetry}>{actionLabel}</Button>{/if}
-    {#if onDismiss}
-      <IconButton label="Cerrar aviso" icon={X} size="sm" onclick={onDismiss} />
-    {/if}
+    <Button size="sm" variant="secondary" onclick={onRetry}>{actionLabel}</Button>
   </div>
 </div>
 
@@ -43,10 +33,6 @@
     background: var(--danger-soft);
     color: var(--danger-text);
     font-size: 12.5px;
-  }
-
-  .floating {
-    box-shadow: var(--shadow-lg);
   }
 
   .actions {

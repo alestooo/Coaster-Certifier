@@ -129,7 +129,7 @@
     bottom: 16px;
     left: 50%;
     z-index: 1;
-    width: min(360px, calc(100vw - 32px));
+    width: min(400px, calc(100vw - 32px));
     translate: -50% 0;
   }
 

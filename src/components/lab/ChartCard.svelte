@@ -11,6 +11,7 @@
   import { designName } from "../../lib/report-text";
   import { downloadDataUrl } from "../../ui/export";
   import type { SimulationConfig, SimulationState, Track, Verdict } from "../../lib/types";
+  import type { DownloadNotice } from "./download-notice";
 
   /**
    * Una tarjeta del panel de gráficas: el encabezado (nombre y unidad, o los
@@ -30,15 +31,15 @@
     unavailableText?: string;
     /** La personalizada cambia de magnitudes. */
     onCustomChange?: (axes: CustomAxes) => void;
-    /** La descarga falló: el aviso, con la acción para reintentar. */
-    onDownloadError?: (message: string, retry: () => void) => void;
+    /** Cómo terminó la descarga de la imagen: lista, o el error con «Reintentar». */
+    onDownloadNotice?: (notice: DownloadNotice) => void;
     /** La tarjeta ocupa todo el panel. */
     expanded?: boolean;
     onExpand?: () => void;
     onCollapse?: () => void;
   }
 
-  let { spec, history, config, track, events, headState, canDownload, unavailableText = "Esperá el dictamen", onCustomChange, onDownloadError, expanded = false, onExpand, onCollapse }: Props = $props();
+  let { spec, history, config, track, events, headState, canDownload, unavailableText = "Esperá el dictamen", onCustomChange, onDownloadNotice, expanded = false, onExpand, onCollapse }: Props = $props();
 
   /** Puntos dibujados en pantalla (la imagen descargada usa más). */
   const SCREEN_MAX_POINTS = 1500;
@@ -83,9 +84,10 @@
     try {
       const image = await renderChartImage(spec.kind, history, plotOptions, undefined, title);
       downloadDataUrl(chartFileName(specFileId(spec), designName(config), new Date()), image);
+      onDownloadNotice?.({ kind: "success", message: `Gráfica «${title}» descargada (PNG)` });
     } catch (error) {
       console.error("No se pudo descargar la gráfica", error);
-      onDownloadError?.(`No se pudo descargar la gráfica «${title}».`, () => void download());
+      onDownloadNotice?.({ kind: "error", message: `No se pudo descargar la gráfica «${title}».`, retry: () => void download() });
     }
   }
 </script>
