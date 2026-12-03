@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { CHART_KINDS, chartDefinition } from "../src/ui/charts/definitions.js";
+import { CHART_KINDS, chartDefinition, legendLabel } from "../src/ui/charts/definitions.js";
 
 /** Caracteres que entran en el eje vertical de una gráfica de 150 px (la telemetría). */
 const MAX_Y_TITLE_CHARS = 10;
@@ -76,5 +76,25 @@ describe("Gráfica personalizada", () => {
     expect(customDefinition("normal", "time").references(config)).toEqual(chartDefinition("normal").references(config));
     expect(customDefinition("speed", "time").references(config)).toEqual([]);
     expect(customDefinition("speed", "time").band(config)).toBeNull();
+  });
+});
+
+describe("Leyendas de las tarjetas", () => {
+  /** Caracteres de leyenda que entran en una fila de una tarjeta de ~340 px (cuatro columnas a 1440 px). */
+  const MAX_SCREEN_LEGEND_CHARS = 48;
+
+  test("en pantalla, la leyenda de cada gráfica entra en una fila; en la imagen, dice el nombre completo", () => {
+    for (const kind of CHART_KINDS) {
+      const { series, showLegend } = chartDefinition(kind.id);
+      if (!showLegend) continue;
+
+      const screen = series.map(item => legendLabel(item, true));
+      expect(screen.join("").length, kind.id).toBeLessThanOrEqual(MAX_SCREEN_LEGEND_CHARS);
+      expect(series.map(item => legendLabel(item, false)), kind.id).toEqual(series.map(item => item.label));
+    }
+  });
+
+  test("las energías se leen cortas en pantalla", () => {
+    expect(chartDefinition("energy").series.map(item => legendLabel(item, true))).toEqual(["Cinética", "Potencial", "Elástica", "Mecánica"]);
   });
 });

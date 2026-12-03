@@ -18,6 +18,7 @@ import { magnitude } from "./magnitudes.js";
  * @typedef {Object} SeriesDefinition
  * @property {string} key Identificador de la serie.
  * @property {string} label Etiqueta mostrada en la leyenda.
+ * @property {string} [short] Etiqueta de la leyenda en las tarjetas del taller, que son angostas.
  * @property {string} color Color de la línea.
  * @property {(state: SimulationState) => number} read Lee el valor del estado.
  * @property {boolean} [dashed] Línea discontinua (referencias tenues).
@@ -93,9 +94,9 @@ const energyKj = key => state => state.energies[key] / J_PER_KJ;
 /** @type {ReadonlyArray<SeriesDefinition>} */
 const ENERGY_SERIES = Object.freeze([
   { key: "kinetic", label: "Cinética", color: CHART_PALETTE.kinetic, read: energyKj("kinetic") },
-  { key: "gravitational", label: "Potencial gravitatoria", color: CHART_PALETTE.gravitational, read: energyKj("gravitational") },
-  { key: "elastic", label: "Elástica ½·k·x²", color: CHART_PALETTE.elastic, read: energyKj("elastic") },
-  { key: "mechanical", label: "Mecánica total", color: CHART_PALETTE.mechanical, read: energyKj("mechanical") }
+  { key: "gravitational", label: "Potencial gravitatoria", short: "Potencial", color: CHART_PALETTE.gravitational, read: energyKj("gravitational") },
+  { key: "elastic", label: "Elástica ½·k·x²", short: "Elástica", color: CHART_PALETTE.elastic, read: energyKj("elastic") },
+  { key: "mechanical", label: "Mecánica total", short: "Mecánica", color: CHART_PALETTE.mechanical, read: energyKj("mechanical") }
 ]);
 
 /** Signo menos tipográfico, como en el resto de la interfaz. */
@@ -293,4 +294,14 @@ export function yAxisRange(kind, config, values) {
   }
 
   return {};
+}
+
+/**
+ * Texto de la serie en la leyenda: en las tarjetas del taller, el corto si
+ * tiene (el tooltip y las imágenes usan el completo).
+ * @param {Pick<SeriesDefinition, "label" | "short">} series
+ * @param {boolean} compact
+ */
+export function legendLabel(series, compact) {
+  return compact ? (series.short ?? series.label) : series.label;
 }

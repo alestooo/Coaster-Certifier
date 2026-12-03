@@ -8,7 +8,7 @@ import { Chart, LineController, LineElement, PointElement, LinearScale, Legend, 
 // Solo lo que usan las gráficas: con «chart.js/auto» viajaban también barras, tortas, radares y escalas de tiempo.
 Chart.register(LineController, LineElement, PointElement, LinearScale, Legend, Tooltip, Title);
 
-import { chartDefinition, yAxisRange, CHART_PALETTE } from "./definitions.js";
+import { chartDefinition, yAxisRange, legendLabel, CHART_PALETTE } from "./definitions.js";
 import { plotAxes } from "./chart-spec.js";
 import { axisTitle } from "./magnitudes.js";
 import { decimateHistory, DEFAULT_MAX_POINTS } from "./decimate.js";
@@ -57,6 +57,8 @@ import { readChartTheme, resolveColor } from "./chart-theme.js";
 
 /** Letra de las gráficas en pantalla (px); las etiquetas de anotación escalan respecto de ella. */
 const SCREEN_FONT_SIZE = 12;
+/** Leyenda de las tarjetas, que son bajas: cajas y letra más chicas, poco aire y las etiquetas cortas (px). */
+const SCREEN_LEGEND = Object.freeze({ box: 10, padding: 8, font: 11 });
 /** Fondo de las imágenes: el de las tarjetas; blanco si el token no está. */
 const IMAGE_BACKGROUND = "var(--surface)";
 const IMAGE_BACKGROUND_FALLBACK = "#ffffff";
@@ -172,7 +174,22 @@ export function createPhysicsChart(canvas, kind = "speed", options = {}) {
         legend: {
           display: definition.showLegend,
           position: "bottom",
-          labels: { color: theme.text, boxWidth: image?.legend.labels.boxWidth ?? 14, usePointStyle: false, font: image?.font }
+          labels: image
+            ? { color: theme.text, boxWidth: image.legend.labels.boxWidth, usePointStyle: false, font: image.font }
+            : {
+                color: theme.text,
+                boxWidth: SCREEN_LEGEND.box,
+                boxHeight: SCREEN_LEGEND.box,
+                padding: SCREEN_LEGEND.padding,
+                usePointStyle: false,
+                font: { size: SCREEN_LEGEND.font },
+                generateLabels: chart => {
+                  const { series } = plotOf(chart, kind).definition;
+                  return Chart.defaults.plugins.legend.labels
+                    .generateLabels(chart)
+                    .map(item => ({ ...item, text: legendLabel(series[item.datasetIndex ?? -1] ?? { label: item.text }, true) }));
+                }
+              }
         },
         tooltip: {
           callbacks: {
