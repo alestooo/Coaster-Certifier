@@ -5,14 +5,11 @@
  * acá se escriben a partir de los mismos datos con `formatNumber`.
  */
 import { formatNumber } from "../ui/format";
+import { formatValue } from "./value-format";
 import { liftMetrics, resolveConfig, SCENARIOS } from "../physics/index.js";
 import { mapName, mapTemplate } from "../game/maps";
 import type { SimulationConfig, Verdict } from "./types";
 
-/** Un límite de la regla: sin decimales si es entero (-1, 5), con ellos si no (4,5). */
-function limit(value: number): string {
-  return formatNumber(value, Number.isInteger(value) ? 0 : 2);
-}
 
 /**
  * La regla de fuerza g con la que se juzgó, igual que el motor: «siempre apoyado»
@@ -20,8 +17,8 @@ function limit(value: number): string {
  */
 function loadRule(config: SimulationConfig): string {
   return config.contactModel === "strict"
-    ? `mayor que 0 g (siempre apoyado) y hasta ${limit(config.maxLoad)} g`
-    : `entre ${limit(config.minLoad)} y ${limit(config.maxLoad)} g`;
+    ? `mayor que 0 g (siempre apoyado) y hasta ${formatValue("maxLoad", config.maxLoad)}`
+    : `entre ${formatValue("minLoad", config.minLoad, "")} y ${formatValue("maxLoad", config.maxLoad)}`;
 }
 
 /** Nombre de un carro del tren para los textos (el delantero es el carro 1). */

@@ -8,6 +8,7 @@
  */
 import type { SimulationConfig, Verdict } from "./types";
 import { formatNumber } from "../ui/format";
+import { formatValue, valueDecimals } from "./value-format";
 import { carFitCheck } from "../physics/index.js";
 
 export type Tone = "ok" | "warn" | "bad" | "info";
@@ -95,10 +96,8 @@ export function areaForSection(section: string, code?: string): AreaId {
   return "layout";
 }
 
-/** Número legible: enteros sin decimales, el resto con `digits`. */
-function num(value: number, digits = 1): string {
-  return formatNumber(value, Number.isInteger(value) ? 0 : digits);
-}
+/** Decimales del límite de los frenos de ajuste (1 g, como n_máx). */
+const TRIM_LIMIT_DECIMALS = 1;
 
 /** Un tren detenido a menos de esto de A no llegó a arrancar (m). */
 const NOT_STARTED_M = 0.5;
@@ -112,22 +111,22 @@ function issueText(violation: Violation, config: SimulationConfig): { title: str
     case "max-load":
       return {
         title: "Fuerza g demasiado alta",
-        detail: `En ${where} los pasajeros sentirían ${formatNumber(value, 2)} g; el máximo permitido es ${num(limit)} g.`
+        detail: `En ${where} los pasajeros sentirían ${formatNumber(value, 2)} g; el máximo permitido es ${formatValue("maxLoad", limit)}.`
       };
     case "launch":
       return {
         title: "Lanzamiento demasiado brusco",
-        detail: `En ${where} el lanzador acelera a ${formatNumber(value, 2)} g; el máximo permitido es ${num(limit)} g. Bajá su aceleración máxima (o revisá el límite en «Reglas»).`
+        detail: `En ${where} el lanzador acelera a ${formatNumber(value, 2)} g; el máximo permitido es ${formatValue("maxLaunchAcceleration", limit)}. Bajá su aceleración máxima (o revisá el límite en «Reglas»).`
       };
     case "trim":
       return {
         title: "Frenos de ajuste demasiado fuertes",
-        detail: `En ${where} desaceleran ${formatNumber(value, 2)} g; el máximo es ${num(limit)} g, como en los frenos de la recta final. Bajá su coeficiente c.`
+        detail: `En ${where} desaceleran ${formatNumber(value, 2)} g; el máximo es ${formatNumber(limit, TRIM_LIMIT_DECIMALS)} g, como en los frenos de la recta final. Bajá su coeficiente c.`
       };
     case "min-load":
       return {
         title: "Fuerza g demasiado baja",
-        detail: `En ${where} la fuerza g baja a ${formatNumber(value, 2)} g; el mínimo permitido es ${num(limit)} g.`
+        detail: `En ${where} la fuerza g baja a ${formatNumber(value, 2)} g; el mínimo permitido es ${formatValue("minLoad", limit)}.`
       };
     case "contact":
       return {
@@ -142,7 +141,7 @@ function issueText(violation: Violation, config: SimulationConfig): { title: str
     case "compression":
       return {
         title: "El resorte se comprime de más",
-        detail: `El resorte se comprime ${formatNumber(value, 2)} m y lo permitido es ${num(limit, 2)} m.`
+        detail: `El resorte se comprime ${formatNumber(value, valueDecimals("maxCompression"))} m y lo permitido es ${formatValue("maxCompression", limit)}.`
       };
     case "overrun":
       return {
@@ -158,7 +157,7 @@ function issueText(violation: Violation, config: SimulationConfig): { title: str
       return {
         title: "El tren se queda sin impulso",
         // El evento se registra justo al cruzar el umbral: el valor exacto no aporta, la causa sí.
-        detail: `En ${where} la rapidez baja de ${num(limit)} m/s mientras sube: le falta energía para terminar la subida.`
+        detail: `En ${where} la rapidez baja de ${formatValue("minSpeed", limit)} mientras sube: le falta energía para terminar la subida.`
       };
     case "incomplete":
       // Quieto en A: nada lo empuja (sin pendiente, sin v₀ y sin lanzador).
@@ -183,8 +182,8 @@ function issueText(violation: Violation, config: SimulationConfig): { title: str
       return {
         title: "No se detiene en el tiempo observado",
         detail: bouncing
-          ? `Tras ${num(violation.time, 0)} s sigue en movimiento: un resorte sin amortiguador devuelve la energía y el tren rebota sin fin.`
-          : `Tras ${num(violation.time, 0)} s el tren sigue en movimiento.`
+          ? `Tras ${formatValue("maxTime", violation.time)} sigue en movimiento: un resorte sin amortiguador devuelve la energía y el tren rebota sin fin.`
+          : `Tras ${formatValue("maxTime", violation.time)} el tren sigue en movimiento.`
       };
     }
     default:
@@ -281,7 +280,7 @@ function brakingInsight(verdict: Verdict, config: SimulationConfig): BrakingInsi
       requiredDistance,
       available,
       tone: usage > BRAKE_USAGE_WARNING ? "warn" : "ok",
-      text: `${entry} y se detiene en ${formatNumber(braking.stoppingDistance, 1)} m de ${num(available, 0)} m.`
+      text: `${entry} y se detiene en ${formatNumber(braking.stoppingDistance, 1)} m de ${formatValue("brakingLength", available)}.`
     };
   }
 
@@ -310,7 +309,7 @@ function brakingInsight(verdict: Verdict, config: SimulationConfig): BrakingInsi
       text:
         requiredDistance === null
           ? `${entry} y el resorte no alcanza a detenerlo dentro de lo permitido.`
-          : `${entry}: necesita ${formatNumber(requiredDistance, 0)} m para detenerse y solo hay ${num(available, 0)} m.`
+          : `${entry}: necesita ${formatNumber(requiredDistance, 1)} m para detenerse y solo hay ${formatValue("brakingLength", available)}.`
     };
   }
 
@@ -397,8 +396,8 @@ function hillInsight(verdict: Verdict, config: SimulationConfig): AreaInsight | 
 
 function criteriaText(config: SimulationConfig): string {
   return config.contactModel === "strict"
-    ? `Hasta ${num(config.maxLoad)} g · siempre apoyado (N > 0)`
-    : `De ${num(config.minLoad)} g a ${num(config.maxLoad)} g · con ruedas anti-levantamiento`;
+    ? `Hasta ${formatValue("maxLoad", config.maxLoad)} · siempre apoyado (N > 0)`
+    : `De ${formatValue("minLoad", config.minLoad)} a ${formatValue("maxLoad", config.maxLoad)} · con ruedas anti-levantamiento`;
 }
 
 function buildAreas(
@@ -441,7 +440,7 @@ export function buildAudit(verdict: Verdict, config: SimulationConfig): AuditRep
   const first = verdict.violations[0];
   const count = issues.length;
   const headline = verdict.approved
-    ? `Completa el recorrido sin superar ${num(config.maxLoad)} g.`
+    ? `Completa el recorrido sin superar ${formatValue("maxLoad", config.maxLoad)}.`
     : count
       ? `${count} ${count === 1 ? "incumplimiento" : "incumplimientos"}${first ? ` · el primero en ${first.section}` : ""}`
       : "Se detectó al menos un incumplimiento.";

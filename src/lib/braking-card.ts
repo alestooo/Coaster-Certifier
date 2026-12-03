@@ -1,4 +1,5 @@
 import { formatNumber } from "../ui/format";
+import { formatValue } from "./value-format";
 import { stoppedByViolation } from "./run-status";
 import type { BrakingInsight, Tone } from "./audit";
 
@@ -21,7 +22,7 @@ export function brakingCard(braking: BrakingInsight, status: string): BrakingCar
     case "stopped":
       return {
         value: `${formatNumber(braking.stoppingDistance ?? 0, 1)} m`,
-        note: `de ${formatNumber(braking.available, 0)} m disponibles`,
+        note: `de ${formatValue("brakingLength", braking.available)} disponibles`,
         fill: (braking.stoppingDistance ?? 0) / braking.available,
         tone: braking.tone
       };
@@ -31,7 +32,7 @@ export function brakingCard(braking: BrakingInsight, status: string): BrakingCar
         note:
           braking.requiredDistance === null
             ? "el resorte no alcanza a detenerlo"
-            : `necesita ${formatNumber(braking.requiredDistance, 0)} m de ${formatNumber(braking.available, 0)} m`,
+            : `necesita ${formatNumber(braking.requiredDistance, 1)} m de ${formatValue("brakingLength", braking.available)}`,
         fill: 1,
         tone: "bad"
       };

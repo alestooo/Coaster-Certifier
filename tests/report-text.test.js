@@ -25,7 +25,7 @@ describe("Resultado del informe en español", () => {
     expect(lines[0]).toMatch(/quedó detenido a \d+,\d\d m/);
     // «Siempre apoyado» (el modelo por defecto) no usa n_mín: exige N > 0, como dice el dictamen.
     expect(config.contactModel).toBe("strict");
-    expect(lines[1]).toContain("mayor que 0 g (siempre apoyado) y hasta 5 g");
+    expect(lines[1]).toContain("mayor que 0 g (siempre apoyado) y hasta 5,0 g");
   });
 
   test("con ruedas anti-levantamiento el resultado nombra el intervalo de la regla", () => {
@@ -35,7 +35,7 @@ describe("Resultado del informe en español", () => {
     const lines = resultLines(run.verdict, run.history.at(-1).distance, config);
 
     expect(run.verdict.approved).toBe(true);
-    expect(lines[1]).toContain("entre -1 y 5 g");
+    expect(lines[1]).toContain("entre −1,0 y 5,0 g");
   });
 
   test("un recorrido rechazado nombra cada incumplimiento con coma decimal", () => {

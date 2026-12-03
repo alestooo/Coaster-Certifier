@@ -82,4 +82,14 @@ describe("Manijas sobre la pista", () => {
     expect(handles.length).toBeGreaterThan(0);
     for (const handle of handles) expect(handle.name, handle.id).not.toMatch(/_|ρ|v₀/);
   });
+
+  test("la etiqueta de R lleva los dos decimales de su paso, y su lectura también", () => {
+    const { config } = setup({ loopHeight: 20, loopTopRadius: 5.25 });
+
+    const text = handleText({ key: "loopTopRadius" }, 5.25, config);
+
+    expect(text.value).toBe("5,25 m");
+    expect(text.detail).toContain("radio en la base 14,75 m");
+  });
 });
+

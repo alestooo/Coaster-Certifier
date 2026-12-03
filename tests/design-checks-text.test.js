@@ -43,6 +43,17 @@ describe("Texto de las condiciones de diseño", () => {
     const loop = checkDesignConditions(ANNEX).find(check => check.id.startsWith("loop-"));
     if (!loop) throw new Error("El anexo tiene un loop");
 
-    expect(designCheckText(loop).detail).toMatch(/^[\d ]+,\d{2} m frente a [\d ]+,\d{2} m requeridos$/);
+    // Las alturas con los decimales de H (paso 0,5 → 1).
+    expect(designCheckText(loop).detail).toMatch(/^[\d ]+,\d m frente a [\d ]+,\d m requeridos$/);
+  });
+
+  test("cada comparación usa los decimales del paso del valor de diseño que compara", () => {
+    const check = (id, actual, limit) => designCheckText({ id, name: "x", detail: "", formula: "", ok: true, severity: "error", actual, limit }).detail;
+
+    expect(check("loop-B", 31.274, 25)).toBe("31,3 m frente a 25,0 m requeridos");
+    expect(check("crest-1", 31.274, 18)).toBe("31,3 m frente a 18,0 m de la cresta");
+    expect(check("brake-comfort", 6, 9.81)).toBe("6,0 m/s² frente a 9,8 m/s²");
+    expect(check("spring-capacity", 1.234, 1.5)).toBe("1,2 m frente a 1,5 m permitidos");
   });
 });
+

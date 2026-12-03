@@ -7,6 +7,7 @@ import { formatNumber, formatScientific, formatSeconds, kmh } from "../../ui/for
 import { MAX_POSE_DRIFT_M } from "../../physics/index.js";
 import { resultLines, elementRows, liftText, energyRows } from "../report-text";
 import { designCheckText } from "../design-checks-text";
+import { formatValue, valueDecimals } from "../value-format";
 import { visibleGroups, type FieldDefinition } from "../field-definitions";
 import type { AuditResult } from "../live-audit.svelte";
 import type { Passenger } from "../../game/passengers";
@@ -15,6 +16,9 @@ import { rich, symbol, literal, type RichText } from "./rich";
 import type { Block, Cell, Column, Section } from "./types";
 
 export type Draft = Omit<Section, "number">;
+
+/** Distancias y rapideces medidas: un decimal, como en la interfaz. */
+const MEASURED_DECIMALS = 1;
 
 const text = (value: string): Cell => ({ text: literal(value) });
 const number = (value: number | null | undefined, digits = 2): Cell => ({ text: literal(formatNumber(value, digits)) });
@@ -99,17 +103,17 @@ export function brakingSection({ verdict, config }: AuditResult): Draft | null {
 
   const entry = (term: RichText | string, value: string) => ({ term: typeof term === "string" ? literal(term) : term, value: literal(value) });
   const items = [
-    entry([{ text: "Rapidez de entrada " }, ...symbol("v_E")], `${formatNumber(braking.entrySpeed)} m/s`),
+    entry([{ text: "Rapidez de entrada " }, ...symbol("v_E")], `${formatNumber(braking.entrySpeed, MEASURED_DECIMALS)} m/s`),
     entry(
       "Distancia de detención",
-      braking.stoppingDistance === null ? "no se detuvo dentro de la zona" : `${formatNumber(braking.stoppingDistance)} m de ${formatNumber(config.brakingLength)} m`
+      braking.stoppingDistance === null ? "no se detuvo dentro de la zona" : `${formatNumber(braking.stoppingDistance, MEASURED_DECIMALS)} m de ${formatValue("brakingLength", config.brakingLength)}`
     ),
     entry("Tiempo de frenado", braking.stoppingTime === null ? "—" : formatSeconds(braking.stoppingTime)),
-    entry("Margen restante", braking.remainingLength === null ? "—" : `${formatNumber(braking.remainingLength)} m`),
+    entry("Margen restante", braking.remainingLength === null ? "—" : `${formatNumber(braking.remainingLength, MEASURED_DECIMALS)} m`),
     entry("Fuerza de frenado", `${formatNumber(braking.brakeForce, 0)} N`),
     entry(rich("Impulso (m·v_E)"), `${formatNumber(braking.impulse, 0)} N·s`),
     entry(rich("Energía por disipar (½·m·v_E^2)"), `${formatNumber(braking.energyToDissipate, 0)} J`),
-    ...(config.brakeMode === "spring" ? [entry("Compresión máxima", `${formatNumber(braking.maxCompression)} m de ${formatNumber(config.maxCompression)} m`)] : [])
+    ...(config.brakeMode === "spring" ? [entry("Compresión máxima", `${formatNumber(braking.maxCompression, valueDecimals("maxCompression"))} m de ${formatValue("maxCompression", config.maxCompression)}`)] : [])
   ];
 
   const system = config.brakeMode === "station" ? "Frenos en la recta final, de E a F." : "Resorte de tope al final de la vía.";
@@ -157,14 +161,8 @@ export function energySection({ report }: AuditResult): Draft {
   };
 }
 
-/** Decimales que muestra un parámetro: los de su paso en el panel (hasta 4). */
-function digitsFor(field: FieldDefinition): number {
-  const [, decimals = ""] = String(field.step).split(".");
-  return Math.min(4, decimals.length);
-}
-
 function fieldItem(field: FieldDefinition, config: SimulationConfig) {
-  const value = `${formatNumber(config[field.key], digitsFor(field))} ${field.unit}`.trim();
+  const value = `${formatNumber(config[field.key], valueDecimals(field.key))} ${field.unit}`.trim();
   return { term: [{ text: `${field.label} ` }, { text: "(" }, ...symbol(field.symbol), { text: ")" }] as RichText, value: literal(value) };
 }
 

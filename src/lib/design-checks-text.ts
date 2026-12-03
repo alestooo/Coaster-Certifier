@@ -1,18 +1,24 @@
 import { formatNumber } from "../ui/format";
+import { valueDecimals } from "./value-format";
 import type { Verdict } from "./types";
 
 export type DesignCheck = Verdict["designChecks"][number];
 
-/** Cómo se escribe la comparación de cada condición (unidad y palabras). */
+/**
+ * Cómo se escribe la comparación de cada condición (unidad y palabras). Los
+ * dos lados van con los decimales del valor de diseño que se compara: las
+ * alturas como H, la desaceleración como a_f, la compresión como x_máx y los
+ * radios como R.
+ */
 const DETAIL: { prefix: string; write: (actual: string, limit: string, check: DesignCheck) => string; digits: number }[] = [
-  { prefix: "loop-", digits: 2, write: (actual, limit) => `${actual} m frente a ${limit} m requeridos` },
-  { prefix: "crest-", digits: 2, write: (actual, limit) => `${actual} m frente a ${limit} m de la cresta` },
+  { prefix: "loop-", digits: valueDecimals("initialHeight"), write: (actual, limit) => `${actual} m frente a ${limit} m requeridos` },
+  { prefix: "crest-", digits: valueDecimals("hillHeight"), write: (actual, limit) => `${actual} m frente a ${limit} m de la cresta` },
   { prefix: "brake-capacity", digits: 1, write: (actual, limit) => `v_E² ideal ${actual} m²/s² frente a ${limit} m²/s² disponibles` },
-  { prefix: "brake-comfort", digits: 2, write: (actual, limit) => `${actual} m/s² frente a ${limit} m/s²` },
-  { prefix: "spring-capacity", digits: 2, write: (actual, limit) => `${actual} m frente a ${limit} m permitidos` },
+  { prefix: "brake-comfort", digits: valueDecimals("brakeDeceleration"), write: (actual, limit) => `${actual} m/s² frente a ${limit} m/s²` },
+  { prefix: "spring-capacity", digits: valueDecimals("maxCompression"), write: (actual, limit) => `${actual} m frente a ${limit} m permitidos` },
   {
     prefix: "car-radius",
-    digits: 2,
+    digits: valueDecimals("loopTopRadius"),
     write: (actual, limit, check) => `${actual} m en ${check.where} frente a ${limit} m mínimos en curvas ${check.curve === "convex" ? "convexas" : "cóncavas"}`
   }
 ];

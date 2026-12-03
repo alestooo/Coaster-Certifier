@@ -3,8 +3,7 @@
  * Los porqués son los mismos que mostraba el diálogo de diagnóstico.
  */
 import { fieldByKey } from "./field-definitions";
-import { POWER, ACCELERATION, DAMPING, END } from "./element-values";
-import { decimalsFor } from "./ui/slider-scale";
+import { ELEMENT_FIELDS, valueDecimals } from "./value-format";
 import { formatNumber } from "../ui/format";
 import type { SimulationConfig } from "./types";
 
@@ -29,21 +28,6 @@ export interface FixOption {
   targeted?: boolean;
 }
 
-/**
- * Cambios de elementos o del trazado sin definición de campo: el símbolo y el
- * paso con que los muestra su panel. El ancho del trazado es la x del final
- * (no la posición de E, que está 8 m antes).
- */
-const CHANGE_FIELDS: Record<string, { symbol: string; step: number }> = {
-  boosterPower: POWER,
-  boosterAcceleration: ACCELERATION,
-  trimDamping: DAMPING,
-  trackWidth: { symbol: "W", step: END.step }
-};
-
-/** Decimales si no se conoce el paso del valor. */
-const FALLBACK_DECIMALS = 2;
-
 function labelOf(change: FixChange): string {
   // Un cambio de un elemento trae su propio nombre («Radio en la cima del loop 2»).
   if (change.element !== undefined) return change.label;
@@ -52,13 +36,12 @@ function labelOf(change: FixChange): string {
 
 /** Símbolo del parámetro cambiado (h_L, d_f…) o, si no tiene, su nombre. */
 function symbolOf(change: FixChange): string {
-  return fieldByKey(change.key)?.symbol ?? CHANGE_FIELDS[change.key]?.symbol ?? change.label;
+  return fieldByKey(change.key)?.symbol ?? ELEMENT_FIELDS[change.key]?.symbol ?? change.label;
 }
 
 /** Decimales del paso del campo, como en su panel (H 0,5 → 1; R 0,25 → 2). */
 export function changeDecimals(change: FixChange): number {
-  const step = fieldByKey(change.key)?.step ?? CHANGE_FIELDS[change.key]?.step;
-  return step === undefined ? FALLBACK_DECIMALS : decimalsFor(step);
+  return valueDecimals(change.key);
 }
 
 /** «a, b y c». */

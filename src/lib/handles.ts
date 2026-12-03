@@ -9,6 +9,7 @@
 import { buildTrack, resolveConfig, geometryAt, hillHalfWidth, APPROACH_LENGTH, ConfigError, mergeConfigPatch } from "../physics/index.js";
 import { fieldByKey, fieldLimits, friendlyConfigMessage, MIN_TOP_RADIUS_FRACTION, type NumericKey } from "./field-definitions";
 import { formatNumber } from "../ui/format";
+import { decimalsFor } from "./ui/slider-scale";
 import type { AreaId } from "./audit";
 import type { SimulationConfig, Track } from "./types";
 
@@ -141,9 +142,6 @@ function rangeOf(handle: Handle, config: SimulationConfig): [number, number] {
   return fieldLimits(handle.key, config);
 }
 
-function decimalsOf(step: number): number {
-  return Math.max(0, Math.ceil(-Math.log10(step) - EPSILON));
-}
 
 /** Redondea al paso del campo sin salir del rango. */
 function snap(value: number, step: number, [min, max]: [number, number]): number {
@@ -152,7 +150,7 @@ function snap(value: number, step: number, [min, max]: [number, number]): number
   if (snapped > max + EPSILON) snapped = Math.floor(max / step + EPSILON) * step;
   if (snapped < min - EPSILON) snapped = Math.ceil(min / step - EPSILON) * step;
 
-  return Number(snapped.toFixed(decimalsOf(step) + 2));
+  return Number(snapped.toFixed(decimalsFor(step) + 2));
 }
 
 /** Error de construcción del trazado con ese valor, o null si es construible. */
@@ -235,7 +233,7 @@ export function handleText(handle: Handle, value: number, config: SimulationConf
 
   if (!field) return { label: formatNumber(value), symbol: "", value: formatNumber(value), detail: "" };
 
-  const shown = `${formatNumber(value, decimalsOf(field.step))}${field.unit ? ` ${field.unit}` : ""}`;
+  const shown = `${formatNumber(value, decimalsFor(field.step))}${field.unit ? ` ${field.unit}` : ""}`;
   const detail = field.hint ? field.hint({ ...config, [handle.key]: value }) : "";
 
   return { label: `${field.label}: ${shown}`, symbol: field.symbol, value: shown, detail };

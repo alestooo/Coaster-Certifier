@@ -85,6 +85,8 @@ describe("Auditoría en lenguaje claro", () => {
     expect(audit.issues[0].area).toBe("loop");
     expect(audit.issues[0].title).toMatch(/Fuerza g/);
     expect(audit.issues[0].detail).toContain(`${config.maxLoad}`);
+    // El límite con los decimales de su campo (n_máx, paso 0,1), como en la tarjeta del dictamen.
+    expect(audit.issues[0].detail).toContain("el máximo permitido es 5,0 g");
     expect(audit.maxG.tone).toBe("bad");
     expect(audit.areas.loop?.tone).toBe("bad");
   });

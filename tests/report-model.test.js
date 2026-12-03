@@ -129,6 +129,19 @@ describe("modelo del informe", () => {
     expect(terms.some(term => term.some(run => run.sub))).toBe(true);
   });
 
+  test("frenado: límites con los decimales de su campo y medidas con uno", () => {
+    const items = doc => {
+      const block = section(doc, "Frenado").blocks.find(block => block.kind === "definitions");
+      return Object.fromEntries(block.items.map(item => [plain(item.term), plain(item.value)]));
+    };
+
+    const station = items(anexoDoc);
+    expect(station["Rapidez de entrada vE"]).toMatch(/^\d+,\d m\/s$/);
+    expect(station["Distancia de detención"]).toMatch(/^\d+,\d m de \d+ m$/);
+    expect(station["Margen restante"]).toMatch(/^\d+,\d m$/);
+    expect(items(springDoc)["Compresión máxima"]).toMatch(/^\d+,\d m de \d+,\d m$/);
+  });
+
   test("resorte: compresión en el frenado", () => {
     const braking = section(springDoc, "Frenado");
     const labels = braking.blocks.find(block => block.kind === "definitions").items.map(item => plain(item.term));
