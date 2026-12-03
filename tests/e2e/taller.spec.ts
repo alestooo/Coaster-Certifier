@@ -511,6 +511,34 @@ test.describe("Taller de diseño", () => {
     expect(boxesCross(await tip.boundingBox(), await b.boundingBox())).toBe(false);
   });
 
+  test("la lectura queda encima de un pin que cae debajo de ella", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /^Punto 2:/ }).click();
+    await page.getByRole("toolbar", { name: "Punto 2" }).getByRole("button", { name: "Agregar lanzador" }).click();
+    await expect(verdict(page)).toContainText("Rechazado");
+    await page.keyboard.press("Escape");
+    const pin = await page.getByRole("button", { name: /^Problema:/ }).first().boundingBox();
+
+    await page.getByLabel(/^Fin de Lanzador 1/).hover();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toContainText("Lanzador 1 · salida");
+
+    // El pin del despegue cae debajo de la tarjeta (si no, la prueba no prueba nada): en lo que comparten manda la tarjeta.
+    const card = await tip.boundingBox();
+    const left = Math.max(card!.x, pin!.x);
+    const right = Math.min(card!.x + card!.width, pin!.x + pin!.width);
+    const top = Math.max(card!.y, pin!.y);
+    const bottom = Math.min(card!.y + card!.height, pin!.y + pin!.height);
+    expect(right - left).toBeGreaterThan(4);
+    expect(bottom - top).toBeGreaterThan(4);
+    const onTop = await page.evaluate(([x, y]) => {
+      // La tarjeta deja pasar el puntero; para preguntar qué se pinta encima, se la hace «tocable» un momento.
+      (document.querySelector("[role=tooltip]") as HTMLElement).style.pointerEvents = "auto";
+      return Boolean(document.elementFromPoint(x, y)?.closest("[role=tooltip]"));
+    }, [(left + right) / 2, (top + bottom) / 2]);
+    expect(onTop).toBe(true);
+  });
+
   test("mientras se arrastra no hay lectura", async ({ page }) => {
     await openWorkshop(page);
     const e = await center(handle(page, /^Inicio de la zona de frenado E/));
@@ -870,6 +898,28 @@ test.describe("Taller de diseño", () => {
 
     await expect(first).toHaveAttribute("aria-checked", "false");
     await expect(panel).toBeVisible();
+  });
+
+  test("salir de Vista con Tab la cierra y Ctrl+Z vuelve a andar", async ({ page }) => {
+    await openWorkshop(page);
+    const undo = page.getByRole("button", { name: "Deshacer", exact: true });
+    await tabTo(page, handle(page, /Cima del loop C/));
+    await page.keyboard.press("ArrowUp");
+    await expect(undo).toBeEnabled();
+    const trigger = page.getByRole("button", { name: "Vista", exact: true });
+    const panel = page.getByRole("dialog", { name: "Vista" });
+
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeVisible();
+    for (let presses = 0; presses < 20; presses++) {
+      await page.keyboard.press("Tab");
+      if ((await panel.isHidden()) || !(await panel.evaluate(element => element.contains(document.activeElement)))) break;
+    }
+
+    await expect(panel).toBeHidden();
+    await page.keyboard.press("Control+z");
+    await expect(undo).toBeDisabled();
   });
 
   test("en el teléfono Vista es solo el ícono y su panel entra", async ({ page }) => {

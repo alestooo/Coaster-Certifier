@@ -40,8 +40,11 @@
 </div>
 
 <style>
+  /* Encima de los pines, de las manijas elegidas y del menú del elemento (z 3 y 4): es lo que se está mirando.
+     Las correcciones (z 5, más adelante en el DOM) quedan encima. */
   .readout {
     position: absolute;
+    z-index: 5;
     top: 0;
     left: 0;
     display: grid;

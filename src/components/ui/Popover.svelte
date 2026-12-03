@@ -4,8 +4,10 @@
 
   /**
    * Panel anclado a un disparador con la API `popover` del navegador: se
-   * cierra al tocar afuera y con Esc, se coloca del lado que entra (con
-   * volteo) y, si el foco estaba adentro al cerrarse, vuelve al disparador.
+   * cierra al tocar afuera, con Esc y cuando el foco se va a otra parte (con
+   * Tab: abierto, el taller no atiende sus atajos), se coloca del lado que
+   * entra (con volteo) y, si el foco estaba adentro al cerrarse, vuelve al
+   * disparador.
    * Lo usan los menús (`ActionMenu`) y los paneles del lienzo (Vista).
    *
    * El disparador puede abrirlo con `popovertarget={id}` (el navegador lo
@@ -90,6 +92,13 @@
     }
   }
 
+  /** El foco se fue a otra parte de la página (no al disparador): se cierra. Si la ventana pierde el foco, no. */
+  function focusLeft(event: FocusEvent) {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || element.contains(next) || anchor?.contains(next)) return;
+    hide();
+  }
+
   function toggled(event: ToggleEvent) {
     open = event.newState === "open";
 
@@ -123,6 +132,7 @@
   style:min-width={place.minWidth ? `${place.minWidth}px` : undefined}
   onbeforetoggle={beforeToggle}
   ontoggle={toggled}
+  onfocusout={focusLeft}
   {onkeydown}
 >
   {@render children()}
