@@ -121,7 +121,7 @@ async function applyFirstCorrection(page: Page) {
 
 /** Un aviso de la región «Avisos», por su texto. */
 /** El botón que abre y cierra el panel de gráficas. */
-const chartsToggle = (page: Page) => page.getByRole("button", { name: "Gráficas de telemetría" });
+const chartsToggle = (page: Page) => page.getByRole("button", { name: "Gráficas", exact: true });
 /** Las tarjetas del panel de gráficas, en orden. */
 const chartCards = (page: Page) => page.locator(".telemetry [data-chart]");
 const chartCard = (page: Page, name: string) => page.locator(".telemetry").getByRole("group", { name, exact: true });
@@ -919,7 +919,7 @@ test.describe("Taller de diseño", () => {
     await expect(time).toHaveText(/^t = 0,0 \/ [\d,]+ s$/);
     const [, duration] = /\/ ([\d,]+) s$/.exec((await time.textContent())?.trim() ?? "") ?? [];
 
-    const toggle = page.getByRole("button", { name: "Gráficas de telemetría" });
+    const toggle = page.getByRole("button", { name: "Gráficas", exact: true });
     if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
 
     await expect(page.locator(".telemetry").getByRole("img", { name: new RegExp(`en función del tiempo, de 0 a ${duration} s$`) }).first()).toBeVisible();
@@ -927,7 +927,7 @@ test.describe("Taller de diseño", () => {
 
   test("en la gráfica, lo recorrido va sólido y lo que falta tenue", async ({ page }) => {
     await openWorkshop(page);
-    const toggle = page.getByRole("button", { name: "Gráficas de telemetría" });
+    const toggle = page.getByRole("button", { name: "Gráficas", exact: true });
     if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
     const time = page.locator(".pill .time");
     await expect(time).toHaveText(/^t = 0,0 \/ [\d,]+ s$/);
@@ -1926,7 +1926,7 @@ test.describe("Taller de diseño", () => {
     expect(await page.locator("body").getAttribute("data-workshop-prints")).toBeNull();
   });
 
-  test("«Todo (ZIP)» trae el informe, los datos, el dictamen y las siete gráficas", async ({ page }) => {
+  test("«Todo (ZIP)» trae el informe, los datos, el dictamen y las ocho gráficas", async ({ page }) => {
     await openWorkshop(page);
     await verdict(page).click();
     await page.getByRole("button", { name: "Descargar", exact: true }).click();
@@ -1935,7 +1935,7 @@ test.describe("Taller de diseño", () => {
 
     const names = Object.keys(unzipSync(new Uint8Array(await readDownload(download))));
     for (const extension of [".pdf", ".html", ".csv", ".json"]) expect(names.filter(name => name.endsWith(extension)), extension).toHaveLength(1);
-    expect(names.filter(name => /^graficas\/grafica-.*\.png$/.test(name))).toHaveLength(7);
+    expect(names.filter(name => /^graficas\/grafica-.*\.png$/.test(name))).toHaveLength(8);
   });
 
   test("en el teléfono la guía se abre desde el (?)", async ({ page }) => {
@@ -2291,7 +2291,7 @@ test.describe("Taller de diseño", () => {
     await expect(estimate).toHaveAttribute("aria-pressed", "true");
     await expectPressedLook(estimate);
 
-    const charts = page.getByRole("button", { name: "Gráficas de telemetría" });
+    const charts = page.getByRole("button", { name: "Gráficas", exact: true });
     await expect(charts).toHaveAttribute("aria-expanded", "true");
     await expectPressedLook(charts);
 
@@ -2697,7 +2697,7 @@ test.describe("Carga bajo demanda", () => {
     await openWorkshop(page);
     await expect(page.locator(".telemetry canvas")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Gráficas de telemetría" }).click();
+    await page.getByRole("button", { name: "Gráficas", exact: true }).click();
     await expect(page.locator(".telemetry canvas").first()).toBeVisible();
 
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -2915,5 +2915,48 @@ test.describe("Panel de gráficas", () => {
     await busy;
     await expect(verdict(page)).toContainText("Aprobado");
     await expect(download).toBeEnabled();
+  });
+
+  test("el botón «Gráficas» tiene ícono y texto, sin flecha", async ({ page }) => {
+    await openWorkshop(page);
+
+    await expect(chartsToggle(page)).toHaveText("Gráficas");
+    await expect(chartsToggle(page).locator("svg")).toHaveCount(1);
+    expect(await page.locator("body").innerText()).not.toContain("Telemetría");
+  });
+
+  test("la lectura del tiempo sigue al cabezal", async ({ page }) => {
+    await openWorkshop(page);
+
+    await page.getByRole("slider", { name: "Línea de tiempo del recorrido" }).fill("10");
+
+    await expect(page.locator(".readings > div").filter({ hasText: "Tiempo" }).locator("dd")).toHaveText("10,0 s");
+  });
+
+  test("en el teléfono las lecturas no desbordan", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+
+    const readings = page.locator(".readings");
+    await expect(readings).toBeVisible();
+    expect(await readings.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  });
+
+  test("«Descargar todas (ZIP)» trae las ocho gráficas del panel, a 1600 × 900", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    await page.getByRole("radiogroup", { name: "Eje horizontal" }).getByRole("radio", { name: "Posición" }).click();
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 30_000 }),
+      page.getByRole("button", { name: "Descargar todas (ZIP)" }).click()
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^graficas-trazado-del-anexo-.*\.zip$/);
+
+    const files = unzipSync(new Uint8Array(await readDownload(download)));
+    const names = Object.keys(files).filter(name => /^grafica-.*\.png$/.test(name));
+    expect(names).toHaveLength(8);
+    expect(names.some(name => name.startsWith("grafica-personalizada-height-vs-time-"))).toBe(true);
+    expect(pngSize(Buffer.from(files[names[0]]))).toEqual({ width: 1600, height: 900 });
   });
 });

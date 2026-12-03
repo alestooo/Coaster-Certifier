@@ -4,7 +4,7 @@
  * y todo junto. Siempre del último diseño auditado, con su nombre.
  */
 import { buildTrack, runSimulation, toCsv } from "../../physics/index.js";
-import { CHART_KINDS, chartDefinition } from "../../ui/charts/definitions.js";
+import { chartSpecs, specFileId, specTitle, DEFAULT_CHART_VIEW, type ChartSpec, type ChartView } from "../../ui/charts/chart-spec.js";
 import { LazyModule } from "../lazy-module.svelte";
 import { whenIdle as browserIdle } from "../idle";
 import { downloadBlob, downloadJson, downloadText, printDocument } from "../../ui/export";
@@ -52,6 +52,14 @@ export interface ExporterDeps {
   onProgress?: (label: string | null) => void;
   /** Cómo esperar a que el navegador esté ocioso (la precarga no debe trabar la interfaz). */
   whenIdle?: (task: () => void) => void;
+  /** Lo que muestra el panel de gráficas: las imágenes de los ZIP son esas (por defecto, las de al abrir). */
+  chartView?: () => ChartView;
+}
+
+export interface ChartImageJob {
+  name: string;
+  spec: ChartSpec;
+  title: string;
 }
 
 export interface ReportExporter {
@@ -112,6 +120,11 @@ export function reportJson(result: AuditResult, date: Date) {
   };
 }
 
+/** Las ocho imágenes del panel, con el eje y las magnitudes que se ven, y el nombre de cada archivo. */
+export function chartImageJobs(view: ChartView, design: string, date: Date, folder = ""): ChartImageJob[] {
+  return chartSpecs(view).map(spec => ({ name: `${folder}${chartFileName(specFileId(spec), design, date)}`, spec, title: specTitle(spec) }));
+}
+
 function chartOptions(result: AuditResult) {
   return { xAxis: "time" as const, config: result.config, track: buildTrack(result.config), events: result.verdict.violations, markers: true, sections: true };
 }
@@ -122,6 +135,7 @@ const zipBlob = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer
 export function createReportExporter(deps: ExporterDeps): ReportExporter {
   const now = deps.now ?? (() => new Date());
   const idle = deps.whenIdle ?? (task => void browserIdle(task, PRELOAD_FALLBACK_MS));
+  const chartView = deps.chartView ?? (() => DEFAULT_CHART_VIEW);
   /** Descargas que se están preparando. */
   const inFlight = new Set<DownloadId>();
   const figures = new WeakMap<AuditResult, Promise<ReportImages>>();
@@ -148,9 +162,9 @@ export function createReportExporter(deps: ExporterDeps): ReportExporter {
     const options = chartOptions(result);
     const { renderChartImage } = await chartImages.load();
     return Promise.all(
-      CHART_KINDS.map(async ({ id }) => ({
-        name: `${folder}${chartFileName(id, design, date)}`,
-        data: dataUrlBytes(await renderChartImage(id, result.history, options, undefined, chartDefinition(id).label))
+      chartImageJobs(chartView(), design, date, folder).map(async ({ name, spec, title }) => ({
+        name,
+        data: dataUrlBytes(await renderChartImage(spec.kind, result.history, { ...options, ...spec }, undefined, title))
       }))
     );
   }

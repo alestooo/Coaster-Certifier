@@ -153,7 +153,8 @@
     onProgress: label => {
       if (label) downloadNotice = { kind: "progress", message: label };
       else if (downloadNotice?.kind === "progress") downloadNotice = null;
-    }
+    },
+    chartView: () => chartView
   });
 
   // Al abrir el Dictamen se precarga el motor del PDF: la descarga sale enseguida y sin red.
@@ -531,7 +532,15 @@
   </div>
 
   <div class="telemetry-area" bind:offsetHeight={telemetryHeight}>
-    <TelemetryDrawer {playback} result={playback.ready ? result : null} config={session.config} track={session.track} bind:open={telemetryOpen} bind:chartView />
+    <TelemetryDrawer
+      {playback}
+      result={playback.ready ? result : null}
+      config={session.config}
+      track={session.track}
+      bind:open={telemetryOpen}
+      bind:chartView
+      onDownloadAll={() => void exporter.items.find(item => item.id === "charts")?.run()}
+    />
   </div>
 
   {#if panel}

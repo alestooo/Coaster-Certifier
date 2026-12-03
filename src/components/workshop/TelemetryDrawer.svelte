@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Activity, ChevronDown, ChevronUp } from "lucide-svelte";
+  import { ChartLine, Download } from "lucide-svelte";
   import LoadError from "../LoadError.svelte";
+  import Button from "../ui/Button.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import ChartBoard from "./ChartBoard.svelte";
   import { workshopParts } from "../../lib/workshop-parts";
@@ -24,9 +25,11 @@
     open: boolean;
     /** Eje horizontal de las gráficas fijas y magnitudes de la personalizada (también las usan las descargas). */
     chartView: ChartView;
+    /** Descarga las ocho gráficas que se ven, en un ZIP. */
+    onDownloadAll: () => void;
   }
 
-  let { playback, result, config, track, open = $bindable(), chartView = $bindable() }: Props = $props();
+  let { playback, result, config, track, open = $bindable(), chartView = $bindable(), onDownloadAll }: Props = $props();
 
   const J_PER_KJ = 1000;
   /** Durante la reproducción, las lecturas y el cabezal de las gráficas cambian a lo sumo cada tanto (ms de tiempo real). */
@@ -69,12 +72,11 @@
   });
 </script>
 
-<section class="telemetry" aria-label="Telemetría">
+<section class="telemetry" aria-label="Gráficas y lecturas">
   <header>
-    <button type="button" class="toggle toggle-button" aria-label="Gráficas de telemetría" aria-expanded={open} aria-controls="telemetry-body" onclick={() => (open = !open)}>
-      <Activity size={15} />
-      <span>Telemetría</span>
-      {#if open}<ChevronDown size={15} />{:else}<ChevronUp size={15} />{/if}
+    <button type="button" class="toggle toggle-button" aria-label="Gráficas" aria-expanded={open} aria-controls="telemetry-body" onclick={() => (open = !open)}>
+      <ChartLine size={15} aria-hidden="true" />
+      <span>Gráficas</span>
     </button>
 
     <dl class="readings">
@@ -82,11 +84,13 @@
       <div><dt>Fuerza g</dt><dd>{formatNumber(sample.load, 2)} <small>g</small></dd></div>
       <div class="optional"><dt>Energía mecánica</dt><dd>{formatNumber(sample.energies.mechanical / J_PER_KJ, 1)} <small>kJ</small></dd></div>
       <div class="optional"><dt>Tramo</dt><dd class="section">{sample.section}</dd></div>
+      <div><dt>Tiempo</dt><dd>{formatNumber(sample.time, 1)} <small>s</small></dd></div>
     </dl>
 
     {#if open}
       <div class="chart-tools">
         <Segmented label="Eje horizontal" size="sm" value={chartView.xAxis} options={AXIS_OPTIONS} onChange={xAxis => (chartView = { ...chartView, xAxis })} />
+        <Button size="sm" icon={Download} disabled={!result} title={result ? undefined : "Esperá el dictamen"} onclick={onDownloadAll}>Descargar todas (ZIP)</Button>
       </div>
     {/if}
   </header>
@@ -205,11 +209,6 @@
     align-items: center;
     gap: 6px;
   }
-
-
-
-
-
 
   /* Alto fijo: la grilla lo llena y, si sus filas no entran, se desplaza adentro. */
   .body {

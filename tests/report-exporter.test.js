@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { createReportExporter, DOWNLOAD_LABELS, reportJson } from "../src/lib/report/exporter.ts";
+import { createReportExporter, DOWNLOAD_LABELS, reportJson, chartImageJobs } from "../src/lib/report/exporter.ts";
 import { scenarioConfig } from "./report-helpers.js";
 import { auditResultFor } from "./helpers.js";
 import { createPassenger } from "../src/game/passengers.ts";
@@ -89,5 +89,14 @@ describe("exportador de descargas", () => {
     expect(json.config).toBe(result.config);
     expect(json.verdict).toBe(result.verdict);
     expect(json.track.markers.map(marker => marker.label)).toContain("A");
+  });
+
+  test("las imágenes del ZIP son las ocho del panel, con su eje y la personalizada", () => {
+    const jobs = chartImageJobs({ xAxis: "distance", custom: { y: "speed", x: "height" } }, "Trazado del anexo", new Date(2026, 11, 3, 9, 5), "graficas/");
+
+    expect(jobs).toHaveLength(8);
+    expect(jobs[0]).toEqual({ name: "graficas/grafica-speed-trazado-del-anexo-2026-12-03-0905.png", spec: { kind: "speed", xAxis: "distance" }, title: "Rapidez" });
+    expect(jobs[7].name).toBe("graficas/grafica-personalizada-speed-vs-height-trazado-del-anexo-2026-12-03-0905.png");
+    expect(jobs[7].title).toBe("Rapidez vs. altura");
   });
 });
