@@ -1969,6 +1969,41 @@ test.describe("Taller de diseño", () => {
     await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible();
   });
 
+  test("en el teléfono, sin hoja, el zoom, «Seguir al tren» y el (?) van en columna debajo de «Vista»; desde 701 px, en fila abajo (retoques)", async ({ page }) => {
+    const boxes = async () => {
+      const [view, zoom, help, pill] = await Promise.all(
+        [
+          page.getByRole("button", { name: "Vista", exact: true }),
+          page.getByRole("toolbar", { name: "Cámara" }),
+          page.getByRole("button", { name: "Ayuda", exact: true }),
+          page.getByRole("toolbar", { name: "Reproducción del recorrido" })
+        ].map(item => item.boundingBox())
+      );
+      if (!view || !zoom || !help || !pill) throw new Error("Sin cajas");
+      return { view, zoom, help, pill };
+    };
+    const middle = (box: { x: number; width: number }) => box.x + box.width / 2;
+    const zoom = page.getByRole("toolbar", { name: "Cámara" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+
+    const phone = await boxes();
+    await expect(zoom).toHaveAttribute("aria-orientation", "vertical");
+    expect(phone.zoom.height).toBeGreaterThan(phone.zoom.width);
+    expect(Math.abs(middle(phone.zoom) - middle(phone.view))).toBeLessThanOrEqual(1);
+    expect(Math.abs(middle(phone.help) - middle(phone.view))).toBeLessThanOrEqual(1);
+    expect(phone.zoom.y - (phone.view.y + phone.view.height)).toBeGreaterThanOrEqual(8);
+    expect(phone.help.y - (phone.zoom.y + phone.zoom.height)).toBeGreaterThanOrEqual(8);
+    expect(boxesCross(phone.help, phone.pill)).toBe(false);
+
+    await page.setViewportSize({ width: 701, height: 900 });
+    await expect(zoom).not.toHaveAttribute("aria-orientation", "vertical");
+    const wide = await boxes();
+    expect(wide.zoom.width).toBeGreaterThan(wide.zoom.height);
+    expect(wide.zoom.y).toBeGreaterThan(wide.view.y + 200);
+    expect(wide.help.x).toBeGreaterThan(wide.zoom.x + wide.zoom.width);
+  });
+
   test("en el teléfono, con una hoja abierta, el (?), el zoom y la reproducción quedan por encima de ella", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkshop(page);
@@ -1988,7 +2023,11 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("menuitem", { name: /Recorrido guiado/ })).toBeVisible();
 
     await sheet.getByRole("button", { name: "Cerrar panel" }).click();
-    await expect.poll(async () => (await help.boundingBox())?.y ?? 0).toBeGreaterThan(700);
+    // Sin hoja, el zoom y el (?) vuelven a la columna debajo de «Vista» (retoques).
+    await expect(page.getByRole("toolbar", { name: "Cámara" })).toHaveAttribute("aria-orientation", "vertical");
+    const view = await page.getByRole("button", { name: "Vista", exact: true }).boundingBox();
+    await expect.poll(async () => (await help.boundingBox())?.y ?? 0).toBeGreaterThan((view?.y ?? 0) + (view?.height ?? 0));
+    await expect.poll(async () => (await help.boundingBox())?.y ?? 900).toBeLessThan(400);
   });
 
   test("en el teléfono, la hoja de pasajeros deja la pista encuadrada por encima y al cerrarla vuelve la vista completa", async ({ page }) => {

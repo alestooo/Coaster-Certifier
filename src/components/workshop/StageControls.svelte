@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import PlaybackPill from "./PlaybackPill.svelte";
   import ZoomControls from "./ZoomControls.svelte";
   import HelpMenu from "./HelpMenu.svelte";
@@ -11,7 +12,10 @@
   /**
    * Los controles que flotan sobre el lienzo: «Vista» arriba a la derecha; la
    * reproducción abajo a la izquierda; el zoom y la ayuda abajo a la derecha.
-   * Los de abajo suben por encima de la hoja del panel (teléfono).
+   * En el teléfono, donde la reproducción ocupa todo el ancho, el zoom y la
+   * ayuda van en columna debajo de «Vista»; con la hoja del panel abierta, la
+   * columna no entra en la franja que queda y vuelven a la fila de abajo. Los
+   * de abajo suben por encima de la hoja.
    */
   interface Props {
     layers: ViewLayers;
@@ -40,6 +44,10 @@
   const BUTTON_ZOOM_STEP = 1.4;
 
   let lift = $derived(sheetCover ? `0 ${-sheetCover}px` : undefined);
+  /** El teléfono: el mismo corte que el CSS (la reproducción ocupa todo el ancho). */
+  const phone = new MediaQuery("(max-width: 700px)");
+  /** Zoom y ayuda en columna bajo «Vista»: en el teléfono, sin hoja abierta. */
+  let column = $derived(phone.current && !sheetCover);
 </script>
 
 <div class="overlay top-right">
@@ -50,9 +58,9 @@
   <PlaybackPill {playback} {auditStatus} />
 </div>
 
-<div class="overlay bottom-right" style:translate={lift}>
-  <ZoomControls {following} onZoomIn={() => onZoom(BUTTON_ZOOM_STEP)} onZoomOut={() => onZoom(1 / BUTTON_ZOOM_STEP)} {onFit} {onFollow} />
-  <HelpMenu {...help} />
+<div class="overlay bottom-right" class:column style:translate={column ? undefined : lift}>
+  <ZoomControls {following} onZoomIn={() => onZoom(BUTTON_ZOOM_STEP)} onZoomOut={() => onZoom(1 / BUTTON_ZOOM_STEP)} {onFit} {onFollow} vertical={column} />
+  <HelpMenu {...help} side={column ? "below" : "above"} />
 </div>
 
 <style>
@@ -81,6 +89,14 @@
     right: 12px;
     bottom: 12px;
     gap: var(--space-2);
+  }
+
+  /* Debajo de «Vista» (12 px + su alto + 8 px), centrada con él. */
+  .bottom-right.column {
+    top: calc(12px + var(--canvas-control) + var(--space-2));
+    bottom: auto;
+    flex-direction: column;
+    align-items: center;
   }
 
   /* En el teléfono, la barra de reproducción sube sobre la hoja. */

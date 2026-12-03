@@ -8,12 +8,14 @@
     onZoomOut: () => void;
     onFit: () => void;
     onFollow: () => void;
+    /** En columna (teléfono, bajo «Vista») en lugar de en fila. */
+    vertical?: boolean;
   }
 
-  let { following, onZoomIn, onZoomOut, onFit, onFollow }: Props = $props();
+  let { following, onZoomIn, onZoomOut, onFit, onFollow, vertical = false }: Props = $props();
 </script>
 
-<div class="zoom" role="toolbar" aria-label="Cámara">
+<div class="zoom" class:vertical role="toolbar" aria-label="Cámara" aria-orientation={vertical ? "vertical" : undefined}>
   <IconButton label="Alejar" icon={ZoomOut} onclick={onZoomOut} />
   <IconButton label="Ver todo el trazado" icon={Maximize} title="Ver todo el trazado (doble clic en el fondo)" onclick={onFit} />
   <IconButton label="Acercar" icon={ZoomIn} title="Acercar (rueda del ratón)" onclick={onZoomIn} />
@@ -46,5 +48,17 @@
     height: 18px;
     margin: 0 2px;
     background: var(--border);
+  }
+
+  .vertical {
+    flex-direction: column;
+    width: var(--canvas-control);
+    height: auto;
+  }
+
+  .vertical .divider {
+    width: 18px;
+    height: 1px;
+    margin: 2px 0;
   }
 </style>
