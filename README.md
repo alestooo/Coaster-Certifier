@@ -376,7 +376,7 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
 
      La búsqueda es del taller, no del panel: si se cierra el panel, sigue en el Worker y queda guardada. Al volver con el mismo diseño se recuperan el objetivo, los valores y los rangos elegidos; si ya hay un resultado para esas entradas, se ve enseguida y el botón dice «Ya optimizado con estos valores» (o «Ya buscado con estos valores», si con ellas no se llegó a un diseño que apruebe). Cambiar el objetivo, los valores o los rangos permite buscar de nuevo.
    - *Tren y pasajeros*:
-     - cantidad de pasajeros (1 a 24, hasta llenar los 6 carros) con «−» y «+», escrita, con «Llenar los N asientos» o tocando un asiento libre; y masa por carro;
+     - cantidad de pasajeros (1 a 24, hasta llenar los 6 carros) con «−» y «+», escrita, con «Llenar los N asientos» o tocando un asiento libre; y masa por carro (en una pantalla angosta, donde la barra muestra solo el ícono, el panel dice también la masa del tren);
      - los asientos se ven por carro (4 por carro); los pasajeros que se agregan tienen su propio nombre y apariencia;
      - por pasajero: avatar (rostro, cabello, ropa, accesorios), estado de ánimo, nombre y masa;
      - vista previa de su reacción a 0 g y a 5 g;
