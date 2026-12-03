@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { MediaQuery } from "svelte/reactivity";
   import PlaybackPill from "./PlaybackPill.svelte";
   import ZoomControls from "./ZoomControls.svelte";
   import HelpMenu from "./HelpMenu.svelte";
@@ -30,6 +29,8 @@
     auditStatus: AuditStatus;
     /** Lo que tapa la hoja del panel abajo (px). */
     sheetCover: number;
+    /** Zoom y (?) en columna bajo «Vista» (`ControlsLayout`: teléfono, sin hoja y con lienzo alto). */
+    column: boolean;
     following: boolean;
     onZoom: (factor: number) => void;
     onFit: () => void;
@@ -37,28 +38,24 @@
     help: { onGuide: () => void; onTour: () => void; onShortcuts: () => void; onCredits: () => void };
   }
 
-  let { layers, onChangeLayers, config, track, current, viewHeld, playback, auditStatus, sheetCover, following, onZoom, onFit, onFollow, help }: Props =
+  let { layers, onChangeLayers, config, track, current, viewHeld, playback, auditStatus, sheetCover, column, following, onZoom, onFit, onFollow, help }: Props =
     $props();
 
   /** Cuánto acerca o aleja cada botón de zoom. */
   const BUTTON_ZOOM_STEP = 1.4;
 
   let lift = $derived(sheetCover ? `0 ${-sheetCover}px` : undefined);
-  /** El teléfono: el mismo corte que el CSS (la reproducción ocupa todo el ancho). */
-  const phone = new MediaQuery("(max-width: 700px)");
-  /** Zoom y ayuda en columna bajo «Vista»: en el teléfono, sin hoja abierta. */
-  let column = $derived(phone.current && !sheetCover);
 </script>
 
 <div class="overlay top-right">
   <ViewMenu {layers} onChange={onChangeLayers} {config} {track} {current} held={viewHeld} />
 </div>
 
-<div class="overlay bottom-left" data-tour="playback" style:translate={lift}>
+<div class="overlay bottom-left" class:column data-tour="playback" style:translate={lift}>
   <PlaybackPill {playback} {auditStatus} />
 </div>
 
-<div class="overlay bottom-right" class:column style:translate={column ? undefined : lift}>
+<div class="overlay bottom-right" class:column style:translate={lift}>
   <ZoomControls {following} onZoomIn={() => onZoom(BUTTON_ZOOM_STEP)} onZoomOut={() => onZoom(1 / BUTTON_ZOOM_STEP)} {onFit} {onFollow} vertical={column} />
   <HelpMenu {...help} side={column ? "below" : "above"} />
 </div>
@@ -99,11 +96,16 @@
     align-items: center;
   }
 
-  /* En el teléfono, la barra de reproducción sube sobre la hoja. */
+  /* En el teléfono, la barra de reproducción ocupa todo el ancho, sobre la fila del zoom. */
   @media (max-width: 700px) {
     .bottom-left {
       right: 12px;
       bottom: 60px;
     }
+  }
+
+  /* Con el zoom en la columna de arriba, abajo queda solo ella (`COLUMN_MIN_STAGE_PX` cuenta con eso). */
+  .bottom-left.column {
+    bottom: 12px;
   }
 </style>

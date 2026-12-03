@@ -43,6 +43,7 @@ import { getWorldLayer, blitWorldLayer } from "./layers.js";
  * @property {boolean} showGauge Indicador semicircular de carga dentro del lienzo.
  * @property {boolean} showScenery Utilería del parque (árboles, cerca, feria).
  * @property {boolean} showReadings Panel de lecturas numéricas.
+ * @property {number} [gaugeRightClear] Lo que el medidor deja libre a su derecha (px): la columna de controles del teléfono.
  * @property {boolean} [cacheWorld] Falso mientras la escala cambia en cada cuadro (animación de zoom): no se crean capas nuevas.
  */
 

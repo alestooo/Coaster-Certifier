@@ -8,8 +8,8 @@ import { formatValue } from "../../lib/value-format.ts";
 
 const GAUGE = Object.freeze({
   radius: 44,
-  marginRight: 74,
-  // Debajo del botón «Vista» del lienzo (arriba a la derecha).
+  // Debajo del botón «Vista» del lienzo (arriba a la derecha), a 10 px del borde.
+  edge: 10,
   centerY: 130,
   ring: 11,
   needle: 0.82,
@@ -72,9 +72,10 @@ export function gaugeLimitTexts(config) {
  * Indicador semicircular de fuerza g, n = N/(mg).
  * @param {import("./index.js").Frame} frame
  */
-export function drawGauge({ ctx, camera, scene }) {
+export function drawGauge({ ctx, camera, scene, options }) {
   const { config, state } = scene;
-  const centerX = camera.width - GAUGE.marginRight;
+  const box = gaugePanel(camera.width, options.gaugeRightClear);
+  const centerX = box.left + box.width / 2;
   const centerY = GAUGE.centerY;
   const { lower, upper } = gaugeRange(config);
   const low = lower - GAUGE.padding;
@@ -82,7 +83,7 @@ export function drawGauge({ ctx, camera, scene }) {
   const angleFor = (/** @type {number} */ value) => Math.PI + ((clamp(value, low, high) - low) / (high - low)) * Math.PI;
   const band = GAUGE.nearBand * (upper - lower);
 
-  panel(ctx, centerX - GAUGE.panelWidth / 2, GAUGE.panelTop, GAUGE.panelWidth, GAUGE.panelHeight, PALETTE.panel, PALETTE.panelBorder);
+  panel(ctx, box.left, box.top, box.width, box.height, PALETTE.panel, PALETTE.panelBorder);
 
   const zones = [
     [low, lower, PALETTE.danger],
@@ -134,6 +135,17 @@ export function drawGauge({ ctx, camera, scene }) {
   ctx.font = `600 9px ${FONT_FAMILY}`;
   ctx.fillStyle = PALETTE.muted;
   ctx.fillText("fuerza g", centerX, centerY + 24);
+}
+
+/**
+ * El panel del medidor de fuerza g (px del lienzo): arriba a la derecha,
+ * debajo de «Vista». `rightClear` es lo que deja libre a su derecha: 10 px, o
+ * la columna de controles del teléfono (`COLUMN_CLEAR_PX`), que lo taparía.
+ * @param {number} width ancho del lienzo
+ * @param {number} [rightClear]
+ */
+export function gaugePanel(width, rightClear = GAUGE.edge) {
+  return { left: width - rightClear - GAUGE.panelWidth, top: GAUGE.panelTop, width: GAUGE.panelWidth, height: GAUGE.panelHeight };
 }
 
 /**

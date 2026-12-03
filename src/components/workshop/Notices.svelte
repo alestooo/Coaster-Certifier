@@ -8,11 +8,13 @@
    * panel lateral es otra columna: no la tapa. En el teléfono va en la fila de
    * «Vista» (la franja que el encuadre deja sin pista), de borde a borde hasta
    * ese botón, y los avisos se apilan en el mismo lugar: el último queda arriba.
+   * Con el medidor de fuerza g a la vista (también debajo de «Vista»), en el
+   * escritorio los avisos van debajo de él.
    */
-  let { children }: { children: Snippet } = $props();
+  let { children, belowGauge = false }: { children: Snippet; belowGauge?: boolean } = $props();
 </script>
 
-<div class="notices" role="region" aria-label="Avisos">
+<div class="notices" class:below-gauge={belowGauge} role="region" aria-label="Avisos">
   {@render children()}
 </div>
 
@@ -34,6 +36,11 @@
 
   .notices > :global(*) {
     pointer-events: auto;
+  }
+
+  /* Debajo del panel del medidor (`gaugePanel` en ui/renderer/hud.js: de 64 a 164 px). */
+  .below-gauge {
+    top: calc(164px + var(--space-2));
   }
 
   @media (max-width: 700px) {

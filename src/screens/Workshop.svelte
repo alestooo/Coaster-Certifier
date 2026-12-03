@@ -13,6 +13,8 @@
   import { chartsOpenByDefault } from "../lib/chart-layout";
   import ShortcutsDialog from "../components/workshop/ShortcutsDialog.svelte";
   import WorkshopNotices from "../components/workshop/WorkshopNotices.svelte";
+  import { loadViewLayers, saveViewLayers, type ViewLayers } from "../lib/view-layers";
+  import { browserStorage } from "../lib/browser-storage";
   import type { DownloadNotice } from "../components/lab/download-notice";
   import { createReportExporter } from "../lib/report/exporter";
   import type { PanelMode } from "../lib/panel";
@@ -164,6 +166,9 @@
 
   /** Aviso de la descarga en curso o de la última que falló (con «Reintentar»). */
   let downloadNotice = $state<DownloadNotice | null>(null);
+  /** Capas del dibujo elegidas en «Vista» (se recuerdan en el navegador; los avisos esquivan el medidor). */
+  let viewLayers = $state.raw<ViewLayers>(loadViewLayers(browserStorage()));
+  $effect(() => saveViewLayers(browserStorage(), viewLayers));
   /** El informe abierto es modal: el aviso va dentro de él y no en el taller. */
   let reportOpen = $state(false);
 
@@ -510,6 +515,7 @@
       onPointRefused={reason => notices.refusePoint(reason)}
       help={{ onGuide: () => void openGuide(), onTour: () => tour.start(), onShortcuts: () => shortcuts.open(), onCredits }}
       {viewHeld}
+      bind:layers={viewLayers}
     />
     <WorkshopNotices
       bind:this={notices}
@@ -526,6 +532,7 @@
       onShowIssue={() => void openIssuePanel(0, "verdict")}
       onOpenGuide={() => void openGuide()}
       onOpenReport={() => void openReport()}
+      belowGauge={viewLayers.gauge}
     />
   </div>
 

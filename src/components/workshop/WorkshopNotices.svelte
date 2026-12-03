@@ -44,6 +44,8 @@
     hiddenErrors: { guide: boolean; report: boolean };
     onOpenGuide: () => void;
     onOpenReport: () => void;
+    /** El medidor de fuerza g está a la vista (debajo de «Vista»): los avisos van debajo de él. */
+    belowGauge: boolean;
   }
 
   let {
@@ -59,7 +61,8 @@
     onShowIssue,
     hiddenErrors = $bindable(),
     onOpenGuide,
-    onOpenReport
+    onOpenReport,
+    belowGauge
   }: Props = $props();
 
   const { guide, report: reportPart } = workshopParts;
@@ -128,7 +131,7 @@
 </script>
 
 <div class="anchor" bind:this={element}>
-  <Notices>
+  <Notices {belowGauge}>
     {#if applied}
       {#key applied}
         <Toast tone="success" title={applied.title} detail={applied.detail} action={{ label: "Deshacer", run: undo }} duration={UNDO_NOTICE_MS} onDismiss={() => (applied = null)} />

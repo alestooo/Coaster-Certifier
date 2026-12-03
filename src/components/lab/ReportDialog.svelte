@@ -123,13 +123,13 @@
     background: var(--surface-muted);
   }
 
+  /* Como los avisos del taller: al costado (abajo a la derecha, lejos de «Descargar») y compacto. */
   .notice {
     position: fixed;
+    right: 16px;
     bottom: 16px;
-    left: 50%;
     z-index: 1;
-    width: min(400px, calc(100vw - 32px));
-    translate: -50% 0;
+    width: min(340px, calc(100vw - 32px));
   }
 
   @media (max-width: 700px) {

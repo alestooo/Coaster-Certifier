@@ -3,8 +3,8 @@
   import { onMount, tick, untrack } from "svelte";
   import HandleLayer from "./HandleLayer.svelte";
   import StageControls from "./StageControls.svelte";
-  import { loadViewLayers, saveViewLayers, renderLayerOptions, type ViewLayers } from "../../lib/view-layers";
-  import { browserStorage } from "../../lib/browser-storage";
+  import { renderLayerOptions, type ViewLayers } from "../../lib/view-layers";
+  import { ControlsLayout } from "../../lib/stage-layout";
   import IssuePins from "./IssuePins.svelte";
   import TrackProbe from "./TrackProbe.svelte";
   import ElementLayer from "./ElementLayer.svelte";
@@ -58,6 +58,8 @@
     help: { onGuide: () => void; onTour: () => void; onShortcuts: () => void; onCredits: () => void };
     /** El recorrido guiado muestra la Vista abierta. */
     viewHeld?: boolean;
+    /** Capas del dibujo elegidas en «Vista» (las guarda el taller: los avisos esquivan el medidor). */
+    layers: ViewLayers;
   }
 
   let {
@@ -76,7 +78,8 @@
     onSelectElement,
     onPointRefused,
     help,
-    viewHeld = false
+    viewHeld = false,
+    layers = $bindable()
   }: Props = $props();
 
   /** Radio de captura de la vía para seleccionar con un clic (px). */
@@ -138,13 +141,11 @@
       })
   );
   let issues = $derived(report?.issues ?? []);
-
-  /** Capas del dibujo elegidas en «Vista» (se recuerdan en el navegador). */
-  let layers = $state.raw<ViewLayers>(loadViewLayers(browserStorage()));
+  /** Zoom y (?) en columna bajo «Vista» (teléfono con lugar) o en fila abajo; el medidor esquiva la columna. */
+  const layout = new ControlsLayout(() => ({ stageHeight: camera?.height ?? 0, sheetCover }));
 
   function changeLayers(next: ViewLayers) {
     layers = next;
-    saveViewLayers(browserStorage(), next);
   }
   /** El dictamen corresponde al diseño que se ve (no a uno anterior mientras se edita). */
   let auditCurrent = $derived(!!result && result.key === designKey(live.config));
@@ -186,7 +187,7 @@
     }
   });
   // Las letras A–F son elementos DOM (manijas o insignias), no se dibujan en el canvas.
-  let options = $derived({ ...RENDER_DEFAULT_OPTIONS, ...renderLayerOptions(layers), showReadings: false, showMarkers: false });
+  let options = $derived({ ...RENDER_DEFAULT_OPTIONS, ...renderLayerOptions(layers), showReadings: false, showMarkers: false, gaugeRightClear: layout.gaugeRightClear });
 
   $effect(() => {
     void [live, trainState, trail, passengers, issues, focus, motion.view, ribbon, ghostTrack, options];
@@ -755,6 +756,7 @@
     {playback}
     auditStatus={session.audit.status}
     {sheetCover}
+    column={layout.column}
     following={motion.view.mode === "follow"}
     onZoom={zoomButton}
     onFit={fit}

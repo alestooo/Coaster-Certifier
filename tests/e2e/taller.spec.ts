@@ -23,6 +23,10 @@ const CANVAS_INSET_PX = 12;
 /** Avisos compactos del escritorio (retoques): ancho máximo y alto de uno con título, detalle y acción. */
 const NOTICE_MAX_WIDTH_PX = 340;
 const NOTICE_WITH_ACTION_MAX_HEIGHT_PX = 88;
+/** El medidor de fuerza g se dibuja debajo de «Vista», de 64 a 164 px del borde de arriba del lienzo (`gaugePanel`). */
+const GAUGE_BOTTOM_PX = 164;
+/** Lienzo mínimo del teléfono para la columna de controles bajo «Vista» (`COLUMN_MIN_STAGE_PX`). */
+const COLUMN_MIN_STAGE_PX = 331;
 const handle = (page: Page, name: RegExp) => page.getByRole("slider", { name });
 const brakeEnd = (page: Page) => handle(page, /Fin de la zona de frenado/);
 const brakeEntry = (page: Page) => handle(page, /Inicio de la zona de frenado/);
@@ -691,6 +695,37 @@ test.describe("Taller de diseño", () => {
     await page.unroute(part);
     await panel.getByRole("button", { name: "Reintentar" }).click();
     await expect(panel.getByRole("heading", { name: "Correcciones verificadas" })).toBeVisible();
+  });
+
+  test("con el medidor de fuerza g prendido, los avisos van debajo de él y no lo tapan (revisión de los retoques)", async ({ page }) => {
+    await openWorkshop(page);
+    const panel = await openView(page);
+    await panel.getByRole("switch", { name: "Medidor de fuerza g" }).click();
+    await page.keyboard.press("Escape");
+
+    await chooseInPicker(page, /Loop circular/);
+    const toast = await settledBox(toneNotice(page, "error", "Rechazado: fuerza g demasiado alta"));
+    const stage = await page.locator(".stage").boundingBox();
+    if (!toast || !stage) throw new Error("Sin caja");
+
+    expect(toast.y).toBeGreaterThanOrEqual(stage.y + GAUGE_BOTTOM_PX + 8);
+  });
+
+  test("el aviso de una descarga desde el informe va al costado, abajo a la derecha, y compacto (revisión de los retoques)", async ({ page }) => {
+    await page.route(/(pdfmake|vfs_fonts)[^/]*\.js/, route => route.abort());
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    const report = page.getByRole("dialog", { name: /Informe de certificación/ });
+    await downloadFromReport(page, report, "Informe (PDF)");
+
+    const alert = report.getByRole("alert").filter({ hasText: "No se pudo generar el PDF" });
+    await expect(alert).toBeVisible();
+    const box = await settledBox(alert);
+    const viewport = page.viewportSize();
+    if (!box || !viewport) throw new Error("Sin caja");
+    expect(Math.round(box.width)).toBeLessThanOrEqual(NOTICE_MAX_WIDTH_PX);
+    expect(Math.abs(viewport.width - (box.x + box.width) - 16)).toBeLessThanOrEqual(2);
   });
 
   test("los avisos van arriba a la derecha del lienzo, bajo «Vista», y son compactos; «Deshacer» deshace lo aplicado (retoques)", async ({ page }) => {
@@ -2002,6 +2037,31 @@ test.describe("Taller de diseño", () => {
     expect(wide.zoom.width).toBeGreaterThan(wide.zoom.height);
     expect(wide.zoom.y).toBeGreaterThan(wide.view.y + 200);
     expect(wide.help.x).toBeGreaterThan(wide.zoom.x + wide.zoom.width);
+  });
+
+  test("en el teléfono con poco lienzo (gráficas abiertas), el zoom y el (?) vuelven a la fila y no pisan la reproducción (revisión de los retoques)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 548 });
+    await openWorkshop(page);
+    await page.getByRole("button", { name: "Gráficas", exact: true }).click();
+    const stage = page.locator(".stage");
+    await expect.poll(async () => (await stage.boundingBox())?.height ?? 999).toBeLessThan(COLUMN_MIN_STAGE_PX);
+
+    const zoom = page.getByRole("toolbar", { name: "Cámara" });
+    await expect(zoom).not.toHaveAttribute("aria-orientation", "vertical");
+    const pill = await page.getByRole("toolbar", { name: "Reproducción del recorrido" }).boundingBox();
+    expect(boxesCross(await zoom.boundingBox(), pill)).toBe(false);
+    expect(boxesCross(await page.getByRole("button", { name: "Ayuda", exact: true }).boundingBox(), pill)).toBe(false);
+  });
+
+  test("en el teléfono, con la columna, la reproducción baja hasta 12 px del borde (revisión de los retoques)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await expect(page.getByRole("toolbar", { name: "Cámara" })).toHaveAttribute("aria-orientation", "vertical");
+
+    const pill = await page.getByRole("toolbar", { name: "Reproducción del recorrido" }).boundingBox();
+    const stage = await page.locator(".stage").boundingBox();
+    if (!pill || !stage) throw new Error("Sin cajas");
+    expect(Math.abs(stage.y + stage.height - (pill.y + pill.height) - CANVAS_INSET_PX)).toBeLessThanOrEqual(2);
   });
 
   test("en el teléfono, con una hoja abierta, el (?), el zoom y la reproducción quedan por encima de ella", async ({ page }) => {
