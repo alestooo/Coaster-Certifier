@@ -43,7 +43,7 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
   });
 
   test("solo las piezas comunes usan la API popover", () => {
-    const allowed = ["src/components/ui/Popover.svelte", "src/components/ui/Select.svelte"];
+    const allowed = ["src/components/ui/Popover.svelte"];
     expect(offenders(/\bpopover="/).filter(path => !allowed.includes(path))).toEqual([]);
   });
 

@@ -19,10 +19,6 @@
   color: var(--text);
 }
 
-.list-panel.flip {
-  translate: 0 -100%;
-}
-
 .list-panel:focus-visible,
 .popover-panel:focus-visible {
   outline: none;

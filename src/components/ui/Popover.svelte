@@ -8,7 +8,8 @@
    * Tab: abierto, el taller no atiende sus atajos), se coloca del lado que
    * entra (con volteo) y, si el foco estaba adentro al cerrarse, vuelve al
    * disparador.
-   * Lo usan los menús (`ActionMenu`) y los paneles del lienzo (Vista).
+   * Lo usan las listas (`Select`), los menús (`ActionMenu`) y los paneles del
+   * lienzo (Vista).
    *
    * El disparador puede abrirlo con `popovertarget={id}` (el navegador lo
    * alterna y su clic no cuenta como «afuera») o con `show()`.
@@ -16,7 +17,7 @@
   interface Props {
     id: string;
     label: string;
-    role?: "dialog" | "menu";
+    role?: "dialog" | "menu" | "listbox";
     side?: PopoverSide;
     align?: PopoverAlign;
     anchor: HTMLElement | undefined;
@@ -25,6 +26,8 @@
     /** Alto máximo aunque haya más lugar (px). */
     maxHeight?: number;
     class?: string;
+    /** Opción activa de una lista cuyo foco queda en el panel (`aria-activedescendant`). */
+    activeDescendant?: string;
     onToggle?: (open: boolean) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     children: Snippet;
@@ -40,6 +43,7 @@
     matchWidth = false,
     maxHeight = Infinity,
     class: className = "",
+    activeDescendant,
     onToggle,
     onkeydown,
     children
@@ -125,6 +129,7 @@
   class:ready
   {role}
   aria-label={label}
+  aria-activedescendant={activeDescendant}
   tabindex="-1"
   style:top={`${place.top}px`}
   style:left={`${place.left}px`}

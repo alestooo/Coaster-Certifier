@@ -1,11 +1,12 @@
 <script lang="ts" generics="T extends string">
   import { ChevronDown } from "lucide-svelte";
+  import Popover from "./Popover.svelte";
   import { nextIndex } from "../../lib/ui/roving";
-  import { placeBelow, fitLeft, LIST_MAX_HEIGHT_PX } from "../../lib/ui/popover-place";
+  import { LIST_MAX_HEIGHT_PX } from "../../lib/ui/popover-place";
 
   /**
-   * Lista desplegable propia (la lista nativa del sistema no sigue el diseño).
-   * Teclado: flechas, Home y End recorren; Enter o Espacio eligen; Esc cierra
+   * Lista desplegable propia (la lista nativa del sistema no sigue el diseño),
+   * sobre `Popover`, como los menús: se coloca y se voltea igual. Teclado: flechas, Home y End recorren; Enter o Espacio eligen; Esc cierra
    * sin cambiar nada; un clic afuera también cierra. La opción elegida se
    * tiñe; abierta con el mouse, ninguna queda marcada como activa.
    */
@@ -25,9 +26,10 @@
   let { label, value, options, onChange }: Props = $props();
 
   const uid = $props.id();
+  const listId = `${uid}-list`;
 
-  let trigger: HTMLButtonElement;
-  let list: HTMLDivElement;
+  let trigger: HTMLButtonElement | undefined = $state();
+  let popover: Popover;
   let open = $state(false);
   /**
    * El segundo clic sobre el botón cierra: al presionar, la lista (popover
@@ -44,25 +46,24 @@
   }
   /** Opción activa para el teclado; -1 = ninguna (recién abierta con el mouse). */
   let active = $state(-1);
-  let place = $state({ top: 0, left: 0, minWidth: 0, flip: false });
   let current = $derived(options.find(option => option.value === value));
 
   /** Con el teclado se abre sobre la elegida; con el mouse, sin ninguna activa. */
   function show(fromKeyboard = false) {
-    const rect = trigger.getBoundingClientRect();
-    place = placeBelow(rect, window.innerHeight);
     active = fromKeyboard ? Math.max(0, options.findIndex(option => option.value === value)) : -1;
-    list.showPopover();
-    // Ya medida: si a la derecha no entra, se alinea al borde derecho del disparador.
-    place = { ...place, left: fitLeft(rect, Math.max(list.offsetWidth, rect.width), window.innerWidth) };
+    popover.show();
     // Foco ya: una tecla pulsada justo después de abrir no debe caer en el disparador.
-    list.focus();
+    popover.panel().focus();
+  }
+
+  function close() {
+    popover.hide();
+    trigger?.focus();
   }
 
   function choose(index: number) {
     if (options[index].value !== value) onChange(options[index].value);
-    list.hidePopover();
-    trigger.focus();
+    close();
   }
 
   function triggerKey(event: KeyboardEvent) {
@@ -84,21 +85,15 @@
       if (active >= 0) {
         choose(active);
       } else {
-        list.hidePopover();
-        trigger.focus();
+        close();
       }
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      list.hidePopover();
-      trigger.focus();
+      close();
     } else if (event.key === "Tab") {
-      list.hidePopover();
+      popover.hide();
     }
-  }
-
-  function toggled(event: ToggleEvent) {
-    open = event.newState === "open";
   }
 </script>
 
@@ -108,7 +103,7 @@
   class="trigger"
   aria-haspopup="listbox"
   aria-expanded={open}
-  aria-controls={`${uid}-list`}
+  aria-controls={listId}
   aria-label={`${label}: ${current?.label ?? ""}`}
   onpointerdown={() => (closeOnClick = open)}
   onclick={toggleFromClick}
@@ -118,22 +113,20 @@
   <ChevronDown size={15} />
 </button>
 
-<div
-  bind:this={list}
-  popover="auto"
-  id={`${uid}-list`}
-  class="list-panel"
-  class:flip={place.flip}
+<Popover
+  bind:this={popover}
+  id={listId}
+  {label}
   role="listbox"
-  tabindex="-1"
-  aria-label={label}
-  aria-activedescendant={open && active >= 0 ? `${uid}-option-${active}` : undefined}
-  style:top={`${place.top}px`}
-  style:left={`${place.left}px`}
-  style:min-width={`${place.minWidth}px`}
-  style:max-height={`${LIST_MAX_HEIGHT_PX}px`}
+  class="list-panel"
+  side="below"
+  align="start"
+  anchor={trigger}
+  matchWidth
+  maxHeight={LIST_MAX_HEIGHT_PX}
+  activeDescendant={open && active >= 0 ? `${uid}-option-${active}` : undefined}
+  onToggle={value => (open = value)}
   onkeydown={listKey}
-  ontoggle={toggled}
 >
   {#each options as option, index (option.value)}
     <!-- El teclado lo maneja el listbox (aria-activedescendant); el clic elige. -->
@@ -153,7 +146,7 @@
       {#if option.description}<span class="list-detail">{option.description}</span>{/if}
     </div>
   {/each}
-</div>
+</Popover>
 
 <style>
   .trigger {

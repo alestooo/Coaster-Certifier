@@ -1934,6 +1934,8 @@ test.describe("Taller de diseño", () => {
     await page.getByRole("button", { name: /^Magnitud graficada:/ }).click();
     const option = page.getByRole("listbox", { name: "Magnitud graficada" }).getByRole("option").first();
     await expect(option).toBeVisible();
+    // El mismo panel anclado que los menús.
+    await expect(page.getByRole("listbox", { name: "Magnitud graficada" })).toHaveClass(/\bpopover-panel\b/);
     const selectRow = await rowStyle(option);
     await expect(page.getByRole("listbox", { name: "Magnitud graficada" }).locator("svg")).toHaveCount(0);
     const detail = await option.locator(".list-detail").boundingBox();
@@ -1948,7 +1950,22 @@ test.describe("Taller de diseño", () => {
     await page.getByRole("button", { name: "Descargar" }).click();
     const item = page.getByRole("menu", { name: "Descargar" }).getByRole("menuitem").first();
     await expect(item).toBeVisible();
+    await expect(page.getByRole("menu", { name: "Descargar" })).toHaveClass(/\bpopover-panel\b/);
     expect(await rowStyle(item)).toEqual(selectRow);
+  });
+
+  test("el selector de magnitud, abajo de la pantalla, abre hacia arriba y dentro de la ventana", async ({ page }) => {
+    await openWorkshop(page);
+    const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });
+    await trigger.click();
+    const list = page.getByRole("listbox", { name: "Magnitud graficada" });
+    await expect(list.getByRole("option").first()).toBeVisible();
+
+    const box = await list.boundingBox();
+    const anchor = await trigger.boundingBox();
+    if (!box || !anchor) throw new Error("Sin caja");
+    expect(box.y + box.height).toBeLessThanOrEqual(anchor.y + 1);
+    expect(box.y).toBeGreaterThanOrEqual(0);
   });
 
   test("abierto con el mouse, flecha abajo en un select va a la opción siguiente a la elegida", async ({ page }) => {
