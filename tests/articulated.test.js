@@ -7,6 +7,7 @@ import { mapTemplate } from "../src/game/maps.ts";
 import { trainForces } from "../src/physics/dynamics/train.js";
 import { buildLift, liftGeometryAt, normalForce, loadFactor } from "../src/physics/index.js";
 import { FULL_CAR_MASS } from "./helpers.js";
+import { insertAfter } from "../src/lib/track-edit.ts";
 
 /** Trazado del anexo con N carros (masa total 600 kg). */
 const annex = (cars, extra = {}) => resolveConfig({ mapId: "reference", mass: 600, trainCars: cars, ...extra });
@@ -178,5 +179,114 @@ describe("Tren articulado", () => {
     for (let index = 1; index < history.length; index++) {
       expect(history[index].energies.chainWork).toBeGreaterThanOrEqual(history[index - 1].energies.chainWork - 1e-9);
     }
+  });
+});
+
+describe("Fuerzas tangenciales de cada carro", () => {
+  const SHARED = ["friction", "brake", "booster", "trim", "spring", "damper", "air"];
+
+  /** Anexo con N carros, aire, un lanzador después de A y frenos de ajuste antes de E. */
+  function annexWithZones(cars, extra = {}) {
+    const config = annex(cars, { airDragArea: 1.2, ...extra });
+    const withBooster = insertAfter(config, 0, "booster");
+    if ("error" in withBooster) throw new Error(withBooster.error);
+    const boosted = resolveConfig({ ...config, track: withBooster.track });
+    const withTrim = insertAfter(boosted, boosted.track.length - 2, "trim");
+    if ("error" in withTrim) throw new Error(withTrim.error);
+    return resolveConfig({ ...boosted, track: withTrim.track });
+  }
+
+  test("las partes de los carros suman las fuerzas del tren", () => {
+    // Arrange
+    const config = annexWithZones(4);
+    const track = buildTrack(config);
+    const [booster, trim] = track.zones;
+    const places = [booster.end + config.carSpacing, trim.start + 1.5 * config.carSpacing, track.brakeStart + 1.5 * config.carSpacing, track.loops[0].start + 10];
+
+    for (const distance of places) {
+      // Act
+      const forces = calculateForces(track, config, distance, 12);
+
+      // Assert
+      for (const key of SHARED) {
+        const sum = forces.cars.reduce((total, car) => total + car.forces[key], 0);
+        expect(sum, `${key} en s = ${distance}`).toBeCloseTo(forces[key], 6);
+      }
+    }
+  });
+
+  test("el lanzador empuja solo a los carros que siguen adentro", () => {
+    const config = annexWithZones(4);
+    const track = buildTrack(config);
+    const booster = track.zones.find(zone => zone.kind === "booster");
+
+    const { cars, booster: total } = calculateForces(track, config, booster.end + config.carSpacing / 2, 10);
+
+    expect(total).toBeGreaterThan(0);
+    expect(cars[0].forces.booster).toBe(0);
+    expect(cars[1].forces.booster).toBeGreaterThan(0);
+  });
+
+  test("los frenos de ajuste frenan solo a los carros que están en su zona", () => {
+    const config = annexWithZones(4);
+    const track = buildTrack(config);
+    const trim = track.zones.find(zone => zone.kind === "trim");
+
+    const { cars } = calculateForces(track, config, trim.start + config.carSpacing / 2, 10);
+
+    expect(cars[0].forces.trim).toBeLessThan(0);
+    expect(cars[2].forces.trim).toBe(0);
+  });
+
+  test("el freno de estación frena solo a los carros que pasaron E", () => {
+    const config = annex(4);
+    const track = buildTrack(config);
+
+    const { cars, brake } = calculateForces(track, config, track.brakeStart + config.carSpacing / 2, 10);
+
+    expect(cars[0].forces.brake).toBeCloseTo(brake, 9);
+    expect(cars[1].forces.brake).toBe(0);
+  });
+
+  test("el resorte y el amortiguador empujan solo al carro delantero, enteros", () => {
+    const config = annex(3, { brakeMode: "spring" });
+    const track = buildTrack(config);
+
+    const forces = calculateForces(track, config, track.brakeStart + 1, 5);
+
+    expect(forces.spring).toBeLessThan(0);
+    expect(forces.cars[0].forces.spring).toBe(forces.spring);
+    expect(forces.cars[0].forces.damper).toBe(forces.damper);
+    expect(forces.cars[1].forces.spring).toBe(0);
+    expect(forces.cars[2].forces.damper).toBe(0);
+  });
+
+  test("la rodadura de cada carro sale de su propia normal", () => {
+    const config = annex(3, { friction: 0.02 });
+    const track = buildTrack(config);
+
+    const { cars } = calculateForces(track, config, track.loops[0].start + 10, 15);
+
+    expect(cars[0].normal).not.toBeCloseTo(cars[2].normal, 0);
+    expect(cars[0].forces.friction / cars[2].forces.friction).toBeCloseTo(cars[0].normal / cars[2].normal, 9);
+  });
+
+  test("el aire se reparte por partes iguales: el modelo tiene un solo C_dA para el tren", () => {
+    const config = annex(3, { airDragArea: 1.2 });
+    const track = buildTrack(config);
+
+    const { cars, air } = calculateForces(track, config, 50, 20);
+
+    expect(air).toBeLessThan(0);
+    for (const car of cars) expect(car.forces.air).toBeCloseTo(air / 3, 9);
+  });
+
+  test("cada instante de la corrida guarda las fuerzas de cada carro", () => {
+    const { history } = runSimulation(annex(2));
+
+    const state = history[Math.floor(history.length / 2)];
+
+    expect(state.cars).toHaveLength(2);
+    for (const key of SHARED) expect(typeof state.cars[0].forces[key]).toBe("number");
   });
 });

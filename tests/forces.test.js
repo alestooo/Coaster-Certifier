@@ -43,6 +43,24 @@ describe("Flechas de fuerzas sobre el carro delantero", () => {
     expect(weightsOf(forceArrows(state, CONFIG), "normal")).toBeCloseTo(2.1, 9);
   });
 
+  test("en un tren, las tangenciales son las del carro delantero, en su propio peso", () => {
+    // Arrange: cuatro carros; el delantero ya salió del lanzador (los de atrás siguen adentro) y es el único en el resorte.
+    const config = { ...CONFIG, trainCars: 4 };
+    const carWeight = W / 4;
+    const lead = { load: 1.2, forces: { friction: -0.03 * carWeight, brake: 0, booster: 0, trim: 0, spring: -2 * carWeight, damper: -0.5 * carWeight, air: -0.05 * carWeight } };
+    const rear = { load: 1, forces: { friction: -0.02 * carWeight, brake: 0, booster: 0.4 * carWeight, trim: 0, spring: 0, damper: 0, air: -0.05 * carWeight } };
+    const state = stateWith({ friction: -0.09 * carWeight, booster: 1.2 * carWeight, spring: -2 * carWeight, damper: -0.5 * carWeight, air: -0.2 * carWeight }, { load: 1.2, cars: [lead, rear, rear, rear] });
+
+    // Act
+    const arrows = forceArrows(state, config);
+
+    // Assert
+    expect(arrows.map(arrow => arrow.id)).toEqual(["weight", "normal", "friction", "air", "spring"]);
+    expect(weightsOf(arrows, "friction")).toBeCloseTo(-0.03, 9);
+    expect(weightsOf(arrows, "air")).toBeCloseTo(-0.05, 9);
+    expect(weightsOf(arrows, "spring")).toBeCloseTo(-2.5, 9);
+  });
+
   test("frenos de estación y de ajuste van juntos; resorte y amortiguador también", () => {
     const arrows = forceArrows(stateWith({ brake: -0.3 * W, trim: -0.2 * W, spring: -1 * W, damper: -0.25 * W }), CONFIG);
 

@@ -2,7 +2,9 @@
  * Tren articulado: N carros rígidos de masa m/N sobre la coordenada s. El
  * delantero está en s y el carro i en s − i·d. Cada carro tiene su peso, su
  * normal (y por lo tanto su fuerza g y su rodadura) y recibe las fuerzas de
- * la zona en la que está; el aire actúa una vez, sobre el tren. Los carros
+ * la zona en la que está; el aire actúa una vez, sobre el tren. Cada carro
+ * informa su parte de las fuerzas tangenciales (`forces`), y las partes suman
+ * las del tren. Los carros
  * que todavía están detrás de A van por la subida, con la curvatura de sus
  * empalmes (o esperan en el andén si no hay subida), y mientras alguno está
  * en la cadena el tren no baja de la rapidez de la cadena: la cadena lo
@@ -34,6 +36,24 @@ import {
  * @property {number} segmentIndex Índice del tramo (−1 detrás de A).
  * @property {number} normal Fuerza normal sobre el carro (N).
  * @property {number} load Fuerza g del carro (g).
+ * @property {CarForces} [forces] Su parte de las fuerzas tangenciales del tren (N, con signo según s).
+ */
+
+/**
+ * Fuerzas tangenciales sobre un carro (N). Suman, carro por carro, las del tren.
+ * @typedef {Object} CarForces
+ * @property {number} friction Rodadura: la de su propia normal.
+ * @property {number} brake Freno de estación: solo si pasó E.
+ * @property {number} booster Lanzador: solo si está adentro.
+ * @property {number} trim Frenos de ajuste: solo si está adentro.
+ * @property {number} spring Resorte: entero en el delantero, que es el que lo toca.
+ * @property {number} damper Amortiguador: entero en el delantero.
+ * @property {number} air Aire: por partes iguales (el modelo tiene un solo C_dA para el tren).
+ */
+
+/**
+ * Lo que aporta un carro a las fuerzas del tren, para repartirlas después.
+ * @typedef {{ contact: number, brake: number, booster: any, trim: number }} CarPart
  */
 
 /**
@@ -105,6 +125,8 @@ export function trainForces(track, config, distance, velocity, options = {}) {
   // La derivada de RK4 pide solo los escalares (`lean`): el detalle por carro se arma para el estado.
   /** @type {CarState[] | null} */
   const cars = options.lean ? null : [];
+  /** @type {CarPart[]} */
+  const parts = [];
   /** @type {any} */
   let leadGeometry = null;
   /** @type {any} */
@@ -148,18 +170,25 @@ export function trainForces(track, config, distance, velocity, options = {}) {
         boosterCounts[slot] += 1;
       }
     }
+    const carTrim = zone?.kind === "trim" ? -(zone.damping ?? 0) * velocity : 0;
     if (zone?.kind === "trim") {
       inTrim = true;
-      trim += -(zone.damping ?? 0) * velocity;
+      trim += carTrim;
     }
-    if (config.brakeMode === "station" && memberDistance >= track.brakeStart) brakeLimit += mass * config.brakeDeceleration;
+    const carBrake = config.brakeMode === "station" && memberDistance >= track.brakeStart ? mass * config.brakeDeceleration : 0;
+    brakeLimit += carBrake;
+    if (cars) parts.push({ contact, brake: carBrake, booster: zone?.kind === "booster" ? zone : null, trim: carTrim });
     if (memberDistance < 0 && track.lift) onChain = true;
   }
 
   let booster = 0;
+  /** Empuje de cada lanzador sobre cada uno de sus carros (N). */
+  const boosterPerCar = new Map();
   for (let slot = 0; slot < boosterZones.length; slot++) {
     const zone = boosterZones[slot];
-    booster += boosterForce(boosterCounts[slot] * mass, zone.power ?? 0, zone.maxAcceleration ?? 0, velocity);
+    const push = boosterForce(boosterCounts[slot] * mass, zone.power ?? 0, zone.maxAcceleration ?? 0, velocity);
+    booster += push;
+    boosterPerCar.set(zone, push / boosterCounts[slot]);
   }
 
   const compression = config.brakeMode === "spring" ? Math.max(0, distance - track.brakeStart) : 0;
@@ -205,8 +234,36 @@ export function trainForces(track, config, distance, velocity, options = {}) {
     minNormal,
     minLoopNormal: Number.isFinite(minLoopNormal) ? minLoopNormal : null,
     meanHeight: heightSum / count,
-    cars: cars ?? []
+    cars: cars ? withCarForces(cars, parts, { friction, brake, spring, damper, air, contactNormal, brakeLimit, boosterPerCar }) : []
   };
+}
+
+/**
+ * Cada carro con su parte de las fuerzas tangenciales del tren; las partes suman las del tren. La rodadura y el freno
+ * de estación se reparten según lo que cada carro aporta a su límite (su normal, su masa en la zona); el lanzador y
+ * los frenos de ajuste empujan a los carros que están adentro; el resorte y el amortiguador, al delantero.
+ * @param {CarState[]} cars
+ * @param {CarPart[]} parts
+ * @param {{ friction: number, brake: number, spring: number, damper: number, air: number, contactNormal: number, brakeLimit: number, boosterPerCar: Map<any, number> }} train
+ * @returns {CarState[]}
+ */
+function withCarForces(cars, parts, train) {
+  return cars.map((car, index) => {
+    const part = parts[index];
+    const lead = index === 0;
+    return {
+      ...car,
+      forces: {
+        friction: part.contact > 0 ? (train.friction * part.contact) / train.contactNormal : 0,
+        brake: part.brake > 0 ? (train.brake * part.brake) / train.brakeLimit : 0,
+        booster: part.booster ? (train.boosterPerCar.get(part.booster) ?? 0) : 0,
+        trim: part.trim,
+        spring: lead ? train.spring : 0,
+        damper: lead ? train.damper : 0,
+        air: train.air / cars.length
+      }
+    };
+  });
 }
 
 /**

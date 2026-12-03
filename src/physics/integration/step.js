@@ -21,6 +21,7 @@ import {
  * @property {number} y
  * @property {string} section Tramo donde está el carro.
  * @property {number} segmentIndex Índice del tramo (−1 detrás de A).
+ * @property {import("../dynamics/train.js").CarForces} [forces] Su parte de las fuerzas tangenciales del tren (N).
  */
 
 /**
@@ -84,7 +85,8 @@ export function makeState(time, distance, velocity, dissipated, config, track, e
       x: car.x,
       y: car.y,
       section: car.section,
-      segmentIndex: car.segmentIndex
+      segmentIndex: car.segmentIndex,
+      forces: car.forces
     })),
     energies: {
       ...calculateEnergies(config, velocity, train.meanHeight, forces.compression, dissipated, input + chainWork, trainStartHeight(track, config), trainStartSpeed(track, config)),

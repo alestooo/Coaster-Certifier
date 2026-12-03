@@ -4,8 +4,10 @@
  * misma lista, así que los colores coinciden siempre.
  *
  * P vale un peso; N es la fuerza g del carro delantero (con el tren
- * articulado, la suya, no la del más cargado). Las tangenciales son las del
- * tren entero divididas por su peso: lo que le toca a cada carro por kilo.
+ * articulado, la suya, no la del más cargado). Las tangenciales también son
+ * las suyas: con varios carros, la física informa la parte de cada uno (el
+ * lanzador solo empuja a los que están adentro, el resorte al delantero…).
+ * Falta el enganche con el carro de atrás, que no es una de las siete.
  */
 import { PALETTE } from "./palette.js";
 import { clamp } from "./draw.js";
@@ -37,13 +39,17 @@ const AXIS = Object.freeze({ weight: "down", normal: "normal" });
 
 /**
  * Flechas de un instante, en el orden de `FORCE_KINDS`.
- * @param {{ load: number, cars?: { load: number }[], forces: Record<string, number | undefined> }} state
+ * @param {{ load: number, cars?: { load: number, forces?: Record<string, number> }[], forces: Record<string, number | undefined> }} state
  * @param {{ mass: number, gravity: number }} config
  * @returns {ForceArrow[]}
  */
 export function forceArrows(state, config) {
-  const weight = config.mass * config.gravity;
-  const force = (/** @type {string} */ key) => state.forces[key] ?? 0;
+  // Con varios carros, las del delantero en su propio peso; con uno, las del tren en el suyo (son las mismas).
+  const cars = state.cars ?? [];
+  const own = cars[0]?.forces;
+  const forces = own ?? state.forces;
+  const weight = (own ? config.mass / cars.length : config.mass) * config.gravity;
+  const force = (/** @type {string} */ key) => forces[key] ?? 0;
   /** @type {Record<string, number>} */
   const weights = {
     weight: 1,
