@@ -1,10 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Sparkles, Square, Check, X } from "lucide-svelte";
+  import { Sparkles, Square, Check } from "lucide-svelte";
   import Button from "../ui/Button.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import Meter from "../ui/Meter.svelte";
   import Sym from "../ui/Sym.svelte";
+  import ChangeCard from "./ChangeCard.svelte";
+  import { fixTitle } from "../../lib/fix-text";
   import { optimizationVariables, defaultVariables, OBJECTIVES, OPTIMIZATION_BUDGET } from "../../physics/index.js";
   import { OptimizerJob, type ObjectiveId } from "../../lib/optimizer.svelte";
   import { formatNumber } from "../../ui/format";
@@ -13,7 +15,9 @@
 
   /**
    * Optimizador: elige un objetivo y qué valores se pueden cambiar, busca en
-   * segundo plano y muestra el resultado verificado como pista fantasma.
+   * segundo plano y muestra el resultado verificado en una tarjeta: con el
+   * puntero, el foco o un toque se ve punteado sobre la pista; con el clic
+   * (o el segundo toque) se aplica.
    * Aplicar pasa por el historial del diseño: el taller avisa con «Deshacer».
    */
   interface Props {
@@ -21,12 +25,14 @@
     result: AuditResult | null;
     /** Borrador del diseño: si cambia (aunque todavía no se audite), el resultado ya no vale. */
     draftKey: string;
+    /** Pista fantasma que se ve ahora (la del resultado si se lo está mirando). */
+    ghost: SimulationConfig | null;
     /** Muestra (o quita, con null) la pista fantasma del resultado. */
     onPreview: (config: SimulationConfig | null) => void;
     onApply: (config: SimulationConfig) => void;
   }
 
-  let { result, draftKey, onPreview, onApply }: Props = $props();
+  let { result, draftKey, ghost, onPreview, onApply }: Props = $props();
 
   const OBJECTIVE_OPTIONS: { value: ObjectiveId; label: string; ariaLabel: string }[] = [
     { value: "maxLoad", label: "Fuerza g", ariaLabel: OBJECTIVES.maxLoad.label },
@@ -70,12 +76,6 @@
     onPreview(null);
   });
 
-  // El resultado se ve sobre la pista mientras está en pantalla.
-  $effect(() => {
-    const next = outcome?.ok && outcome.applicable ? outcome.config : null;
-    untrack(() => onPreview(next ?? null));
-  });
-
   function toggle(id: string) {
     chosen = chosen.includes(id) ? chosen.filter(item => item !== id) : [...chosen, id];
   }
@@ -90,14 +90,26 @@
     onApply(outcome.config);
   }
 
-  function discard() {
-    job.reset();
-    onPreview(null);
+  /** Muestra el resultado sobre la pista, o lo quita si es el que se ve. */
+  function preview(on: boolean) {
+    const config = outcome?.config ?? null;
+    if (on) {
+      onPreview(config);
+    } else if (config && ghost === config) {
+      onPreview(null);
+    }
   }
+
+  /** «Menor altura H: 21,5 → 16,0 m · 25,6 % mejor». */
+  let resultLine = $derived.by(() => {
+    if (!outcome?.ok) return "";
+    const from = outcome.corrected ? outcome.start : outcome.before;
+    const better = outcome.improved && outcome.improvement !== undefined ? ` · ${formatNumber(Math.abs(outcome.improvement) * 100, 1)} % mejor` : "";
+    return `${OBJECTIVES[objective].label}: ${shown(from)} → ${shown(outcome.after)}${better}`;
+  });
 
   /** Valor del objetivo con su unidad. */
   const shown = (value: number | undefined) => (value === undefined ? "—" : `${formatNumber(value, unit === "g" ? 2 : 1)} ${unit}`);
-  const changeValue = (value: number | null, changeUnit: string) => (value === null ? "—" : `${formatNumber(value, 2)}${changeUnit ? ` ${changeUnit}` : ""}`);
 </script>
 
 {#if !result}
@@ -167,28 +179,19 @@
             primero se corrigió ({shown(outcome.start)}){outcome.improved ? " y después se mejoró" : "; con esos valores no se encontró una mejora mayor"}.
           </p>
         {/if}
-        <dl>
-          <dt>{OBJECTIVES[objective].label}</dt>
-          <dd class="strong">
-            {shown(outcome.corrected ? outcome.start : outcome.before)} → {shown(outcome.after)}
-            {#if outcome.improved && outcome.improvement !== undefined}<small>({formatNumber(Math.abs(outcome.improvement) * 100, 1)} % mejor)</small>{/if}
-          </dd>
-          {#each outcome.changes ?? [] as change (`${change.key}${change.element ?? ""}`)}
-            <dt>{change.label}</dt>
-            <dd>{changeValue(change.before, change.unit)} → {changeValue(change.after, change.unit)}</dd>
-          {/each}
-        </dl>
+        <ChangeCard
+          title={fixTitle({ changes: outcome.changes ?? [] })}
+          changes={outcome.changes ?? []}
+          result={resultLine}
+          previewing={!!outcome.config && ghost === outcome.config}
+          onPreview={outcome.applicable ? preview : undefined}
+          onApply={outcome.applicable ? apply : undefined}
+        />
         {#if outcome.reason}<p class="note">{outcome.reason}</p>{/if}
         {#if outcome.limiting}
           <p class="limit"><strong>Qué limita la mejora:</strong> {outcome.limiting.text}.</p>
         {/if}
         <p class="note">Verificado con la simulación completa (dt 0,01 s) · {outcome.tested} simulaciones.</p>
-        {#if outcome.applicable}
-          <div class="actions">
-            <Button variant="primary" onclick={apply} icon={Check}>Aplicar</Button>
-            <Button variant="ghost" onclick={discard} icon={X}>Descartar</Button>
-          </div>
-        {/if}
       {/if}
     </section>
   {/if}
@@ -264,36 +267,6 @@
     font-size: var(--text-12);
     color: var(--text-soft);
     font-variant-numeric: tabular-nums;
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px var(--space-3);
-    margin: 0;
-    font-size: var(--text-12);
-  }
-
-  dt {
-    color: var(--muted);
-  }
-
-  dd {
-    margin: 0;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    font-weight: var(--weight-bold);
-    color: var(--text);
-  }
-
-  dd.strong {
-    color: var(--primary-strong);
-  }
-
-  dd small {
-    display: block;
-    font-weight: var(--weight-regular);
-    color: var(--success-text);
   }
 
   .limit {

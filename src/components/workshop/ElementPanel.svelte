@@ -5,6 +5,7 @@
   import { moveElement, setPointLoop, setHill, setZone, elementLimits, type TrackEdit } from "../../lib/track-edit";
   import { formatNumber } from "../../ui/format";
   import { fieldByKey } from "../../lib/field-definitions";
+  import { POSITION, HEIGHT, LENGTH, POWER, ACCELERATION, DAMPING, END } from "../../lib/element-values";
   import { APPROACH_LENGTH } from "../../physics/index.js";
   import type { AreaInsight } from "../../lib/audit";
   import type { SimulationConfig, TrackElement } from "../../lib/types";
@@ -25,43 +26,7 @@
 
   let { index, config, insight = null, onTrack, onGesture }: Props = $props();
 
-  /** Metadatos de los valores propios de un elemento (los de loop y colina vienen de field-definitions). */
-  const POSITION = { label: "Posición horizontal", symbol: "x", unit: "m", step: 0.5, help: "Distancia horizontal desde A." };
-  const HEIGHT = { label: "Altura", symbol: "y", unit: "m", step: 0.5, help: "Altura del punto sobre el suelo. Un valle es un punto en 0 m." };
-  /** Valores de un lanzador y de unos frenos de ajuste. */
-  const LENGTH = { label: "Largo", symbol: "L", unit: "m", step: 0.5, help: "Largo de la recta horizontal donde actúa." };
-  const POWER = {
-    label: "Potencia",
-    symbol: "P",
-    unit: "kW",
-    step: 5,
-    scale: "log" as const,
-    help: "Potencia de los motores lineales (LSM). Empuja con F = min(m·a_máx, P/v): fuerza constante a baja rapidez y potencia constante después."
-  };
-  const ACCELERATION = {
-    label: "Aceleración máxima",
-    symbol: "a_máx",
-    unit: "m/s²",
-    step: 0.1,
-    help: "Lo más que empuja: m·a_máx. La regla de «Reglas» limita la aceleración que sienten los pasajeros (1,5 g por defecto)."
-  };
-  const DAMPING = {
-    label: "Coeficiente c",
-    symbol: "c",
-    unit: "N·s/m",
-    step: 5,
-    scale: "log" as const,
-    help: "Frenos por corrientes parásitas: F = −c·v. Frenan más cuanto más rápido va el tren, sin rozamiento ni desgaste."
-  };
   const toKilo = ([min, max]: [number, number]): [number, number] => [min / 1000, max / 1000];
-
-  const END = {
-    label: "Posición de E",
-    symbol: "x_E",
-    unit: "m",
-    step: 0.5,
-    help: "Dónde empieza la zona de frenado. Moverla cambia solo la recta final: el resto del trazado queda igual."
-  };
 
   const REMOVE_LOOP_HINT = "Para quitar el loop, usá «Quitar loop» en la barra sobre el punto.";
 

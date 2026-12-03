@@ -3,6 +3,9 @@
  * Los porqués son los mismos que mostraba el diálogo de diagnóstico.
  */
 import { fieldByKey } from "./field-definitions";
+import { POWER, ACCELERATION, DAMPING, END } from "./element-values";
+import { decimalsFor } from "./ui/slider-scale";
+import { formatNumber } from "../ui/format";
 import type { SimulationConfig } from "./types";
 
 export interface FixChange {
@@ -26,7 +29,20 @@ export interface FixOption {
   targeted?: boolean;
 }
 
-const numbers = new Intl.NumberFormat("es-CR", { maximumFractionDigits: 3 });
+/**
+ * Cambios de elementos o del trazado sin definición de campo: el símbolo y el
+ * paso con que los muestra su panel. El ancho del trazado es la x del final
+ * (no la posición de E, que está 8 m antes).
+ */
+const CHANGE_FIELDS: Record<string, { symbol: string; step: number }> = {
+  boosterPower: POWER,
+  boosterAcceleration: ACCELERATION,
+  trimDamping: DAMPING,
+  trackWidth: { symbol: "W", step: END.step }
+};
+
+/** Decimales si no se conoce el paso del valor. */
+const FALLBACK_DECIMALS = 2;
 
 function labelOf(change: FixChange): string {
   // Un cambio de un elemento trae su propio nombre («Radio en la cima del loop 2»).
@@ -36,7 +52,13 @@ function labelOf(change: FixChange): string {
 
 /** Símbolo del parámetro cambiado (h_L, d_f…) o, si no tiene, su nombre. */
 function symbolOf(change: FixChange): string {
-  return fieldByKey(change.key)?.symbol ?? change.label;
+  return fieldByKey(change.key)?.symbol ?? CHANGE_FIELDS[change.key]?.symbol ?? change.label;
+}
+
+/** Decimales del paso del campo, como en su panel (H 0,5 → 1; R 0,25 → 2). */
+export function changeDecimals(change: FixChange): number {
+  const step = fieldByKey(change.key)?.step ?? CHANGE_FIELDS[change.key]?.step;
+  return step === undefined ? FALLBACK_DECIMALS : decimalsFor(step);
 }
 
 /** «a, b y c». */
@@ -72,21 +94,17 @@ export function changeSymbol(change: FixChange): string {
   return symbolOf(change);
 }
 
-/** Valores antes y después con unidad («21,5 → 24 m»). */
+/** Valores antes y después con unidad y los decimales del campo («21,5 → 24,0 m»). */
 export function changeValues(change: FixChange): string {
   if (change.before === null || change.after === null) return change.label;
+  const digits = changeDecimals(change);
   const unit = change.unit ? ` ${change.unit}` : "";
-  return `${numbers.format(change.before)} → ${numbers.format(change.after)}${unit}`;
+  return `${formatNumber(change.before, digits)} → ${formatNumber(change.after, digits)}${unit}`;
 }
 
-/** «h_L: 21,5 → 24 m». */
-export function changeText(change: FixChange): string {
-  const name = symbolOf(change);
-
-  if (change.before === null || change.after === null) return change.label;
-
-  const unit = change.unit ? ` ${change.unit}` : "";
-  return `${name}: ${numbers.format(change.before)} → ${numbers.format(change.after)}${unit}`;
+/** Tooltip de un renglón: el nombre completo y el porqué físico. */
+export function changeTooltip(change: FixChange): string {
+  return `${labelOf(change)}. ${changeReason(change)}`;
 }
 
 export function changeReason(change: FixChange): string {

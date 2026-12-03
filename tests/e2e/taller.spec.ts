@@ -1284,7 +1284,16 @@ test.describe("Taller de diseño", () => {
 
     await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible({ timeout: 60_000 });
     await expect(panel.getByText(/Qué limita la mejora/)).toBeVisible();
-    await panel.getByRole("button", { name: "Aplicar" }).click();
+
+    // El resultado es una tarjeta: el puntero la muestra sobre la pista y el clic la aplica.
+    await expect(panel.getByRole("button", { name: "Aplicar" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Descartar" })).toHaveCount(0);
+    const card = panel.getByRole("region", { name: "Resultado de la optimización" }).getByRole("button");
+    await card.hover();
+    await expect(card).toHaveAttribute("data-previewing", "true");
+    await page.mouse.move(5, 500);
+    await expect(card).toHaveAttribute("data-previewing", "false");
+    await card.click();
     await expect.poll(heightOfA).toBeLessThan(before);
     await expect(verdict(page)).toContainText("Aprobado");
     const toast = notice(page, "Optimización aplicada");
@@ -1305,7 +1314,7 @@ test.describe("Taller de diseño", () => {
     await panel.getByRole("radio", { name: /Menor altura H/ }).click();
     await panel.getByRole("button", { name: "Buscar una mejora" }).click();
     await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible({ timeout: 60_000 });
-    await panel.getByRole("button", { name: "Aplicar" }).click();
+    await panel.getByRole("region", { name: "Resultado de la optimización" }).getByRole("button").click();
 
     const toast = notice(page, "Optimización aplicada");
     await expect(toast).toBeVisible();

@@ -623,6 +623,7 @@
           <OptimizePanel
             {result}
             draftKey={JSON.stringify(session.draft)}
+            ghost={optimizerGhost}
             onPreview={config => (optimizerGhost = config)}
             onApply={config => {
               optimizerGhost = null;
