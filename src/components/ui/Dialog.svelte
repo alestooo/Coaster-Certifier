@@ -12,15 +12,15 @@
     title: string;
     eyebrow?: string;
     wide?: boolean;
-    /** «night»: fondo nocturno del menú (créditos). */
-    tone?: "light" | "night";
+    /** Angosto (créditos): 480 px. */
+    narrow?: boolean;
     class?: string;
     onClose?: () => void;
     actions?: Snippet;
     children: Snippet;
   }
 
-  let { title, eyebrow = "", wide = false, tone = "light", class: className = "", onClose = () => {}, actions, children }: Props = $props();
+  let { title, eyebrow = "", wide = false, narrow = false, class: className = "", onClose = () => {}, actions, children }: Props = $props();
 
   const uid = $props.id();
   let dialog: HTMLDialogElement;
@@ -38,7 +38,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} class="dialog {tone} {className}" class:wide aria-labelledby={`${uid}-title`} onclose={onClose}>
+<dialog bind:this={dialog} class="dialog {className}" class:wide class:narrow aria-labelledby={`${uid}-title`} onclose={onClose}>
   <header>
     <div class="titles">
       {#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
@@ -67,24 +67,8 @@
     width: min(1100px, calc(100vw - 32px));
   }
 
-  /* Mismo marco con los colores de la noche del menú: los controles heredan las variables. */
-  .dialog.night {
-    --surface: var(--menu-ink);
-    --surface-soft: var(--menu-plum);
-    --surface-muted: var(--menu-plum);
-    --text: var(--menu-snow-warm);
-    --text-soft: var(--menu-veil);
-    --muted: var(--menu-dust);
-    --border: rgb(206 175 235 / 15%);
-    --border-strong: var(--menu-mist-deep);
-    --primary-strong: var(--menu-snow);
-    width: min(460px, calc(100vw - 32px));
-    border-color: var(--menu-orchid);
-    background: radial-gradient(circle at top right, var(--menu-plum), transparent 60%), var(--menu-ink);
-  }
-
-  .dialog.night h2 {
-    color: var(--menu-cream-warm);
+  .dialog.narrow {
+    width: min(480px, calc(100vw - 32px));
   }
 
   .dialog[open] {
@@ -140,7 +124,8 @@
 
   @media (max-width: 700px) {
     .dialog,
-    .dialog.wide {
+    .dialog.wide,
+    .dialog.narrow {
       width: 100vw;
       max-width: 100vw;
       height: 100dvh;

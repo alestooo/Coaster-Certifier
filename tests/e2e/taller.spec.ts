@@ -2002,6 +2002,53 @@ test.describe("Taller de diseño", () => {
     for (const force of ["peso", "normal", "rodadura", "aire"]) expect(name).toContain(force);
   });
 
+  test("los créditos son un diálogo claro con integrantes y datos del curso, desde el menú y desde la Ayuda", async ({ page }) => {
+    const expectCredits = async () => {
+      const credits = page.getByRole("dialog", { name: "Créditos" });
+      await expect(credits).toBeVisible();
+      await expect(credits.getByRole("img", { name: "Coaster-Certifier" })).toBeVisible();
+      await expect(credits).toContainText("Proyecto 1: Certificador de montaña rusa");
+      const team = credits.getByRole("list", { name: /Integrantes/ }).getByRole("listitem");
+      await expect(team).toHaveCount(3);
+      await expect(team.first()).toContainText("AS");
+      await expect(team.first()).toContainText("Alejandro Soto Víquez");
+      const course = credits.locator("dl");
+      await expect(course.locator("dt")).toHaveText(["Universidad", "Curso", "Período", "Docente"]);
+      await expect(course).toContainText("Andrés Castro Núñez");
+      const background = await credits.evaluate(element => getComputedStyle(element).backgroundColor);
+      const surface = await credits.evaluate(element => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--surface)";
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      });
+      expect(background).toBe(surface);
+      await page.keyboard.press("Escape");
+      await expect(credits).toBeHidden();
+    };
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Créditos" }).click();
+    await expectCredits();
+
+    await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
+    await expect(verdict(page)).toContainText(/Aprobado|Rechazado/, { timeout: 15_000 });
+    await openHelp(page, "Créditos");
+    await expectCredits();
+  });
+
+  test("en el teléfono, los créditos ocupan toda la pantalla, como los demás diálogos", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Créditos" }).click();
+
+    const box = await page.getByRole("dialog", { name: "Créditos" }).boundingBox();
+    expect(box?.x).toBe(0);
+    expect(box?.width).toBe(390);
+  });
+
   test("el (?) es redondo, del alto del zoom y separado de él", async ({ page }) => {
     await openWorkshop(page);
 
@@ -2765,7 +2812,7 @@ test.describe("Carga bajo demanda", () => {
 test.describe("Primera visita", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("aparece el recorrido guiado: siete pasos que resaltan cada parte, no vuelve a aparecer y la Guía lo reabre", async ({ page }) => {
+  test("aparece el recorrido guiado: siete pasos que resaltan cada parte, no vuelve a aparecer y la Ayuda lo reabre", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
 
@@ -2787,9 +2834,8 @@ test.describe("Primera visita", () => {
     await expect(verdict(page)).toContainText(/Aprobado|Rechazado/, { timeout: 15_000 });
     await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
 
-    // Desde la Guía se vuelve a abrir; Esc lo cierra.
-    await openHelp(page, "Guía");
-    await page.getByRole("button", { name: "Ver el recorrido guiado" }).click();
+    // Desde la Ayuda se vuelve a abrir; Esc lo cierra.
+    await openHelp(page, "Recorrido guiado");
     await expect(page.getByRole("dialog", { name: "La pista" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
