@@ -91,3 +91,12 @@ describe("Superficies flotantes con sus tokens (pendiente 114)", () => {
     expect(offenders(/background:\s*rgb\(45 33 64 \/ 92%\)/)).toEqual([]);
   });
 });
+
+describe("Un solo indicador de carga (retoques: el indicador quieto)", () => {
+  test("solo Spinner.svelte usa LoaderCircle y define la animación de giro", () => {
+    const others = COMPONENTS.filter(file => file.path !== "src/components/ui/Spinner.svelte");
+
+    expect(others.filter(file => /LoaderCircle/.test(file.text)).map(file => file.path)).toEqual([]);
+    expect(others.filter(file => /@keyframes\s+spin\b/.test(file.text)).map(file => file.path)).toEqual([]);
+  });
+});

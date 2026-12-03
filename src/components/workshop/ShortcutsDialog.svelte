@@ -52,6 +52,25 @@
     vertical-align: baseline;
   }
 
+  /* Las celdas de los extremos se alinean con el título del diálogo. */
+  th:first-child {
+    padding-left: var(--space-6);
+  }
+
+  td:last-child {
+    padding-right: var(--space-6);
+  }
+
+  @media (max-width: 700px) {
+    th:first-child {
+      padding-left: var(--space-4);
+    }
+
+    td:last-child {
+      padding-right: var(--space-4);
+    }
+  }
+
   th {
     width: 1%;
     padding-right: var(--space-4);

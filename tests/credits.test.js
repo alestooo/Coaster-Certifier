@@ -13,4 +13,15 @@ describe("Créditos", () => {
     expect(CREDITS.course.map(item => item.label)).toEqual(["Universidad", "Curso", "Período", "Docente"]);
     expect(CREDITS.course.find(item => item.label === "Docente")?.value).toBe("Andrés Castro Núñez");
   });
+
+  test("el proyecto se nombra sin número y la universidad sin la escuela (pedido del usuario)", () => {
+    const texts = [CREDITS.project, ...CREDITS.course.map(item => item.value)];
+
+    expect(CREDITS.project).toBe("Proyecto: Certificador de montaña rusa");
+    expect(CREDITS.course.find(item => item.label === "Universidad")?.value).toBe("Universidad CENFOTEC");
+    for (const text of texts) {
+      expect(text).not.toContain("Proyecto 1");
+      expect(text).not.toContain("Escuela de Fundamentos");
+    }
+  });
 });

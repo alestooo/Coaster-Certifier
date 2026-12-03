@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LoaderCircle } from "lucide-svelte";
+  import Spinner from "../ui/Spinner.svelte";
   import LoadError from "../LoadError.svelte";
   import type { DownloadNotice } from "./download-notice";
 
@@ -13,7 +13,7 @@
 
 {#if notice.kind === "progress"}
   <div class="progress" role="status">
-    <span class="spin"><LoaderCircle size={15} /></span>
+    <span class="lead"><Spinner size={15} /></span>
     {notice.message}
   </div>
 {:else}
@@ -34,21 +34,8 @@
     font-weight: var(--weight-bold);
   }
 
-  .spin {
+  .lead {
     display: inline-flex;
     color: var(--primary);
-    animation: spin 0.9s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      rotate: 360deg;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spin {
-      animation: none;
-    }
   }
 </style>

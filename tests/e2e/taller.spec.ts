@@ -2396,7 +2396,7 @@ test.describe("Taller de diseño", () => {
       const credits = page.getByRole("dialog", { name: "Créditos" });
       await expect(credits).toBeVisible();
       await expect(credits.getByRole("img", { name: "Coaster-Certifier" })).toBeVisible();
-      await expect(credits).toContainText("Proyecto 1: Certificador de montaña rusa");
+      await expect(credits).toContainText("Proyecto: Certificador de montaña rusa");
       const team = credits.getByRole("list", { name: /Integrantes/ }).getByRole("listitem");
       await expect(team).toHaveCount(3);
       await expect(team.first()).toContainText("AS");
@@ -2554,6 +2554,39 @@ test.describe("Taller de diseño", () => {
     await ribbon.click();
 
     await expect(ribbon).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
+  });
+
+  for (const [device, width, height] of [["escritorio", 1440, 900], ["teléfono", 390, 844]] as const) {
+    test(`los atajos de teclado tienen aire a los costados (${device})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openWorkshop(page);
+      await openHelp(page, "Atajos de teclado");
+      const dialog = page.getByRole("dialog", { name: "Atajos de teclado" });
+      await expect(dialog).toBeVisible();
+
+      const box = await dialog.boundingBox();
+      const title = await dialog.getByRole("heading", { name: "Atajos de teclado" }).boundingBox();
+      const key = await dialog.locator("kbd").first().boundingBox();
+      const rights = await dialog.locator("td").evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight)));
+      if (!box || !title || !key) throw new Error("Sin cajas");
+
+      expect(Math.abs(key.x - title.x), `tecla ${key.x} · título ${title.x}`).toBeLessThanOrEqual(2);
+      expect(box.x + box.width - Math.max(...rights)).toBeGreaterThanOrEqual(16);
+    });
+  }
+
+  test("con movimiento reducido, el indicador de búsqueda de correcciones sigue girando", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText(/Rechazado/);
+    await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
+    const spinner = issuePanel(page).locator(".spinner");
+    await expect(spinner).toBeVisible();
+
+    const states = await spinner.evaluate(node => node.getAnimations({ subtree: true }).map(animation => animation.playState));
+
+    expect(states).toContain("running");
   });
 
   test("con un problema abierto, el recorrido empieza con la escena limpia", async ({ page }) => {

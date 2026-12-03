@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { RollerCoaster, Users, Undo2, Redo2, SlidersHorizontal, ShieldCheck, ShieldAlert, LoaderCircle, TriangleAlert, Calculator } from "lucide-svelte";
+  import { RollerCoaster, Users, Undo2, Redo2, SlidersHorizontal, ShieldCheck, ShieldAlert, TriangleAlert, Calculator } from "lucide-svelte";
+  import Spinner from "../ui/Spinner.svelte";
   import TemplatePicker from "./TemplatePicker.svelte";
   import type { AuditReport } from "../../lib/audit";
   import type { AuditStatus } from "../../lib/live-audit.svelte";
@@ -33,7 +34,7 @@
   let verdict = $derived.by(() => {
     if (invalid) return { kind: "warn", icon: TriangleAlert, short: "Valor inválido", text: "Valor fuera de rango: el dictamen es del último diseño válido" };
     if (status === "error") return { kind: "warn", icon: TriangleAlert, short: "Sin dictamen", text: "No se pudo auditar el diseño" };
-    if (!report || status === "working") return { kind: "idle", icon: LoaderCircle, short: "Auditando…", text: "Auditando…" };
+    if (!report || status === "working") return { kind: "idle", icon: null, short: "Auditando…", text: "Auditando…" };
     return report.approved
       ? { kind: "ok", icon: ShieldCheck, short: "Aprobado", text: "Aprobado" }
       : { kind: "bad", icon: ShieldAlert, short: "Rechazado", text: report.title };
@@ -83,7 +84,7 @@
     data-tour="verdict"
     onclick={() => onPanel("verdict")}
   >
-    <span class="verdict-icon" class:spin={verdict.kind === "idle"}><verdict.icon size={16} /></span>
+    <span class="verdict-icon">{#if verdict.icon}<verdict.icon size={16} />{:else}<Spinner size={16} />{/if}</span>
     <span class="verdict-text" role="status" aria-live="polite">
       <span class="long">{verdict.text}</span><span class="short">{verdict.short}</span>
     </span>
@@ -196,22 +197,6 @@
 
   .verdict-icon {
     display: inline-flex;
-  }
-
-  .spin {
-    animation: spin 1s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spin {
-      animation: none;
-    }
   }
 
   @media (max-width: 860px) {

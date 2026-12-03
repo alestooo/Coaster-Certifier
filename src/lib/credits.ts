@@ -15,11 +15,11 @@ export interface Credits {
 
 export const CREDITS: Credits = Object.freeze({
   app: "Coaster-Certifier",
-  project: "Proyecto 1: Certificador de montaña rusa",
+  project: "Proyecto: Certificador de montaña rusa",
   group: "Grupo A",
   team: Object.freeze(["Alejandro Soto Víquez", "Dylan Josué Chaves Hernández", "Minor Andrés Mora Vargas"]),
   course: Object.freeze([
-    { label: "Universidad", value: "Universidad CENFOTEC · Escuela de Fundamentos" },
+    { label: "Universidad", value: "Universidad CENFOTEC" },
     { label: "Curso", value: "Física I · FUN-18 · FCV1" },
     { label: "Período", value: "2026-C3" },
     { label: "Docente", value: "Andrés Castro Núñez" }

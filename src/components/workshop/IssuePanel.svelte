@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { LoaderCircle } from "lucide-svelte";
+  import Spinner from "../ui/Spinner.svelte";
   import Disclosure from "../ui/Disclosure.svelte";
   import ChangeCard from "./ChangeCard.svelte";
   import { explainFailure } from "../../physics/index.js";
@@ -70,7 +70,7 @@
 
 {#if fixes.status === "searching"}
   <p class="progress" role="status">
-    <span class="spin"><LoaderCircle size={14} /></span>
+    <Spinner size={14} />
     Comprobando {fixes.tested}{fixes.total ? ` de ${fixes.total}` : ""} diseños…
   </p>
 {:else if fixes.status === "error" || (fixes.status === "done" && !fixes.options.length)}
@@ -130,10 +130,6 @@
     gap: 6px;
   }
 
-  .spin {
-    display: inline-flex;
-    animation: spin 1s linear infinite;
-  }
 
   ul {
     display: grid;
@@ -143,15 +139,5 @@
     list-style: none;
   }
 
-  @keyframes spin {
-    to {
-      rotate: 360deg;
-    }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    .spin {
-      animation: none;
-    }
-  }
 </style>

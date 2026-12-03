@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { CheckCircle2, XCircle, LoaderCircle, FileText, Download, AlertTriangle, Sparkles } from "lucide-svelte";
+  import { CheckCircle2, XCircle, FileText, Download, AlertTriangle, Sparkles } from "lucide-svelte";
+  import Spinner from "../ui/Spinner.svelte";
   import type { AuditResult, AuditStatus } from "../../lib/live-audit.svelte";
   import CheckMark from "../ui/CheckMark.svelte";
   import Disclosure from "../ui/Disclosure.svelte";
@@ -161,7 +162,7 @@
     </div>
   {:else}
     <div class="badge idle">
-      <LoaderCircle size={26} class="spin" />
+      <Spinner size={26} />
       <div>
         <strong>{status === "error" ? "SIN DICTAMEN" : "AUDITANDO"}</strong>
         <span>{status === "error" ? "No se pudo simular este diseño. Revisá los valores marcados en rojo." : "Simulando el recorrido completo para emitir el dictamen…"}</span>

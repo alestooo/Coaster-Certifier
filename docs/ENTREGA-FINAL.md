@@ -1,12 +1,12 @@
 # Proyecto de Simulación — Entrega Final (contenido del PDF de una página)
 
-**Universidad CENFOTEC · Escuela de Fundamentos · Física I (FUN-18) · Sección FCV1 · 2026-C3**
+**Universidad CENFOTEC · Física I (FUN-18) · Sección FCV1 · 2026-C3**
 **Docente:** Andrés Castro Núñez · **Fecha de entrega:** jueves 3 de diciembre de 2026 (semana 14)
 
 ## 1. Grupo y proyecto
 
 **Grupo A** — Alejandro Soto Víquez, Dylan Josué Chaves Hernández, Minor Andrés Mora Vargas.
-**Proyecto 1: Certificador de montaña rusa.** Aplicación **Coaster-Certifier**.
+**Proyecto: Certificador de montaña rusa.** Aplicación **Coaster-Certifier**.
 
 ## 2. Aplicación desplegada
 
