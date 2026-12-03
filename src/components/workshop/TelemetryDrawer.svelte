@@ -33,9 +33,14 @@
     chartView: ChartView;
     /** Descarga las ocho gráficas que se ven, en un ZIP. */
     onDownloadAll: () => void;
+    /** Una descarga de una gráfica suelta falló: el aviso con «Reintentar». */
+    onDownloadError: (message: string, retry: () => void) => void;
   }
 
-  let { playback, result, status, config, track, open = $bindable(), chartView = $bindable(), onDownloadAll }: Props = $props();
+  let { playback, result, status, config, track, open = $bindable(), chartView = $bindable(), onDownloadAll, onDownloadError }: Props = $props();
+
+  /** La grilla: con una gráfica ampliada, Esc en cualquier lugar del panel vuelve a la grilla. */
+  let board = $state<{ handleEscape: (event: KeyboardEvent) => void }>();
 
   let unavailableText = $derived(missingVerdictText(status));
 
@@ -97,7 +102,9 @@
 
 <svelte:window bind:innerHeight={windowHeight} />
 
-<section class="telemetry" aria-label="Gráficas y lecturas" data-tour="charts">
+<!-- Esc se escucha en todo el panel (fila de estado, borde, grilla): la grilla decide si vuelve de una ampliada. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section class="telemetry" aria-label="Gráficas y lecturas" data-tour="charts" onkeydown={event => board?.handleEscape(event)}>
   {#if open}
     <ResizeHandle
       label="Alto de las gráficas"
@@ -138,6 +145,7 @@
       {:then module}
         {#if module}
           <ChartBoard
+            bind:this={board}
             Card={module.default}
             {specs}
             {history}
@@ -148,6 +156,7 @@
             canDownload={result !== null}
             {unavailableText}
             onCustomChange={custom => (chartView = { ...chartView, custom })}
+            {onDownloadError}
           />
         {/if}
       {:catch error}

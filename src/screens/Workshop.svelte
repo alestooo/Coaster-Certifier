@@ -567,6 +567,7 @@
       bind:open={telemetryOpen}
       bind:chartView
       onDownloadAll={() => void exporter.items.find(item => item.id === "charts")?.run()}
+      onDownloadError={(message, retry) => (downloadNotice = { kind: "error", message, retry })}
     />
   </div>
 

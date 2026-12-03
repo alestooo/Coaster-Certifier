@@ -36,15 +36,22 @@ function isCustom(spec) {
 }
 
 /**
+ * Las siete fijas con cada eje, armadas una vez: cambiar la personalizada no
+ * le da a las fijas especificaciones nuevas (ni las vuelve a dibujar).
+ * @type {Readonly<Record<TrackAxis, readonly FixedChartSpec[]>>}
+ */
+const FIXED_SPECS = Object.freeze({
+  time: Object.freeze(CHART_KINDS.map(item => Object.freeze({ kind: item.id, xAxis: /** @type {TrackAxis} */ ("time") }))),
+  distance: Object.freeze(CHART_KINDS.map(item => Object.freeze({ kind: item.id, xAxis: /** @type {TrackAxis} */ ("distance") })))
+});
+
+/**
  * Las ocho tarjetas del panel: las siete fijas con el eje elegido y la personalizada al final.
  * @param {ChartView} view
  * @returns {ChartSpec[]}
  */
 export function chartSpecs(view) {
-  return [
-    ...CHART_KINDS.map(item => ({ kind: item.id, xAxis: view.xAxis })),
-    { kind: CUSTOM_KIND, custom: { y: view.custom.y, x: view.custom.x } }
-  ];
+  return [...FIXED_SPECS[view.xAxis], { kind: CUSTOM_KIND, custom: { y: view.custom.y, x: view.custom.x } }];
 }
 
 /**

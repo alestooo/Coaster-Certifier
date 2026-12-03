@@ -9,6 +9,19 @@ describe("Especificaciones de las gráficas del panel", () => {
     expect(specs[7]).toEqual({ kind: "custom", custom: { y: "speed", x: "height" } });
   });
 
+  test("cambiar la personalizada no rehace las siete fijas: son las mismas especificaciones", () => {
+    // Arrange
+    const before = chartSpecs({ xAxis: "time", custom: { y: "height", x: "time" } });
+
+    // Act
+    const after = chartSpecs({ xAxis: "time", custom: { y: "speed", x: "time" } });
+
+    // Assert
+    for (let index = 0; index < 7; index++) expect(after[index]).toBe(before[index]);
+    expect(after[7]).not.toBe(before[7]);
+    expect(chartSpecs({ xAxis: "distance", custom: { y: "speed", x: "time" } })[0]).not.toBe(before[0]);
+  });
+
   test("la personalizada por defecto es la altura en función del tiempo", () => {
     expect(specTitle(chartSpecs(DEFAULT_CHART_VIEW)[7])).toBe("Altura vs. tiempo");
   });

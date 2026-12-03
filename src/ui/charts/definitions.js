@@ -153,10 +153,11 @@ const DEFINITIONS = Object.freeze([
     unit: "kJ",
     yTitle: "E (kJ)",
     series: [
-      { key: "dissipated", label: "Disipada acumulada", color: CHART_PALETTE.dissipated, read: energyKj("dissipated") },
+      { key: "dissipated", label: "Disipada acumulada", short: "Disipada", color: CHART_PALETTE.dissipated, read: energyKj("dissipated") },
       {
         key: "mechanical",
         label: "Mecánica total (referencia)",
+        short: "Mecánica total",
         color: CHART_PALETTE.mechanical,
         read: energyKj("mechanical"),
         dashed: true,

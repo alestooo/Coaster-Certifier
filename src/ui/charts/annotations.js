@@ -86,6 +86,68 @@ function annotationsOf(chart) {
   );
 }
 
+/** @typedef {{ left: number, top: number, width: number, height: number }} Box */
+
+/**
+ * @param {Box} a
+ * @param {Box} b
+ */
+function overlaps(a, b) {
+  return a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+}
+
+/**
+ * La primera caja candidata que no pisa ninguna ocupada, o null.
+ * @template {Box} T
+ * @param {readonly T[]} candidates
+ * @param {readonly Box[]} occupied
+ * @returns {T | null}
+ */
+export function firstFreeBox(candidates, occupied) {
+  return candidates.find(candidate => occupied.every(box => !overlaps(candidate, box))) ?? null;
+}
+
+/**
+ * La misma caja corrida hasta quedar `gap` px a la izquierda de las que la
+ * tapan; null si no la tapa ninguna.
+ * @param {Box} box
+ * @param {readonly Box[]} occupied
+ * @param {number} gap
+ * @returns {Box | null}
+ */
+export function leftOfBlockers(box, occupied, gap) {
+  const blockers = occupied.filter(other => overlaps(box, other));
+  if (blockers.length === 0) return null;
+  const right = Math.min(...blockers.map(other => other.left)) - gap;
+  return { ...box, left: right - box.width };
+}
+
+/**
+ * Caja que ocupa una etiqueta anclada en (x, y).
+ * @param {Chart} chart
+ * @param {string} text
+ * @param {number} x
+ * @param {number} y
+ * @param {CanvasTextAlign} align
+ * @param {CanvasTextBaseline} baseline
+ * @returns {Box}
+ */
+function labelBox(chart, text, x, y, align, baseline) {
+  const ctx = chart.ctx;
+  const scale = scaleOf(chart);
+  const padding = LABEL_PADDING * scale;
+  const height = EVENT_LABEL_HEIGHT * scale;
+
+  ctx.save();
+  ctx.font = `600 ${LABEL_FONT_PX * scale}px ${fontFamilyOf(chart)}`;
+  const width = ctx.measureText(text).width + 2 * padding;
+  ctx.restore();
+
+  const left = align === "right" ? x - width : align === "center" ? x - width / 2 : x;
+  const top = baseline === "bottom" ? y - height : y;
+  return { left, top, width, height };
+}
+
 /**
  * Dibuja una etiqueta pequeña con fondo semitransparente.
  * @param {Chart} chart
@@ -100,16 +162,12 @@ function drawLabel(chart, text, x, y, color, align, baseline) {
   const ctx = chart.ctx;
   const scale = scaleOf(chart);
   const padding = LABEL_PADDING * scale;
-  const height = EVENT_LABEL_HEIGHT * scale;
+  const { left, top, width, height } = labelBox(chart, text, x, y, align, baseline);
 
   ctx.save();
   ctx.font = `600 ${LABEL_FONT_PX * scale}px ${fontFamilyOf(chart)}`;
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
-
-  const width = ctx.measureText(text).width + 2 * padding;
-  const left = align === "right" ? x - width : align === "center" ? x - width / 2 : x;
-  const top = baseline === "bottom" ? y - height : y;
 
   ctx.fillStyle = LABEL_BACKGROUND;
   ctx.fillRect(left, top, width, height);
@@ -187,10 +245,14 @@ function drawHorizontalBand(chart, ctx) {
 }
 
 /**
+ * Líneas de referencia; su etiqueta va a la derecha o, si ahí está la letra
+ * de un punto o un incumplimiento, justo a su izquierda, o en el borde
+ * izquierdo; si no entra en ningún lado, queda solo la línea.
  * @param {Chart} chart
  * @param {CanvasRenderingContext2D} ctx
+ * @param {readonly Box[]} occupied Cajas de las etiquetas de los marcadores.
  */
-function drawHorizontalLines(chart, ctx) {
+function drawHorizontalLines(chart, ctx, occupied) {
   const { horizontalLines = [] } = annotationsOf(chart);
   const { chartArea, scales } = chart;
   const yScale = scales.y;
@@ -215,31 +277,55 @@ function drawHorizontalLines(chart, ctx) {
     ctx.restore();
 
     const offset = LABEL_OFFSET * scaleOf(chart);
-    drawLabel(chart, line.label, chartArea.right - offset, y - offset, color, "right", "bottom");
+    const right = labelBox(chart, line.label, chartArea.right - offset, y - offset, "right", "bottom");
+    const beside = leftOfBlockers(right, occupied, offset);
+    const left = labelBox(chart, line.label, chartArea.left + offset, y - offset, "left", "bottom");
+    const inside = beside && beside.left >= chartArea.left ? [beside] : [];
+    const spot = firstFreeBox([right, ...inside, left], occupied);
+    // La etiqueta se ancla por su borde izquierdo en la caja elegida.
+    if (spot) drawLabel(chart, line.label, spot.left, y - offset, color, "left", "bottom");
   }
+}
+
+/** @typedef {{ marker: VerticalMarker, x: number, y: number, color: string, box: Box }} MarkerSpot */
+
+/**
+ * Dónde va cada marcador visible y la caja de su etiqueta: las letras de los
+ * puntos en la fila de arriba y los incumplimientos en las dos de abajo.
+ * @param {Chart} chart
+ * @param {VerticalMarker[]} markers
+ * @param {string} defaultColor
+ * @param {boolean} labelAtTop
+ * @returns {MarkerSpot[]}
+ */
+function markerSpots(chart, markers, defaultColor, labelAtTop) {
+  const { chartArea, scales } = chart;
+  const xScale = scales.x;
+  const scale = scaleOf(chart);
+
+  if (!xScale) return [];
+
+  return markers.flatMap((marker, index) => {
+    const x = xScale.getPixelForValue(marker.x);
+    if (!Number.isFinite(x) || x < chartArea.left - 1 || x > chartArea.right + 1) return [];
+
+    const y = labelAtTop
+      ? chartArea.top + LABEL_OFFSET * scale
+      : chartArea.top + (LABEL_OFFSET + EVENT_LABEL_HEIGHT * (1 + (index % 2))) * scale;
+    return [{ marker, x, y, color: marker.color ?? defaultColor, box: labelBox(chart, marker.label, x, y, "center", "top") }];
+  });
 }
 
 /**
  * @param {Chart} chart
  * @param {CanvasRenderingContext2D} ctx
- * @param {VerticalMarker[]} markers
- * @param {string} defaultColor
- * @param {boolean} labelAtTop
+ * @param {MarkerSpot[]} spots
  */
-function drawVerticalMarkers(chart, ctx, markers, defaultColor, labelAtTop) {
-  const { chartArea, scales } = chart;
-  const xScale = scales.x;
+function drawVerticalMarkers(chart, ctx, spots) {
+  const { chartArea } = chart;
   const scale = scaleOf(chart);
 
-  if (!xScale) return;
-
-  markers.forEach((marker, index) => {
-    const x = xScale.getPixelForValue(marker.x);
-
-    if (!Number.isFinite(x) || x < chartArea.left - 1 || x > chartArea.right + 1) return;
-
-    const color = marker.color ?? defaultColor;
-
+  for (const { marker, x, y, color } of spots) {
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineWidth = (marker.dashed === false ? 1.5 : 1) * scale;
@@ -250,12 +336,8 @@ function drawVerticalMarkers(chart, ctx, markers, defaultColor, labelAtTop) {
     ctx.stroke();
     ctx.restore();
 
-    const y = labelAtTop
-      ? chartArea.top + LABEL_OFFSET * scale
-      : chartArea.top + (LABEL_OFFSET + EVENT_LABEL_HEIGHT * (1 + (index % 2))) * scale;
-
     drawLabel(chart, marker.label, x, y, color, "center", "top");
-  });
+  }
 }
 
 /**
@@ -362,9 +444,12 @@ export const coasterAnnotationsPlugin = {
   afterDatasetsDraw(chart) {
     const { markers = [], events = [] } = annotationsOf(chart);
 
-    drawHorizontalLines(chart, chart.ctx);
-    drawVerticalMarkers(chart, chart.ctx, markers, DEFAULT_MARKER_COLOR, true);
-    drawVerticalMarkers(chart, chart.ctx, events, DEFAULT_EVENT_COLOR, false);
+    const letters = markerSpots(chart, markers, DEFAULT_MARKER_COLOR, true);
+    const violations = markerSpots(chart, events, DEFAULT_EVENT_COLOR, false);
+
+    drawHorizontalLines(chart, chart.ctx, [...letters, ...violations].map(spot => spot.box));
+    drawVerticalMarkers(chart, chart.ctx, letters);
+    drawVerticalMarkers(chart, chart.ctx, violations);
     drawHead(chart, chart.ctx);
     drawHeadPoint(chart, chart.ctx);
   }

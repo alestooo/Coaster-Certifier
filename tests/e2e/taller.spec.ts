@@ -3338,6 +3338,15 @@ test.describe("Primera visita", () => {
 test.describe("Pantalla táctil", () => {
   test.use({ hasTouch: true });
 
+  test("con el dedo, el borde de las gráficas tiene 24 px de agarre", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+
+    const edge = await page.getByRole("separator", { name: "Alto de las gráficas" }).boundingBox();
+
+    expect(edge?.height).toBe(24);
+  });
+
   test("en el teléfono, el problema del Dictamen y su vista previa quedan a la vista por encima de la hoja", async ({ page }) => {
     // Un teléfono bajo: la hoja del problema tapa la mitad de abajo del lienzo, donde está el loop.
     await page.setViewportSize({ width: 375, height: 667 });
@@ -3637,6 +3646,60 @@ test.describe("Panel de gráficas", () => {
 
     await expect(page.locator(".telemetry canvas")).toHaveCount(8);
     await expect(rules).toBeVisible();
+  });
+
+  test("con una gráfica ampliada, Esc desde la fila de estado vuelve a la grilla y no cierra el panel lateral", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    await page.getByRole("button", { name: "Reglas", exact: true }).click();
+    const rules = page.getByRole("complementary", { name: "Reglas y precisión" });
+    await chartCard(page, "Rapidez").getByRole("button", { name: "Ampliar" }).click();
+    await expect(page.locator(".telemetry canvas")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Descargar todas (ZIP)" }).focus();
+    await page.keyboard.press("Escape");
+
+    await expect(page.locator(".telemetry canvas")).toHaveCount(8);
+    await expect(rules).toBeVisible();
+  });
+
+  test("la grilla ampliada tiene nombre para un lector de pantalla", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+
+    await chartCard(page, "Rapidez").getByRole("button", { name: "Ampliar" }).click();
+
+    await expect(page.getByRole("group", { name: "Gráfica ampliada: Rapidez" })).toBeVisible();
+  });
+
+  test("un clic sin arrastrar el borde no cambia el alto recordado", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await page.evaluate(() => localStorage.setItem("coaster-certifier:graficas-alto", "2000"));
+    await page.reload();
+    await openWorkshop(page);
+    await openCharts(page);
+
+    const at = await center(page.getByRole("separator", { name: "Alto de las gráficas" }));
+    await page.mouse.click(at.x, at.y);
+
+    expect(await page.evaluate(() => localStorage.getItem("coaster-certifier:graficas-alto"))).toBe("2000");
+  });
+
+  test("si «Descargar PNG» falla, se avisa y se puede reintentar", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    await page.evaluate(() => {
+      HTMLCanvasElement.prototype.toDataURL = () => {
+        throw new Error("lienzo roto a propósito");
+      };
+    });
+
+    await chartCard(page, "Rapidez").getByRole("button", { name: "Descargar PNG" }).click();
+
+    const notices = page.getByRole("region", { name: "Avisos" });
+    await expect(notices.getByText("No se pudo descargar la gráfica «Rapidez».")).toBeVisible();
+    await expect(notices.getByRole("button", { name: "Reintentar" })).toBeVisible();
   });
 
   test("tras un clic sobre la gráfica ampliada, Esc también vuelve", async ({ page }) => {

@@ -24,25 +24,28 @@
   /** Botón principal del puntero. */
   const PRIMARY_BUTTON = 0;
 
-  /** El arrastre en curso: dónde empezó el puntero y el alto de entonces. */
-  let drag: { pointerId: number; startY: number; startValue: number } | null = null;
+  /** El arrastre en curso: dónde empezó el puntero, el alto de entonces y si el alto cambió. */
+  let drag: { pointerId: number; startY: number; startValue: number; moved: boolean } | null = null;
 
   function onPointerDown(event: PointerEvent) {
     if (event.button !== PRIMARY_BUTTON) return;
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    drag = { pointerId: event.pointerId, startY: event.clientY, startValue: value };
+    drag = { pointerId: event.pointerId, startY: event.clientY, startValue: value, moved: false };
   }
 
   function onPointerMove(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag || event.pointerId !== drag.pointerId || event.clientY === drag.startY) return;
+    drag = { ...drag, moved: true };
     onChange(clampSize(drag.startValue + (drag.startY - event.clientY), { min, max }));
   }
 
   function onPointerEnd(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
+    const moved = drag.moved;
     drag = null;
-    onCommit(value);
+    // Un clic sin arrastrar no guarda nada: el alto recordado puede ser mayor que el que entra ahora.
+    if (moved) onCommit(value);
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -82,7 +85,7 @@
 </div>
 
 <style>
-  /* 16 px de agarre centrados en el borde de arriba del panel. */
+  /* 16 px de agarre centrados en el borde de arriba del panel; 24 px con el dedo. */
   .resize-handle {
     position: absolute;
     top: -8px;
@@ -104,6 +107,13 @@
     background: var(--border-strong);
     opacity: 0;
     transition: opacity 120ms ease;
+  }
+
+  @media (pointer: coarse) {
+    .resize-handle {
+      top: -12px;
+      height: 24px;
+    }
   }
 
   .resize-handle:hover .grip,

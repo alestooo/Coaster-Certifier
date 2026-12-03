@@ -30,13 +30,15 @@
     unavailableText?: string;
     /** La personalizada cambia de magnitudes. */
     onCustomChange?: (axes: CustomAxes) => void;
+    /** La descarga falló: el aviso, con la acción para reintentar. */
+    onDownloadError?: (message: string, retry: () => void) => void;
     /** La tarjeta ocupa todo el panel. */
     expanded?: boolean;
     onExpand?: () => void;
     onCollapse?: () => void;
   }
 
-  let { spec, history, config, track, events, headState, canDownload, unavailableText = "Esperá el dictamen", onCustomChange, expanded = false, onExpand, onCollapse }: Props = $props();
+  let { spec, history, config, track, events, headState, canDownload, unavailableText = "Esperá el dictamen", onCustomChange, onDownloadError, expanded = false, onExpand, onCollapse }: Props = $props();
 
   /** Puntos dibujados en pantalla (la imagen descargada usa más). */
   const SCREEN_MAX_POINTS = 1500;
@@ -76,10 +78,15 @@
     setChartHead(chart, chartHead(spec, headState));
   });
 
-  /** La imagen se dibuja aparte a 1600 × 900: no depende del tamaño de la tarjeta. */
+  /** La imagen se dibuja aparte a 1600 × 900: no depende del tamaño de la tarjeta. Si falla, se avisa. */
   async function download() {
-    const image = await renderChartImage(spec.kind, history, plotOptions, undefined, title);
-    downloadDataUrl(chartFileName(specFileId(spec), designName(config), new Date()), image);
+    try {
+      const image = await renderChartImage(spec.kind, history, plotOptions, undefined, title);
+      downloadDataUrl(chartFileName(specFileId(spec), designName(config), new Date()), image);
+    } catch (error) {
+      console.error("No se pudo descargar la gráfica", error);
+      onDownloadError?.(`No se pudo descargar la gráfica «${title}».`, () => void download());
+    }
   }
 </script>
 

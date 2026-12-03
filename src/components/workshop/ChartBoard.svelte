@@ -2,15 +2,15 @@
   import { tick } from "svelte";
   import type ChartCard from "../lab/ChartCard.svelte";
   import { chartColumns, CHART_CARD_MIN_PX } from "../../lib/chart-layout";
-  import type { ChartSpec, CustomAxes } from "../../ui/charts/chart-spec.js";
+  import { specTitle, type ChartSpec, type CustomAxes } from "../../ui/charts/chart-spec.js";
   import type { SimulationConfig, SimulationState, Track, Verdict } from "../../lib/types";
 
   /**
    * La grilla del panel de gráficas: 8 tarjetas en 4, 2 o 1 columnas según
    * el ancho, que llenan el alto del panel y se desplazan adentro si no
    * entran. «Ampliar» deja una sola tarjeta en todo el panel; «Volver» o Esc
-   * regresan a la grilla con el foco en su «Ampliar». La tarjeta llega con
-   * las gráficas (Chart.js), aparte.
+   * regresan a la grilla con el foco en su «Ampliar» (Esc lo atiende todo el
+   * panel, con `handleEscape`). La tarjeta llega con las gráficas (Chart.js), aparte.
    */
   interface Props {
     Card: typeof ChartCard;
@@ -23,9 +23,11 @@
     canDownload: boolean;
     unavailableText: string;
     onCustomChange: (axes: CustomAxes) => void;
+    /** Una descarga de PNG falló: el aviso con «Reintentar». */
+    onDownloadError: (message: string, retry: () => void) => void;
   }
 
-  let { Card, specs, history, config, track, events, headState, canDownload, unavailableText, onCustomChange }: Props = $props();
+  let { Card, specs, history, config, track, events, headState, canDownload, unavailableText, onCustomChange, onDownloadError }: Props = $props();
 
   let board: HTMLDivElement;
   let width = $state(0);
@@ -33,6 +35,7 @@
   let expanded = $state<string | null>(null);
   let shown = $derived(expanded === null ? specs : specs.filter(spec => spec.kind === expanded));
   let columns = $derived(expanded === null ? chartColumns(width) : 1);
+  let expandedTitle = $derived(shown.length === 1 && expanded !== null ? specTitle(shown[0]) : null);
 
   /** Lleva el foco a un botón de una tarjeta, cuando ya está dibujada. */
   async function focusAction(kind: string, action: "expand" | "collapse") {
@@ -52,8 +55,11 @@
     void focusAction(kind, "expand");
   }
 
-  /** Esc vuelve a la grilla; una lista u otro menú abierto se cierra primero (no llega acá o está abierto). */
-  function onKeydown(event: KeyboardEvent) {
+  /**
+   * Esc vuelve a la grilla desde cualquier lugar del panel (la fila de estado,
+   * el borde); una lista u otro menú abierto se cierra primero (no llega acá o está abierto).
+   */
+  export function handleEscape(event: KeyboardEvent) {
     if (event.key !== "Escape" || expanded === null || event.defaultPrevented) return;
     if (document.querySelector(":popover-open")) return;
     event.preventDefault();
@@ -61,17 +67,18 @@
   }
 </script>
 
-<!-- Ampliada, el panel toma el foco al hacer clic en la gráfica: así Esc llega acá y no al taller. -->
+<!-- Ampliada, el panel toma el foco al hacer clic en la gráfica: así Esc llega al panel y no al taller. -->
 <!-- El tabindex es -1 o ninguno (Svelte no puede leerlo de la expresión). -->
-<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   class="board"
   bind:this={board}
   bind:clientWidth={width}
+  role={expandedTitle ? "group" : undefined}
+  aria-label={expandedTitle ? `Gráfica ampliada: ${expandedTitle}` : undefined}
   tabindex={expanded === null ? undefined : -1}
   style:--columns={columns}
   style:--card-min={`${CHART_CARD_MIN_PX}px`}
-  onkeydown={onKeydown}
 >
   {#each shown as spec (spec.kind)}
     <div class="cell" data-chart={spec.kind}>
@@ -85,6 +92,7 @@
         {canDownload}
         {unavailableText}
         {onCustomChange}
+        {onDownloadError}
         expanded={expanded === spec.kind}
         onExpand={() => expand(spec.kind)}
         onCollapse={collapse}

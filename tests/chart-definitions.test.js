@@ -81,8 +81,8 @@ describe("Gráfica personalizada", () => {
 });
 
 describe("Leyendas de las tarjetas", () => {
-  /** Caracteres de leyenda que entran en una fila de una tarjeta de ~340 px (cuatro columnas a 1440 px). */
-  const MAX_SCREEN_LEGEND_CHARS = 48;
+  /** Caracteres de leyenda que entran en una fila de una tarjeta de ~300 px (cuatro columnas a 1300 px). */
+  const MAX_SCREEN_LEGEND_CHARS = 36;
 
   test("en pantalla, la leyenda de cada gráfica entra en una fila; en la imagen, dice el nombre completo", () => {
     for (const kind of CHART_KINDS) {
