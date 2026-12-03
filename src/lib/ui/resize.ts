@@ -27,3 +27,20 @@ export function resizeByKey(key: string, shift: boolean, value: number, limits: 
   const step = RESIZE_STEP_PX * (shift ? RESIZE_SHIFT_FACTOR : 1);
   return clampSize(value + direction * step, limits);
 }
+
+/** Un arrastre del borde: dónde empezó el puntero, el alto de entonces y si ya se movió. */
+export interface SizeDrag {
+  startY: number;
+  startValue: number;
+  moved: boolean;
+}
+
+/**
+ * El alto para el puntero en `clientY` (subir agranda), o null mientras el
+ * gesto todavía no se movió (un clic no cambia nada). Una vez que se movió,
+ * volver al punto de partida devuelve el alto del principio.
+ */
+export function dragSize(drag: SizeDrag, clientY: number, limits: SizeLimits): number | null {
+  if (!drag.moved && clientY === drag.startY) return null;
+  return clampSize(drag.startValue + (drag.startY - clientY), limits);
+}

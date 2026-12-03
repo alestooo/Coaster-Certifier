@@ -414,7 +414,6 @@ export function drawEventMarker({ ctx, camera, scene }) {
 
   if (!labelled) return;
 
-
   // La etiqueta se aparta del tren: arriba a la derecha de la cruz.
   const labelX = Math.min(camera.width - 120, Math.max(120, x + 90));
   const labelY = Math.max(24, y - Math.max(46, camera.scale * 2.4));

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { SceneRequests } from "../src/lib/tour-scenes.ts";
+import { SceneRequests, sceneFailureNote } from "../src/lib/tour-scenes.ts";
 
 /** Una escena que termina cuando se la suelta. */
 function deferred() {
@@ -60,5 +60,15 @@ describe("Las escenas del recorrido (pendiente 271)", () => {
     }, () => {});
 
     expect(stillCurrent).toBe(false);
+  });
+});
+
+describe("Aviso de una escena que no se armó (revisión final)", () => {
+  test("la tarjeta nombra el paso y dice cómo seguir", () => {
+    const note = sceneFailureNote("Gráficas");
+
+    expect(note).toContain("«Gráficas»");
+    expect(note).toMatch(/Siguiente/);
+    expect(note).toMatch(/Ayuda/);
   });
 });

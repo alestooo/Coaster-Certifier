@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clampSize, resizeByKey } from "../../lib/ui/resize";
+  import { dragSize, resizeByKey, type SizeDrag } from "../../lib/ui/resize";
 
   /**
    * Borde que cambia el alto de un panel de abajo: arrastrarlo hacia arriba
@@ -25,7 +25,7 @@
   const PRIMARY_BUTTON = 0;
 
   /** El arrastre en curso: dónde empezó el puntero, el alto de entonces y si el alto cambió. */
-  let drag: { pointerId: number; startY: number; startValue: number; moved: boolean } | null = null;
+  let drag: (SizeDrag & { pointerId: number }) | null = null;
 
   function onPointerDown(event: PointerEvent) {
     if (event.button !== PRIMARY_BUTTON) return;
@@ -35,9 +35,11 @@
   }
 
   function onPointerMove(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId || event.clientY === drag.startY) return;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const next = dragSize(drag, event.clientY, { min, max });
+    if (next === null) return;
     drag = { ...drag, moved: true };
-    onChange(clampSize(drag.startValue + (drag.startY - event.clientY), { min, max }));
+    onChange(next);
   }
 
   function onPointerEnd(event: PointerEvent) {

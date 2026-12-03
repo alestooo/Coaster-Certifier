@@ -4,7 +4,7 @@
   import Button from "../ui/Button.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import { TOUR_STEPS, placeCard, type Rect, type TourStep } from "../../lib/tour";
-  import { SceneRequests } from "../../lib/tour-scenes";
+  import { SceneRequests, sceneFailureNote } from "../../lib/tour-scenes";
 
   /**
    * Recorrido guiado: cada paso le pide al taller que arme su escena
@@ -43,6 +43,8 @@
   let card = $state<HTMLElement>();
   /** El paso cuya escena se está armando: una respuesta vieja no mide ni mueve el foco. */
   const scenes = new SceneRequests();
+  /** La escena del paso a la vista no se pudo armar: la tarjeta lo dice. */
+  let sceneFailed = $state(false);
   let settleFrame = 0;
 
   let step = $derived(TOUR_STEPS[index]);
@@ -82,6 +84,7 @@
   // o cerrar el recorrido, la escena en curso se descarta (no mide un componente que ya no está).
   $effect(() => {
     const current = step;
+    untrack(() => (sceneFailed = false));
     void scenes.run(
       () => untrack(() => onStep(current)),
       isCurrent =>
@@ -90,8 +93,11 @@
           settle();
           card?.querySelector<HTMLButtonElement>("[data-primary]")?.focus();
         }),
-      // El paso se muestra igual (la tarjeta va donde entre); el error queda registrado.
-      error => console.error(`No se pudo armar la escena del paso «${current.id}» del recorrido.`, error)
+      // El paso se muestra igual (la tarjeta va donde entre y lo dice); el error queda registrado.
+      error => {
+        sceneFailed = true;
+        console.error(`No se pudo armar la escena del paso «${current.id}» del recorrido.`, error);
+      }
     );
     return () => scenes.cancel();
   });
@@ -169,6 +175,9 @@
     </div>
     <h2 id="tour-title">{step.title}</h2>
     <p id="tour-text">{step.text}</p>
+    {#if sceneFailed}
+      <p class="scene-failed" role="status">{sceneFailureNote(step.title)}</p>
+    {/if}
     <div class="actions">
       <div class="dots" aria-hidden="true">
         {#each TOUR_STEPS as item, position (item.id)}<i class:on={position === index}></i>{/each}
@@ -181,15 +190,6 @@
 </div>
 
 <style>
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
   .tour {
     position: fixed;
     inset: 0;
@@ -269,6 +269,17 @@
     font-size: var(--text-13);
     line-height: 1.5;
     color: var(--text-soft);
+  }
+
+  .scene-failed {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--warn-border);
+    border-radius: var(--radius-md);
+    background: var(--warn-soft);
+    font-size: var(--text-12);
+    line-height: 1.45;
+    color: var(--warn-text);
   }
 
   .dots {

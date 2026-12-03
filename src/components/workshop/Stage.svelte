@@ -2,10 +2,7 @@
   import { stoppedByViolation } from "../../lib/run-status";
   import { onMount, tick, untrack } from "svelte";
   import HandleLayer from "./HandleLayer.svelte";
-  import PlaybackPill from "./PlaybackPill.svelte";
-  import ZoomControls from "./ZoomControls.svelte";
-  import HelpMenu from "./HelpMenu.svelte";
-  import ViewMenu from "./ViewMenu.svelte";
+  import StageControls from "./StageControls.svelte";
   import { loadViewLayers, saveViewLayers, renderLayerOptions, type ViewLayers } from "../../lib/view-layers";
   import { browserStorage } from "../../lib/browser-storage";
   import IssuePins from "./IssuePins.svelte";
@@ -19,12 +16,13 @@
   import { liftPath } from "../../ui/renderer/lift.js";
   import { trailUntil } from "../../ui/renderer/trail.js";
   import { createFrameLoop, type FrameLoop } from "../../lib/frame-loop";
-  import { wheelZoomFactor, zoomAround, pinchPose, type PinchStart, type Viewport } from "../../lib/camera-gestures";
+  import { CameraMotion, FIT_VIEW, poseOf, projectionChanged } from "../../lib/camera-motion.svelte";
+  import { wheelZoomFactor, zoomAround, pinchPose, type PinchStart, type Pose } from "../../lib/camera-gestures";
   import { handlesFor } from "../../lib/handles";
   import { nearestTrackPoint, areaAtDistance, areaBounds, elementAtDistance } from "../../lib/track-hit";
   import { focusRanges, elementRanges } from "../../lib/track-focus";
   import { trainScreenPoints } from "../../lib/issue-pins";
-  import { needsReframe, previewBounds, refocusesOnSheet, sheetFitAction, REFRAME_MARGIN_PX, type ViewSnapshot } from "../../lib/view-fit";
+  import { clampCenter, needsReframe, previewBounds, refocusesOnSheet, sheetFitAction, REFRAME_MARGIN_PX, type ViewSnapshot } from "../../lib/view-fit";
   import { geometryAt, buildTrack, createInitialState } from "../../physics/index.js";
   import { loadProfile, ribbonRuns } from "../../lib/load-profile";
   import type { AuditResult } from "../../lib/live-audit.svelte";
@@ -81,13 +79,9 @@
     viewHeld = false
   }: Props = $props();
 
-
   /** Radio de captura de la vía para seleccionar con un clic (px). */
   const HIT_RADIUS_PX = 14;
-  const BUTTON_ZOOM_STEP = 1.4;
   const FOLLOW_ZOOM = 1.6;
-  const CAMERA_ANIMATION_MS = 320;
-  const FIT_VIEW: CameraView = { mode: "fit", zoom: 1 };
   /**
    * En el personalizado el clic sobre la vía espera este tiempo antes de
    * seleccionar: si llega un doble clic (agregar punto), la selección no
@@ -95,15 +89,13 @@
    */
   const DOUBLE_CLICK_MS = 260;
 
-  type Pose = { zoom: number; centerX: number; centerY: number };
-
   let canvas: HTMLCanvasElement;
   let loop: FrameLoop | undefined;
 
-  let view = $state.raw<CameraView>(FIT_VIEW);
+  /** La vista pedida, su animación y cómo se llegó a ella. */
+  const motion = new CameraMotion(typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let camera = $state.raw<Camera | null>(null);
   let dragging = $state(false);
-  let animating = $state(false);
   let hoverTrack = $state(false);
   /** Punto de la vía bajo el cursor, para la lectura de v, g y N. */
   let hover = $state.raw<{ x: number; y: number; distance: number } | null>(null);
@@ -115,8 +107,6 @@
   /** Tras el último evento de rueda, cuánto se espera para dar el gesto por terminado (ms). */
   const WHEEL_SETTLE_MS = 200;
 
-  /** El destino se recalcula en cada cuadro: si la pista cambia en el medio (otro recorrido), se llega a su encuadre sin saltar. */
-  let animation: { from: Pose; target: CameraView; start: number } | null = null;
   /** Punteros activos sobre el lienzo, para el zoom con dos dedos. */
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: PinchStart | null = null;
@@ -124,14 +114,6 @@
   let viewBeforeDrag: CameraView = FIT_VIEW;
   /** El encuadre conservado antes del gesto: un clic en una manija (sin moverla) lo deja como estaba. */
   let keptBeforeDrag = false;
-  /** El encuadre actual viene de enfocar una selección: al deseleccionar se vuelve al ajuste. */
-  let zoomedForSelection = false;
-  /**
-   * La vista quedó conservada al soltar una manija desde el encuadre completo:
-   * si después el lienzo cambia de tamaño (se abre un panel) y el trazado ya
-   * no entra, se vuelve a encuadrar. Cualquier otro cambio de vista lo apaga.
-   */
-  let keptFromFit = false;
 
   let playback = $derived(session.playback);
   let live = $derived(!playback.playing && session.preview ? session.preview : { config: session.config, track: session.track });
@@ -169,8 +151,10 @@
   let profile = $derived(result ? loadProfile(result.history, buildTrack(result.config)) : []);
   /** El tren en el cabezal si el recorrido auditado es el que se ve; si no, parado en A. */
   let trainState = $derived((auditCurrent ? playback.viewState : null) ?? createInitialState(live.config));
-  /** El tren en pantalla (cabeza a cola): un pin de incumplimiento que lo tapa sube. */
-  let trainPoints = $derived(camera ? trainScreenPoints(live.track, trainState.distance, live.config, point => ({ x: camera!.toX(point.x), y: camera!.toY(point.y) })) : []);
+  /** Los pines se ven (hay incumplimientos del diseño a la vista y no se reproduce ni se arrastra). */
+  let pinsShown = $derived(auditCurrent && issues.length > 0 && !playback.playing && !dragging);
+  /** El tren en pantalla (cabeza a cola): un pin de incumplimiento que lo tapa sube. Sin pines, no se calcula. */
+  let trainPoints = $derived(camera && pinsShown ? trainScreenPoints(live.track, trainState.distance, live.config, point => ({ x: camera!.toX(point.x), y: camera!.toY(point.y) })) : []);
   /** La estela del recorrido auditado hasta el cabezal. */
   let trail = $derived(auditCurrent && result ? trailUntil(result.history, playback.time) : []);
   let ribbon = $derived(layers.ribbon && auditCurrent && result ? ribbonRuns(profile, live.track, live.config) : []);
@@ -203,23 +187,22 @@
   });
   // Las letras A–F son elementos DOM (manijas o insignias), no se dibujan en el canvas.
   let options = $derived({ ...RENDER_DEFAULT_OPTIONS, ...renderLayerOptions(layers), showReadings: false, showMarkers: false });
-  let reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   $effect(() => {
-    void [live, trainState, trail, passengers, issues, focus, view, ribbon, ghostTrack, options];
+    void [live, trainState, trail, passengers, issues, focus, motion.view, ribbon, ghostTrack, options];
     loop?.invalidate();
   });
 
   $effect(() => {
     // Se lee antes de usar `loop`: con `loop?.` el argumento no se evaluaría y el efecto
     // quedaría sin dependencias mientras el bucle aún no existe.
-    const active = playback.playing || animating || dragging;
+    const active = playback.playing || motion.animating || dragging;
     loop?.setActive(active);
   });
 
   onMount(() => {
     loop = createFrameLoop(draw);
-    loop.setActive(playback.playing || animating || dragging);
+    loop.setActive(playback.playing || motion.animating || dragging);
     loop.invalidate();
 
     const resize = new ResizeObserver(() => loop?.invalidate());
@@ -237,7 +220,7 @@
 
   function draw(elapsed: number) {
     playback.tick(elapsed);
-    if (animation) stepAnimation(performance.now());
+    motion.step(performance.now(), poseFor);
 
     const used = renderSimulation(canvas, {
       state: trainState,
@@ -245,9 +228,9 @@
       track: live.track,
       passengers,
       history: trail,
-      camera: view,
+      camera: motion.view,
       // Mientras la escala cambia en cada cuadro (animación o pellizco), no se cachea una capa por cuadro.
-      options: animating || pinch || wheeling ? { ...options, cacheWorld: false } : options,
+      options: motion.animating || pinch || wheeling ? { ...options, cacheWorld: false } : options,
       issues,
       focus,
       ribbon,
@@ -255,22 +238,6 @@
     });
 
     if (used && projectionChanged(used, camera)) camera = used;
-  }
-
-  function projectionChanged(next: Camera, previous: Camera | null): boolean {
-    if (!previous) return true;
-    return (
-      next.width !== previous.width ||
-      next.height !== previous.height ||
-      Math.abs(next.scale - previous.scale) > 1e-6 ||
-      Math.abs(next.toX(0) - previous.toX(0)) > 0.05 ||
-      Math.abs(next.toY(0) - previous.toY(0)) > 0.05
-    );
-  }
-
-  /** Pose (zoom y centro en metros) que muestra hoy la cámara. */
-  function poseOf(source: Camera): Pose {
-    return { zoom: source.scale / source.fitScale, centerX: source.fromX(source.width / 2), centerY: source.fromY(source.height / 2) };
   }
 
   /** Pose de una vista pedida, resolviendo los centros por defecto. */
@@ -284,57 +251,11 @@
   }
 
   function clampToTrack(next: CameraView): CameraView {
-    if (next.mode !== "fit" || next.centerX === undefined || next.centerY === undefined) return next;
-
-    const bounds = fitBounds(live.track, liftPath(live.track));
-    return {
-      ...next,
-      centerX: Math.min(bounds.maxX, Math.max(bounds.minX, next.centerX)),
-      centerY: Math.min(bounds.maxY, Math.max(bounds.minY, next.centerY))
-    };
-  }
-
-  function cancelAnimation() {
-    animation = null;
-    animating = false;
-  }
-
-  function viewportOf(source: Camera): Viewport {
-    return { width: source.width, height: source.height, fitScale: source.fitScale };
+    return clampCenter(next, fitBounds(live.track, liftPath(live.track)));
   }
 
   function animateTo(target: CameraView) {
-    keptFromFit = false;
-    if (!camera || reducedMotion) {
-      view = target;
-      return;
-    }
-
-    animation = { from: poseOf(camera), target, start: performance.now() };
-    animating = true;
-  }
-
-  function stepAnimation(now: number) {
-    if (!animation) return;
-
-    const progress = Math.min(1, (now - animation.start) / CAMERA_ANIMATION_MS);
-    const eased = 1 - (1 - progress) ** 3;
-    const { from } = animation;
-    const to = poseFor(animation.target);
-
-    if (progress >= 1) {
-      view = animation.target;
-      animation = null;
-      animating = false;
-      return;
-    }
-
-    view = {
-      mode: "fit",
-      zoom: from.zoom * (to.zoom / from.zoom) ** eased,
-      centerX: from.centerX + (to.centerX - from.centerX) * eased,
-      centerY: from.centerY + (to.centerY - from.centerY) * eased
-    };
+    motion.animateTo(target, camera ? poseOf(camera) : null, performance.now());
   }
 
   /** Encuadra un área del diseño (zoom a la selección). */
@@ -342,7 +263,7 @@
     const bounds = areaBounds(live.track, area);
     if (!bounds || !camera) return;
 
-    zoomedForSelection = true;
+    motion.zoomedForSelection = true;
     animateTo(frameViewAbove(camera.width, camera.height, coveredBottom(), live.track, bounds));
   }
 
@@ -370,13 +291,13 @@
     void sheetInset;
     untrack(() => {
       if (!camera) return;
-      const current = animation?.target ?? view;
+      const current = motion.target;
       const covered = coveredBottom();
       const action = sheetFitAction({
         covered,
         wholeView: current.mode === "fit" && current.centerX === undefined,
         framedForSheet: sheetFrame !== null && current === sheetFrame,
-        focused: zoomedForSelection || selectedArea !== null || openIssue !== null || ghostTrack !== undefined,
+        focused: motion.zoomedForSelection || selectedArea !== null || openIssue !== null || ghostTrack !== undefined,
         dragging
       });
       if (action === "frame") {
@@ -393,7 +314,7 @@
   $effect(() => {
     void sheetInset;
     untrack(() => {
-      if (selectedArea && refocusesOnSheet({ zoomedForSelection, hasSelection: true, dragging })) focusArea(selectedArea);
+      if (selectedArea && refocusesOnSheet({ zoomedForSelection: motion.zoomedForSelection, hasSelection: true, dragging })) focusArea(selectedArea);
     });
   });
 
@@ -428,17 +349,17 @@
 
       // En pleno arrastre (p. ej. se abre un panel y el lienzo se angosta), la esquina superior izquierda
       // queda fija: la pista no se corre bajo el cursor.
-      if (resized && dragging && view.mode === "fit" && view.centerX !== undefined && view.centerY !== undefined) {
-        view = {
-          ...view,
-          centerX: view.centerX - (previous.width - current.width) / (2 * current.scale),
-          centerY: view.centerY + (previous.height - current.height) / (2 * current.scale)
+      if (resized && dragging && motion.view.mode === "fit" && motion.view.centerX !== undefined && motion.view.centerY !== undefined) {
+        motion.view = {
+          ...motion.view,
+          centerX: motion.view.centerX - (previous.width - current.width) / (2 * current.scale),
+          centerY: motion.view.centerY + (previous.height - current.height) / (2 * current.scale)
         };
         return;
       }
 
       // Con la vista conservada, si el lienzo cambia de tamaño y el trazado ya no entra, se encuadra.
-      if (!keptFromFit || dragging) return;
+      if (!motion.keptFromFit || dragging) return;
       if (needsReframe(fitBounds(live.track, liftPath(live.track)), current)) animateTo(FIT_VIEW);
     });
   });
@@ -453,7 +374,7 @@
    */
   function revealElement(x: number, y: number) {
     // Un reencuadre en curso (p. ej. al soltar una manija fuera de la vista) ya lo va a mostrar todo.
-    if (!camera || dragging || animation) return;
+    if (!camera || dragging || motion.moving) return;
 
     const covered = coveredBottom();
     const visible = camera.height - covered;
@@ -486,15 +407,15 @@
 
   /** Vuelve al encuadre completo si el zoom actual vino de una selección. */
   export function leaveFocus() {
-    if (!zoomedForSelection) return;
-    zoomedForSelection = false;
-    keptFromFit = false;
+    if (!motion.zoomedForSelection) return;
+    motion.zoomedForSelection = false;
+    motion.keptFromFit = false;
     animateTo(FIT_VIEW);
   }
 
   function fit() {
-    zoomedForSelection = false;
-    keptFromFit = false;
+    motion.zoomedForSelection = false;
+    motion.keptFromFit = false;
     animateTo(FIT_VIEW);
   }
 
@@ -505,7 +426,7 @@
 
   /** La vista de la cámara, para volver a ella (el recorrido guiado la guarda al empezar). */
   export function viewSnapshot(): ViewSnapshot {
-    return { view: animation?.target ?? view, zoomedForSelection };
+    return motion.snapshot();
   }
 
   /**
@@ -514,27 +435,24 @@
    */
   export async function restoreView(snapshot: ViewSnapshot) {
     await tick();
-    cancelAnimation();
-    keptFromFit = false;
-    zoomedForSelection = snapshot.zoomedForSelection;
-    view = snapshot.view;
+    motion.restore(snapshot);
   }
 
   /** Zoom anclado al píxel (px, py), calculado desde la vista pedida y no desde el último cuadro. */
   function zoomAt(factor: number, px: number, py: number) {
     if (!camera || dragging) return;
 
-    zoomedForSelection = false;
-    keptFromFit = false;
-    cancelAnimation();
+    motion.zoomedForSelection = false;
+    motion.keptFromFit = false;
+    motion.cancel();
 
-    if (view.mode === "follow") {
-      view = { mode: "follow", zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * factor)) };
+    if (motion.view.mode === "follow") {
+      motion.view = { mode: "follow", zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, motion.view.zoom * factor)) };
       return;
     }
 
-    const pose = zoomAround(poseFor(view), factor, px, py, viewportOf(camera));
-    view = pose.zoom <= MIN_VIEW_ZOOM + 1e-6 ? FIT_VIEW : clampToTrack({ mode: "fit", ...pose });
+    const pose = zoomAround(poseFor(motion.view), factor, px, py, camera);
+    motion.view = pose.zoom <= MIN_VIEW_ZOOM + 1e-6 ? FIT_VIEW : clampToTrack({ mode: "fit", ...pose });
   }
 
   function localPoint(event: PointerEvent | WheelEvent) {
@@ -572,16 +490,16 @@
     const point = localPoint(event);
     pointers.set(event.pointerId, point);
     canvas.setPointerCapture(event.pointerId);
-    cancelAnimation();
+    motion.cancel();
 
     if (pointers.size === 2) {
       // Dos dedos: zoom con pellizco en lugar de paneo.
       const span = pinchSpan();
       press = null;
       panning = false;
-      zoomedForSelection = false;
-      keptFromFit = false;
-      pinch = { pose: poseFor(view), distance: Math.max(1, span.distance), x: span.x, y: span.y };
+      motion.zoomedForSelection = false;
+      motion.keptFromFit = false;
+      pinch = { pose: poseFor(motion.view), distance: Math.max(1, span.distance), x: span.x, y: span.y };
       return;
     }
 
@@ -603,8 +521,8 @@
 
     if (pinch && pointers.size === 2 && camera) {
       const span = pinchSpan();
-      const pose = pinchPose(pinch, span.distance, span.x, span.y, viewportOf(camera));
-      view = clampToTrack({ mode: "fit", ...pose });
+      const pose = pinchPose(pinch, span.distance, span.x, span.y, camera);
+      motion.view = clampToTrack({ mode: "fit", ...pose });
       return;
     }
 
@@ -624,9 +542,9 @@
 
     press.moved = true;
     panning = true;
-    zoomedForSelection = false;
-    keptFromFit = false;
-    view = clampToTrack({
+    motion.zoomedForSelection = false;
+    motion.keptFromFit = false;
+    motion.view = clampToTrack({
       mode: "fit",
       zoom: Math.min(MAX_VIEW_ZOOM, Math.max(MIN_VIEW_ZOOM, press.scale / press.fitScale)),
       centerX: press.centerX - dx / press.scale,
@@ -681,13 +599,13 @@
 
     if (active) {
       // Si la cámara venía animándose, al soltar se vuelve a su destino y no a la pose intermedia.
-      viewBeforeDrag = animation ? animation.target : view;
-      keptBeforeDrag = keptFromFit;
-      keptFromFit = false;
-      cancelAnimation();
+      viewBeforeDrag = motion.target;
+      keptBeforeDrag = motion.keptFromFit;
+      motion.keptFromFit = false;
+      motion.cancel();
       session.beginGesture();
       const pose = poseOf(camera);
-      view = { mode: "fit", zoom: pose.zoom, centerX: pose.centerX, centerY: pose.centerY, scale: camera.scale };
+      motion.view = { mode: "fit", zoom: pose.zoom, centerX: pose.centerX, centerY: pose.centerY, scale: camera.scale };
       dragging = true;
       return;
     }
@@ -698,8 +616,8 @@
 
     // Un clic en una manija no movió nada: la vista queda como antes de apretar.
     if (!moved) {
-      view = before;
-      keptFromFit = keptBeforeDrag;
+      motion.view = before;
+      motion.keptFromFit = keptBeforeDrag;
       return;
     }
 
@@ -725,8 +643,8 @@
     };
     // Con un trazado más chico, la escala actual queda por debajo del encuadre completo (zoom < 1):
     // se conserva exacta, como durante el arrastre, hasta que se use el zoom o «Encuadrar».
-    view = clampToTrack(zoom < MIN_VIEW_ZOOM ? { ...kept, scale: camera.scale } : kept);
-    keptFromFit = before.centerX === undefined;
+    motion.view = clampToTrack(zoom < MIN_VIEW_ZOOM ? { ...kept, scale: camera.scale } : kept);
+    motion.keptFromFit = before.centerX === undefined;
   }
 
   /** Doble clic: sobre la vía agrega un punto; fuera de la vía encuadra. */
@@ -752,9 +670,9 @@
   }
 
   function toggleFollow() {
-    zoomedForSelection = false;
-    keptFromFit = false;
-    view = view.mode === "follow" ? FIT_VIEW : { mode: "follow", zoom: FOLLOW_ZOOM };
+    motion.zoomedForSelection = false;
+    motion.keptFromFit = false;
+    motion.view = motion.view.mode === "follow" ? FIT_VIEW : { mode: "follow", zoom: FOLLOW_ZOOM };
   }
 
   function zoomButton(factor: number) {
@@ -826,24 +744,22 @@
     </div>
   {/if}
 
-  <div class="overlay top-right">
-    <ViewMenu {layers} onChange={changeLayers} config={live.config} track={live.track} current={auditCurrent} held={viewHeld} />
-  </div>
-
-  <div class="overlay bottom-left" data-tour="playback" style:translate={sheetCover ? `0 ${-sheetCover}px` : undefined}>
-    <PlaybackPill {playback} auditStatus={session.audit.status} />
-  </div>
-
-  <div class="overlay bottom-right" style:translate={sheetCover ? `0 ${-sheetCover}px` : undefined}>
-    <ZoomControls
-      following={view.mode === "follow"}
-      onZoomIn={() => zoomButton(BUTTON_ZOOM_STEP)}
-      onZoomOut={() => zoomButton(1 / BUTTON_ZOOM_STEP)}
-      onFit={fit}
-      onFollow={toggleFollow}
-    />
-    <HelpMenu {...help} />
-  </div>
+  <StageControls
+    {layers}
+    onChangeLayers={changeLayers}
+    config={live.config}
+    track={live.track}
+    current={auditCurrent}
+    {viewHeld}
+    {playback}
+    auditStatus={session.audit.status}
+    {sheetCover}
+    following={motion.view.mode === "follow"}
+    onZoom={zoomButton}
+    onFit={fit}
+    onFollow={toggleFollow}
+    {help}
+  />
 </div>
 
 <style>
@@ -876,40 +792,5 @@
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-  }
-
-  .overlay {
-    position: absolute;
-    display: flex;
-    gap: 8px;
-    pointer-events: none;
-  }
-
-  .overlay > :global(*) {
-    pointer-events: auto;
-  }
-
-  .top-right {
-    top: 12px;
-    right: 12px;
-  }
-
-  .bottom-left {
-    left: 12px;
-    bottom: 12px;
-  }
-
-  .bottom-right {
-    right: 12px;
-    bottom: 12px;
-    gap: var(--space-2);
-  }
-
-  /* En el teléfono, la barra de reproducción sube sobre la hoja. */
-  @media (max-width: 700px) {
-    .bottom-left {
-      right: 12px;
-      bottom: 60px;
-    }
   }
 </style>

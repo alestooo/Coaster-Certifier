@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { resizeByKey, clampSize, RESIZE_STEP_PX, RESIZE_SHIFT_FACTOR } from "../src/lib/ui/resize.ts";
+import { resizeByKey, clampSize, RESIZE_STEP_PX, RESIZE_SHIFT_FACTOR, dragSize } from "../src/lib/ui/resize.ts";
 
 const limits = { min: 200, max: 585 };
 
@@ -19,5 +19,22 @@ describe("Cambiar un alto con el teclado", () => {
 
   test("recortar a los límites", () => {
     expect([100, 300, 900].map(value => clampSize(value, limits))).toEqual([200, 300, 585]);
+  });
+});
+
+describe("Arrastre del borde (revisión final: el alto no queda viejo)", () => {
+  const limits = { min: 100, max: 600 };
+
+  test("antes de moverse, quedar en el punto de partida no cambia nada", () => {
+    expect(dragSize({ startY: 400, startValue: 300, moved: false }, 400, limits)).toBeNull();
+  });
+
+  test("después de moverse, volver al punto de partida devuelve el alto del principio", () => {
+    expect(dragSize({ startY: 400, startValue: 300, moved: true }, 400, limits)).toBe(300);
+  });
+
+  test("subir el puntero agranda el panel, dentro de los límites", () => {
+    expect(dragSize({ startY: 400, startValue: 300, moved: false }, 350, limits)).toBe(350);
+    expect(dragSize({ startY: 400, startValue: 300, moved: true }, -1000, limits)).toBe(600);
   });
 });

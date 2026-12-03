@@ -100,3 +100,12 @@ describe("Un solo indicador de carga (retoques: el indicador quieto)", () => {
     expect(others.filter(file => /@keyframes\s+spin\b/.test(file.text)).map(file => file.path)).toEqual([]);
   });
 });
+
+describe("Texto solo para lectores de pantalla (revisión final)", () => {
+  test("ningún componente define .visually-hidden: es una clase global de shared.css", () => {
+    const shared = readFileSync(resolve(ROOT, "src/styles/shared.css"), "utf8");
+
+    expect(shared).toMatch(/\.visually-hidden\s*\{/);
+    expect(COMPONENTS.filter(file => /\.visually-hidden\s*\{/.test(file.text)).map(file => file.path)).toEqual([]);
+  });
+});

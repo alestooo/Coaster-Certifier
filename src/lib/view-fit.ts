@@ -25,6 +25,19 @@ export interface ViewSnapshot {
   view: CameraView;
   /** El encuadre vino de enfocar una selección: al deseleccionar se vuelve al ajuste. */
   zoomedForSelection: boolean;
+  /** La vista se conservó al soltar una manija desde el encuadre completo: si el trazado deja de entrar, se encuadra. */
+  keptFromFit: boolean;
+}
+
+/** Un centro pedido fuera del trazado vuelve a su borde más cercano (el encuadre completo y el seguimiento no tienen centro). */
+export function clampCenter(view: CameraView, bounds: WorldBounds): CameraView {
+  if (view.mode !== "fit" || view.centerX === undefined || view.centerY === undefined) return view;
+
+  return {
+    ...view,
+    centerX: Math.min(bounds.maxX, Math.max(bounds.minX, view.centerX)),
+    centerY: Math.min(bounds.maxY, Math.max(bounds.minY, view.centerY))
+  };
 }
 
 /**

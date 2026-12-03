@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { needsReframe, previewBounds, refocusesOnSheet, sheetFitAction } from "../src/lib/view-fit.ts";
+import { needsReframe, previewBounds, refocusesOnSheet, sheetFitAction, clampCenter } from "../src/lib/view-fit.ts";
 import { areaBounds } from "../src/lib/track-hit.ts";
 import { buildTrack, resolveConfig } from "../src/physics/index.js";
 import { fitBounds } from "../src/ui/renderer/camera.js";
@@ -100,5 +100,23 @@ describe("Sin selección, la vista completa se encuadra por encima de la hoja (p
   test("una selección o un problema enfocados, o un arrastre en curso, mandan ellos", () => {
     expect(sheetFitAction({ ...base, focused: true })).toBe(null);
     expect(sheetFitAction({ ...base, dragging: true })).toBe(null);
+  });
+});
+
+describe("El centro de la vista no se va del trazado", () => {
+  const bounds = { minX: 0, maxX: 100, minY: -5, maxY: 40 };
+
+  test("un centro fuera del trazado vuelve al borde más cercano", () => {
+    expect(clampCenter({ mode: "fit", zoom: 2, centerX: 130, centerY: -20 }, bounds)).toEqual({ mode: "fit", zoom: 2, centerX: 100, centerY: -5 });
+  });
+
+  test("un centro dentro, el encuadre completo y el seguimiento quedan como están", () => {
+    const inside = { mode: "fit", zoom: 2, centerX: 50, centerY: 10 };
+    const whole = { mode: "fit", zoom: 1 };
+    const follow = { mode: "follow", zoom: 1.6 };
+
+    expect(clampCenter(inside, bounds)).toEqual(inside);
+    expect(clampCenter(whole, bounds)).toBe(whole);
+    expect(clampCenter(follow, bounds)).toBe(follow);
   });
 });

@@ -29,3 +29,11 @@ export class SceneRequests {
     this.#current += 1;
   }
 }
+
+/**
+ * Lo que dice la tarjeta si la escena de un paso no se pudo armar: lo que
+ * explica puede no estar a la vista, pero el recorrido sigue.
+ */
+export function sceneFailureNote(title: string): string {
+  return `No se pudo mostrar «${title}» en la pantalla. Podés seguir con «Siguiente» o volver a abrir el recorrido desde la Ayuda.`;
+}
