@@ -4,7 +4,7 @@
  * entra en la parte visible de la vista actual.
  */
 import { areaBounds, type WorldBounds } from "./track-hit";
-import { fitBounds } from "../ui/renderer/camera.js";
+import { fitBounds, type CameraView } from "../ui/renderer/camera.js";
 import { liftPath } from "../ui/renderer/lift.js";
 import type { AreaId } from "./audit";
 import type { Track } from "./types";
@@ -19,6 +19,13 @@ interface Projection {
 
 /** Margen (px) que el trazado debe guardar con los bordes para no pedir un encuadre nuevo. */
 export const REFRAME_MARGIN_PX = 8;
+
+/** Una vista de la cámara del lienzo, para volver a ella (el recorrido guiado la guarda al empezar). */
+export interface ViewSnapshot {
+  view: CameraView;
+  /** El encuadre vino de enfocar una selección: al deseleccionar se vuelve al ajuste. */
+  zoomedForSelection: boolean;
+}
 
 /**
  * Verdadero si `bounds` (m) se sale de la vista, o queda a menos de `margin`

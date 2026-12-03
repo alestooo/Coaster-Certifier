@@ -1,6 +1,6 @@
 <script lang="ts">
   import { stoppedByViolation } from "../../lib/run-status";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import HandleLayer from "./HandleLayer.svelte";
   import PlaybackPill from "./PlaybackPill.svelte";
   import ZoomControls from "./ZoomControls.svelte";
@@ -23,7 +23,7 @@
   import { handlesFor } from "../../lib/handles";
   import { nearestTrackPoint, areaAtDistance, areaBounds, elementAtDistance } from "../../lib/track-hit";
   import { focusRanges, elementRanges } from "../../lib/track-focus";
-  import { needsReframe, previewBounds, REFRAME_MARGIN_PX } from "../../lib/view-fit";
+  import { needsReframe, previewBounds, REFRAME_MARGIN_PX, type ViewSnapshot } from "../../lib/view-fit";
   import { geometryAt, buildTrack, createInitialState } from "../../physics/index.js";
   import { loadProfile, ribbonRuns } from "../../lib/load-profile";
   import type { AuditResult } from "../../lib/live-audit.svelte";
@@ -53,6 +53,8 @@
     onSelectElement: (index: number | null) => void;
     /** Opciones del botón (?): la ayuda vive en el lienzo, en todos los anchos. */
     help: { onGuide: () => void; onTour: () => void; onShortcuts: () => void; onCredits: () => void };
+    /** El recorrido guiado muestra la Vista abierta. */
+    viewHeld?: boolean;
   }
 
   let {
@@ -69,7 +71,8 @@
     selectedElement,
     sheetInset = 0,
     onSelectElement,
-    help
+    help,
+    viewHeld = false
   }: Props = $props();
 
 
@@ -460,6 +463,28 @@
     animateTo(FIT_VIEW);
   }
 
+  /** Encuadre completo (el recorrido guiado empieza así). */
+  export function fitView() {
+    fit();
+  }
+
+  /** La vista de la cámara, para volver a ella (el recorrido guiado la guarda al empezar). */
+  export function viewSnapshot(): ViewSnapshot {
+    return { view: animation?.target ?? view, zoomedForSelection };
+  }
+
+  /**
+   * Vuelve a una vista guardada, sin animación. Espera a que se apliquen los
+   * cambios pendientes (una selección restaurada se enfoca sola) y los pisa.
+   */
+  export async function restoreView(snapshot: ViewSnapshot) {
+    await tick();
+    cancelAnimation();
+    keptFromFit = false;
+    zoomedForSelection = snapshot.zoomedForSelection;
+    view = snapshot.view;
+  }
+
   /** Zoom anclado al píxel (px, py), calculado desde la vista pedida y no desde el último cuadro. */
   function zoomAt(factor: number, px: number, py: number) {
     if (!camera || dragging) return;
@@ -696,7 +721,7 @@
   }
 </script>
 
-<div class="stage" data-tour="track">
+<div class="stage" data-tour="track" data-ghost={ghost ? "true" : undefined}>
   <canvas
     bind:this={canvas}
     class:pointer={hoverTrack && !panning}
@@ -767,7 +792,7 @@
   </div>
 
   <div class="overlay top-right">
-    <ViewMenu {layers} onChange={changeLayers} config={live.config} track={live.track} current={auditCurrent} />
+    <ViewMenu {layers} onChange={changeLayers} config={live.config} track={live.track} current={auditCurrent} held={viewHeld} />
   </div>
 
   <div class="overlay bottom-left" data-tour="playback">

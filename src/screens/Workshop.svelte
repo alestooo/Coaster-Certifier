@@ -12,7 +12,8 @@
   import EstimatePanel from "../components/workshop/EstimatePanel.svelte";
   import OptimizePanel from "../components/workshop/OptimizePanel.svelte";
   import Tour from "../components/workshop/Tour.svelte";
-  import { tourSeen, markTourSeen } from "../lib/tour";
+  import { tourSeen, type WorkshopScene } from "../lib/tour";
+  import { GuidedTour } from "../lib/guided-tour.svelte";
   import { SEATS_PER_CART } from "../game/passengers";
   import RulesPanel from "../components/workshop/RulesPanel.svelte";
   import TelemetryDrawer from "../components/workshop/TelemetryDrawer.svelte";
@@ -75,23 +76,48 @@
   let issueOrigin: { revision: Revision; result: AuditResult } | null = null;
   let issueSide = $state<SidePanel>();
   let ghost = $state.raw<SimulationConfig | null>(null);
-  /** Recorrido guiado: se ofrece una vez, cuando llega el primer dictamen; después, desde la Guía. */
-  let touring = $state(false);
+  /** La Vista abierta y fija mientras el recorrido guiado la explica. */
+  let viewHeld = $state(false);
+
+  /** Deja el taller en `scene`: un solo panel o una selección, las gráficas y la Vista. */
+  function arrange(scene: WorkshopScene) {
+    if (scene.selectedElement !== null) selectElement(scene.selectedElement);
+    else if (scene.selectedArea !== null) select(scene.selectedArea);
+    else if (scene.panel === null || scene.panel === "selection") {
+      if (panel !== null) closePanel();
+    } else if (panel !== scene.panel) openPanel(scene.panel);
+    telemetryOpen = scene.chartsOpen;
+    viewHeld = scene.viewHeld;
+  }
+
+  /** Recorrido guiado: se ofrece una vez, cuando llega el primer dictamen; después, desde la Ayuda. */
+  const tour = new GuidedTour({
+    current: () => ({ panel, selectedArea, selectedElement, chartsOpen: telemetryOpen, time: playback.time }),
+    hasIssue: () => openIssue !== null,
+    closeIssue: () => void closeIssue(false),
+    arrange,
+    track: () => session.config.track,
+    pause: () => playback.pause(),
+    toStart: () => playback.toStart(),
+    seek: time => playback.seek(time),
+    viewSnapshot: () => stage.viewSnapshot(),
+    fitView: () => stage.fitView(),
+    restoreView: view => void stage.restoreView(view),
+    // Dos cuadros: el panel que entra ya está ubicado cuando el recorrido mide.
+    settle: () => tick().then(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  });
   let tourOffered = false;
   $effect(() => {
     if (tourOffered || !result) return;
     tourOffered = true;
-    if (!tourSeen()) untrack(startTour);
+    if (!tourSeen()) untrack(() => tour.start());
   });
 
-  function startTour() {
-    if (panel !== null) closePanel();
-    touring = true;
-  }
-
-  function closeTour() {
-    markTourSeen();
-    touring = false;
+  /** Al cerrar, el foco va al (?), que lo vuelve a abrir. */
+  async function closeTour() {
+    tour.close();
+    await tick();
+    document.querySelector<HTMLElement>('[data-tour="help"]')?.focus();
   }
 
   /** Resultado del optimizador que se previsualiza (solo con su panel abierto). */
@@ -513,7 +539,8 @@
       {selectedElement}
       sheetInset={sheetHeight}
       onSelectElement={selectElement}
-      help={{ onGuide: () => void openGuide(), onTour: startTour, onShortcuts: () => shortcuts.open(), onCredits }}
+      help={{ onGuide: () => void openGuide(), onTour: () => tour.start(), onShortcuts: () => shortcuts.open(), onCredits }}
+      {viewHeld}
     />
     <WorkshopNotices
       bind:this={notices}
@@ -671,8 +698,8 @@
 </main>
 
 <!-- La guía y el informe viajan aparte (ver lib/workshop-parts). -->
-{#if touring}
-  <Tour onClose={closeTour} onStep={() => Promise.resolve()} />
+{#if tour.touring}
+  <Tour onClose={() => void closeTour()} onStep={step => tour.show(step)} />
 {/if}
 
 {#if guideModule.promise}

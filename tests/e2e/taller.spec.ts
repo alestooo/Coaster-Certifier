@@ -2075,6 +2075,181 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
   });
 
+  test("el recorrido arma la escena de cada paso", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await openHelp(page, "Recorrido guiado");
+    const side = page.locator('[data-tour="side-panel"]');
+    const tourStep = (title: string) => page.locator(".tour").getByRole("dialog", { name: title });
+    const next = () => page.keyboard.press("ArrowRight");
+
+    await expect(tourStep("La pista")).toBeVisible();
+    await expect(side).toHaveCount(0);
+
+    await next();
+    await expect(tourStep("Editar")).toBeVisible();
+    await expect(page.locator('[data-tour="element-menu"]')).toBeVisible();
+    await expect(side).toBeVisible();
+
+    await next();
+    await expect(tourStep("Reproducir")).toBeVisible();
+    await expect(side).toHaveCount(0);
+    await expect(page.locator('[data-tour="element-menu"]')).toHaveCount(0);
+
+    await next();
+    await expect(tourStep("Vista")).toBeVisible();
+    await expect(page.locator('[data-tour="view"]')).toBeVisible();
+
+    await next();
+    await expect(tourStep("Gráficas")).toBeVisible();
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator('[data-tour="view"]')).toBeHidden();
+
+    for (const [title, panel] of [
+      ["Dictamen y correcciones", "Dictamen"],
+      ["Optimizar", "Optimizar"],
+      ["Estimación", "Estimación"],
+      ["Pasajeros y carros", "Tren y pasajeros"]
+    ]) {
+      await next();
+      await expect(tourStep(title)).toBeVisible();
+      await expect(page.getByRole("complementary", { name: panel })).toBeVisible();
+    }
+
+    await next();
+    await expect(tourStep("Ayuda")).toBeVisible();
+    await expect(side).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const help = await page.getByRole("button", { name: "Ayuda", exact: true }).boundingBox();
+        const ring = await page.locator(".tour .ring").first().boundingBox();
+        return !!help && !!ring && ring.x <= help.x && ring.y <= help.y && ring.x + ring.width >= help.x + help.width && ring.y + ring.height >= help.y + help.height;
+      })
+      .toBe(true);
+  });
+
+  test("con un problema abierto, el recorrido empieza con la escena limpia", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText(/Rechazado: fuerza g demasiado alta/);
+    await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await card.hover();
+    await expect(page.locator(".stage")).toHaveAttribute("data-ghost", "true");
+
+    await openHelp(page, "Recorrido guiado");
+    await expect(page.locator(".tour").getByRole("dialog", { name: "La pista" })).toBeVisible();
+    await expect(issuePanel(page)).toHaveCount(0);
+    await expect(page.locator(".stage")).not.toHaveAttribute("data-ghost", "true");
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".tour")).toHaveCount(0);
+    await expect(issuePanel(page)).toHaveCount(0);
+    await expect(page.locator(".stage")).not.toHaveAttribute("data-ghost", "true");
+  });
+
+  test("ir y volver entre pasos rearma cada escena", async ({ page }) => {
+    await openWorkshop(page);
+    if ((await chartsToggle(page).getAttribute("aria-expanded")) === "true") await chartsToggle(page).click();
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "false");
+    const view = page.locator('[data-tour="view"]');
+
+    await openHelp(page, "Recorrido guiado");
+    for (let press = 0; press < 3; press++) await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".tour").getByRole("dialog", { name: "Vista" })).toBeVisible();
+    await expect(view).toBeVisible();
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "false");
+
+    await page.keyboard.press("ArrowRight");
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(view).toBeHidden();
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(view).toBeVisible();
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('[data-tour="side-panel"]')).toHaveCount(0);
+  });
+
+  test("en el paso Vista, la Vista queda abierta aunque se haga clic en la tarjeta", async ({ page }) => {
+    await openWorkshop(page);
+    await openHelp(page, "Recorrido guiado");
+    for (let press = 0; press < 3; press++) await page.keyboard.press("ArrowRight");
+    const tourCard = page.locator(".tour").getByRole("dialog", { name: "Vista" });
+    await expect(tourCard).toBeVisible();
+    const view = page.locator('[data-tour="view"]');
+    await expect(view).toBeVisible();
+
+    await tourCard.locator("#tour-text").click();
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(200);
+    await expect(view).toBeVisible();
+    await expect(tourCard).toBeVisible();
+  });
+
+  test("al cerrar, el taller vuelve a como estaba", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /Reglas/ }).click();
+    const rules = page.getByRole("complementary", { name: "Reglas y precisión" });
+    await expect(rules).toBeVisible();
+    if ((await chartsToggle(page).getAttribute("aria-expanded")) === "true") await chartsToggle(page).click();
+    const timeline = page.getByRole("slider", { name: "Línea de tiempo del recorrido" });
+    await timeline.focus();
+    await page.keyboard.press("PageUp");
+    await page.keyboard.press("PageUp");
+    for (let press = 0; press < 1; press++) await page.keyboard.press("ArrowRight");
+    const time = page.locator(".pill .time");
+    await expect(time).toHaveText(/^t = 11,0 \//);
+    await page.getByRole("button", { name: "Acercar" }).click();
+    await page.waitForTimeout(500);
+    const a = page.getByRole("slider", { name: /Cima de la subida A/ });
+    const before = await a.boundingBox();
+
+    await openHelp(page, "Recorrido guiado");
+    for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".tour").getByRole("dialog", { name: "Dictamen y correcciones" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".tour")).toHaveCount(0);
+
+    await expect(rules).toBeVisible();
+    await expect(chartsToggle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(time).toHaveText(/^t = 11,0 \//);
+    await expect(page.getByRole("button", { name: "Ayuda", exact: true })).toBeFocused();
+    await expect
+      .poll(async () => {
+        const after = await a.boundingBox();
+        return !!before && !!after && Math.abs(after.x - before.x) <= 1 && Math.abs(after.y - before.y) <= 1;
+      })
+      .toBe(true);
+  });
+
+  test("en el teléfono, cada paso con panel deja la tarjeta dentro de la pantalla y sin tapar la hoja", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await openHelp(page, "Recorrido guiado");
+    for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowRight");
+
+    for (const title of ["Dictamen y correcciones", "Optimizar", "Estimación", "Pasajeros y carros"]) {
+      const tourCard = page.locator(".tour").getByRole("dialog", { name: title });
+      await expect(tourCard).toBeVisible();
+      await page.waitForTimeout(700);
+      const { card, sheet } = await page.evaluate(() => {
+        const box = (selector: string) => {
+          const rect = document.querySelector(selector)?.getBoundingClientRect();
+          return rect ? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom } : null;
+        };
+        return { card: box(".tour .card"), sheet: box('[data-tour="side-panel"]') };
+      });
+      expect(card && sheet, title).toBeTruthy();
+      if (!card || !sheet) return;
+      expect(card.left, title).toBeGreaterThanOrEqual(0);
+      expect(card.top, title).toBeGreaterThanOrEqual(0);
+      expect(card.right, title).toBeLessThanOrEqual(390);
+      expect(card.bottom, title).toBeLessThanOrEqual(sheet.top);
+      if (title !== "Pasajeros y carros") await page.keyboard.press("ArrowRight");
+    }
+  });
+
   test("el (?) es redondo, del alto del zoom y separado de él", async ({ page }) => {
     await openWorkshop(page);
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { placePopover, type PopoverAlign, type PopoverSide } from "../../lib/ui/popover-place";
 
   /**
@@ -30,6 +30,13 @@
     activeDescendant?: string;
     onToggle?: (open: boolean) => void;
     onkeydown?: (event: KeyboardEvent) => void;
+    /**
+     * Abierto y fijo (el recorrido guiado lo muestra): no se cierra al tocar
+     * afuera ni cuando el foco se va. Al soltarlo, se cierra.
+     */
+    pinned?: boolean;
+    /** Destino del recorrido guiado (`data-tour` del panel). */
+    tour?: string;
     children: Snippet;
   }
 
@@ -46,6 +53,8 @@
     activeDescendant,
     onToggle,
     onkeydown,
+    pinned = false,
+    tour,
     children
   }: Props = $props();
 
@@ -96,8 +105,14 @@
     }
   }
 
-  /** El foco se fue a otra parte de la página (no al disparador): se cierra. Si la ventana pierde el foco, no. */
+  // Fijo: se abre (cambiar `popover` de auto a manual cierra uno abierto, así que va después del cambio).
+  $effect(() => {
+    if (pinned) untrack(show);
+  });
+
+  /** El foco se fue a otra parte de la página (no al disparador): se cierra. Si la ventana pierde el foco, no. Fijo, no. */
   function focusLeft(event: FocusEvent) {
+    if (pinned) return;
     const next = event.relatedTarget;
     if (!(next instanceof Node) || element.contains(next) || anchor?.contains(next)) return;
     hide();
@@ -124,8 +139,9 @@
 <div
   bind:this={element}
   {id}
-  popover="auto"
+  popover={pinned ? "manual" : "auto"}
   class="popover-panel {className}"
+  data-tour={tour}
   class:ready
   {role}
   aria-label={label}

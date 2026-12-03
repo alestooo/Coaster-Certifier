@@ -104,7 +104,7 @@
     if (index > 0) index -= 1;
   }
 
-  /** Los atajos del recorrido; ninguno llega a la aplicación (Ctrl+Z, Esc del panel…). */
+  /** Los atajos del recorrido, con el foco donde esté; ninguno llega a la aplicación (Ctrl+Z, Esc del panel…). */
   function key(event: KeyboardEvent) {
     event.stopPropagation();
     if (event.key === "Escape") {
@@ -127,10 +127,10 @@
   }
 </script>
 
-<svelte:window onresize={measure} />
+<!-- Las teclas se atienden en la ventana, antes que nadie: mientras se arma una escena el foco puede estar en otro lado. -->
+<svelte:window onresize={measure} onkeydowncapture={key} />
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="tour" onkeydown={key}>
+<div class="tour">
   <div class="shield" aria-hidden="true"></div>
   <svg class="mask" width={viewport.width} height={viewport.height} aria-hidden="true">
     <defs>

@@ -36,7 +36,7 @@
   onDestroy(() => onSheet?.(0));
 </script>
 
-<aside class="side" aria-label={label ?? title} bind:this={element} bind:offsetHeight={height}>
+<aside class="side" aria-label={label ?? title} data-tour="side-panel" bind:this={element} bind:offsetHeight={height}>
   <header>
     <div class="heading">
       {#if back}

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { TOUR_STEPS, TOUR_STORAGE_KEY, tourSeen, markTourSeen, cardPlacement, placeCard, unionRect, CARD_GAP_PX, VIEWPORT_MARGIN_PX } from "../src/lib/tour.ts";
+import { TOUR_STEPS, TOUR_STORAGE_KEY, tourSeen, markTourSeen, cardPlacement, placeCard, unionRect, firstEditableIndex, sceneState, CARD_GAP_PX, VIEWPORT_MARGIN_PX } from "../src/lib/tour.ts";
 
 /** Almacenamiento en memoria con la forma de localStorage. */
 function memory() {
@@ -116,5 +116,29 @@ describe("Recorrido guiado", () => {
 
     expect(placeCard([track], card, viewport)).toEqual(cardPlacement(track, card, viewport));
     expect(placeCard([], card, viewport)).toEqual(cardPlacement(null, card, viewport));
+  });
+
+  test("el paso «Editar» elige el primer punto; sin puntos, la primera colina o el final", () => {
+    const start = { type: "start" };
+    const point = { type: "point", x: 40, y: 0 };
+    const hill = { type: "hill", x: 60, height: 10, crestRadius: 20 };
+    const end = { type: "end", x: 120 };
+
+    expect(firstEditableIndex([start, hill, point, end])).toBe(2);
+    expect(firstEditableIndex([start, hill, end])).toBe(1);
+    expect(firstEditableIndex([start, end])).toBe(1);
+    expect(firstEditableIndex([start])).toBeNull();
+  });
+
+  test("cada escena fija todo lo que controla; lo que no nombra queda como estaba antes del recorrido", () => {
+    const track = [{ type: "start" }, { type: "point", x: 40, y: 0 }, { type: "end", x: 120 }];
+    const clean = { panel: null, selectedArea: null, selectedElement: null, viewHeld: false };
+
+    expect(sceneState({}, { chartsOpen: false }, track)).toEqual({ ...clean, chartsOpen: false });
+    expect(sceneState({ charts: true }, { chartsOpen: false }, track)).toEqual({ ...clean, chartsOpen: true });
+    expect(sceneState({ view: true }, { chartsOpen: true }, track)).toEqual({ ...clean, viewHeld: true, chartsOpen: true });
+    expect(sceneState({ panel: "verdict" }, { chartsOpen: false }, track)).toEqual({ ...clean, panel: "verdict", chartsOpen: false });
+    expect(sceneState({ selectPoint: true }, { chartsOpen: false }, track)).toEqual({ ...clean, panel: "selection", selectedElement: 1, chartsOpen: false });
+    expect(sceneState({ selectPoint: true }, { chartsOpen: false }, [{ type: "start" }])).toEqual({ ...clean, chartsOpen: false });
   });
 });

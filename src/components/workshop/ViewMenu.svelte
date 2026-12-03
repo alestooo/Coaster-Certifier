@@ -22,9 +22,11 @@
     track: Track;
     /** Hay un dictamen vigente del diseño que se ve (si no, la leyenda de la franja va tenue). */
     current: boolean;
+    /** El recorrido guiado lo muestra: abierto y fijo hasta que lo suelte. */
+    held?: boolean;
   }
 
-  let { layers, onChange, config, track, current }: Props = $props();
+  let { layers, onChange, config, track, current, held = false }: Props = $props();
 
   const uid = $props.id();
   const panelId = `${uid}-vista`;
@@ -46,7 +48,7 @@
   <span class="text">Vista</span>
 </button>
 
-<Popover id={panelId} label="Vista" anchor={trigger} side="below" align="end" class="view-panel" onToggle={toggled}>
+<Popover id={panelId} label="Vista" anchor={trigger} side="below" align="end" class="view-panel" onToggle={toggled} pinned={held} tour="view">
   <h2>Sobre la pista</h2>
   {#each VIEW_LAYER_ROWS as row (row.key)}
     {#if row.key === "ribbon"}

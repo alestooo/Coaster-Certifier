@@ -5,6 +5,9 @@
  */
 
 import { browserStorage, type KeyValueStorage } from "./browser-storage";
+import type { AreaId } from "./audit";
+import type { ViewSnapshot } from "./view-fit";
+import type { PanelMode } from "../components/workshop/panel";
 
 /** Paneles laterales que un paso puede abrir. */
 export type TourPanel = "verdict" | "optimize" | "estimate" | "passengers";
@@ -42,7 +45,7 @@ export const TOUR_STEPS: readonly TourStep[] = Object.freeze([
     "editar",
     ["element-menu", "side-panel"],
     "Editar",
-    "Tocá un punto: al lado aparece su menú (agregar un punto, una colina, un lanzador o frenos, poner un loop, borrar) y en el panel, sus valores. Doble clic en la vía agrega un punto.",
+    "Tocá un punto para editarlo: su menú agrega a su lado un punto, una colina, un lanzador o frenos, pone un loop o lo borra, y el panel muestra sus valores. Doble clic en la vía agrega un punto.",
     { selectPoint: true }
   ),
   step("reproducir", ["playback"], "Reproducir", "Reproducí el recorrido desde cualquier instante y a la velocidad que quieras. El espacio pausa y sigue."),
@@ -205,4 +208,44 @@ export function placeCard(targets: readonly Rect[], card: Size, viewport: Size):
     if (at && free(at)) return at;
   }
   return cardPlacement(union, card, viewport);
+}
+
+/** El elemento que elige el paso «Editar»: el primer punto; sin puntos, el primero que no sea el inicio (una colina o el final). */
+export function firstEditableIndex(track: readonly { type: string }[]): number | null {
+  const point = track.findIndex(element => element.type === "point");
+  if (point >= 0) return point;
+  const other = track.findIndex(element => element.type !== "start");
+  return other >= 0 ? other : null;
+}
+
+/** Lo que el recorrido maneja del taller: el panel, la parte o el punto elegidos, las gráficas y la Vista. */
+export interface WorkshopScene {
+  panel: PanelMode | null;
+  selectedArea: AreaId | null;
+  selectedElement: number | null;
+  chartsOpen: boolean;
+  /** La Vista abierta y fija. */
+  viewHeld: boolean;
+}
+
+/** El taller antes del recorrido, para dejarlo igual al cerrar (un problema abierto no se guarda: se cierra). */
+export interface TourSnapshot extends Omit<WorkshopScene, "viewHeld"> {
+  time: number;
+  view: ViewSnapshot;
+}
+
+/**
+ * El estado del taller para la escena de un paso. Lo que la escena no nombra
+ * queda como en la escena limpia (sin panel ni selección, la Vista cerrada) y
+ * las gráficas, como estaban antes del recorrido.
+ */
+export function sceneState(scene: TourScene, before: Pick<TourSnapshot, "chartsOpen">, track: readonly { type: string }[]): WorkshopScene {
+  const chosen = scene.selectPoint ? firstEditableIndex(track) : null;
+  return {
+    panel: chosen !== null ? "selection" : (scene.panel ?? null),
+    selectedArea: null,
+    selectedElement: chosen,
+    chartsOpen: scene.charts ? true : before.chartsOpen,
+    viewHeld: scene.view === true
+  };
 }

@@ -408,7 +408,7 @@
 
   {#if toolbarShown && toolbarAt && selected !== null}
     <!-- En el escritorio, el menú flotante al costado; en el teléfono, las mismas acciones van en la hoja. -->
-    <div class="toolbar" style:translate={`${toolbarAt.x}px ${toolbarAt.y}px`} bind:offsetWidth={toolbarWidth} bind:offsetHeight={toolbarHeight}>
+    <div class="toolbar" data-tour="element-menu" style:translate={`${toolbarAt.x}px ${toolbarAt.y}px`} bind:offsetWidth={toolbarWidth} bind:offsetHeight={toolbarHeight}>
       <ElementActions {config} index={selected} {onTrack} {onSelect} />
       {#if reason}<em role="status">{reason}</em>{/if}
     </div>
