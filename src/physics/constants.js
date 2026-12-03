@@ -30,6 +30,20 @@ export const REST_SPEED_EPSILON = 1e-10;
 /** Aceleración por debajo de la cual el tren se considera en reposo (m/s²). */
 export const REST_ACCELERATION_EPSILON = 1e-9;
 
+/**
+ * Frenado con resorte y amortiguador: rapidez (m/s) y aceleración (m/s²) por
+ * debajo de las cuales el tren se da por detenido dentro de la zona de
+ * frenado. Con un amortiguador fuerte la cola es sobreamortiguada (τ ≈ c/k):
+ * el tren se acerca a su equilibrio cada vez más lento y, con la fricción de
+ * Coulomb del modelo (μ_s = μ_k), no llega a detenerse nunca. A 1 cm/s avanza
+ * menos de 0,2 mm por cuadro (1/60 s); con |a| < 0,05 m/s² tampoco va a
+ * volver a moverse a la vista. Una oscilación de verdad no se corta: en los
+ * extremos v = 0 pero |a| = (k/m)·amplitud, y se detiene recién con
+ * amplitudes de milímetros.
+ */
+export const SPRING_REST_SPEED = 0.01;
+export const SPRING_REST_ACCELERATION = 0.05;
+
 /** Iteraciones de bisección para localizar un punto de retorno (v = 0). */
 export const TURNING_POINT_ITERATIONS = 35;
 

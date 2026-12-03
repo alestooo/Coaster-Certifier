@@ -9,6 +9,8 @@ import { rk4 } from "./rk4.js";
 import {
   REST_SPEED_EPSILON,
   REST_ACCELERATION_EPSILON,
+  SPRING_REST_SPEED,
+  SPRING_REST_ACCELERATION,
   TURNING_POINT_ITERATIONS
 } from "../constants.js";
 
@@ -174,6 +176,25 @@ function restingStatus(distance, config, track) {
   // Quieto antes de E (también en la aproximación) no terminó el recorrido.
   if (distance < track.brakeStart) return "stalled";
   return config.brakeMode === "station" ? "finished" : "stopped";
+}
+
+/**
+ * En la zona de frenado con resorte, la cola sobreamortiguada ya no se ve:
+ * el tren se da por detenido (ver `SPRING_REST_SPEED`).
+ * @param {number} distance
+ * @param {number} velocity
+ * @param {number} acceleration
+ * @param {import("../config.js").SimulationConfig} config
+ * @param {import("../track/builder.js").Track} track
+ * @returns {boolean}
+ */
+function settledOnSpring(distance, velocity, acceleration, config, track) {
+  return (
+    config.brakeMode === "spring" &&
+    distance >= track.brakeStart &&
+    Math.abs(velocity) < SPRING_REST_SPEED &&
+    Math.abs(acceleration) < SPRING_REST_ACCELERATION
+  );
 }
 
 /**
@@ -520,8 +541,8 @@ export function step(state, input, dt) {
     const forces = calculateForces(track, config, values[0], values[1]);
 
     if (
-      Math.abs(values[1]) < REST_SPEED_EPSILON &&
-      Math.abs(forces.acceleration) < REST_ACCELERATION_EPSILON
+      (Math.abs(values[1]) < REST_SPEED_EPSILON && Math.abs(forces.acceleration) < REST_ACCELERATION_EPSILON) ||
+      settledOnSpring(values[0], values[1], forces.acceleration, config, track)
     ) {
       return { ...current, status: restingStatus(values[0], config, track) };
     }
