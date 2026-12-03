@@ -74,6 +74,12 @@ async function chooseInPicker(page: Page, name: RegExp) {
   await page.getByRole("dialog", { name: "Trazados y escenarios" }).getByRole("button", { name }).click();
 }
 
+/** Abre el menú (?) del lienzo y elige una opción. */
+async function openHelp(page: Page, item: string) {
+  await page.getByRole("button", { name: "Ayuda", exact: true }).click();
+  await page.getByRole("menu", { name: "Ayuda" }).getByRole("menuitem", { name: item }).click();
+}
+
 test.describe("Taller de diseño", () => {
   test("el taller abre directo con el anexo, se reproduce y aprueba", async ({ page }) => {
     const errors: string[] = [];
@@ -1427,15 +1433,73 @@ test.describe("Taller de diseño", () => {
     expect(names.filter(name => /^graficas\/grafica-.*\.png$/.test(name))).toHaveLength(7);
   });
 
-  test("en el teléfono la guía se abre desde el selector de recorridos", async ({ page }) => {
+  test("en el teléfono la guía se abre desde el (?)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkshop(page);
-    await expect(page.getByRole("button", { name: "Guía", exact: true })).toBeHidden();
 
-    await page.getByRole("button", { name: /Trazado del anexo/ }).first().click();
-    await page.getByRole("dialog", { name: "Trazados y escenarios" }).getByRole("button", { name: /guía/i }).click();
+    await expect(page.getByRole("button", { name: "Ayuda", exact: true })).toBeVisible();
+    await openHelp(page, "Guía");
 
     await expect(page.getByRole("dialog", { name: "Guía" })).toBeVisible();
+  });
+
+  test("la barra no tiene la Guía y el selector no manda a la guía", async ({ page }) => {
+    await openWorkshop(page);
+
+    await expect(page.locator("header").getByRole("button", { name: "Guía", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: /Trazado del anexo/ }).first().click();
+    await expect(page.getByRole("dialog", { name: "Trazados y escenarios" }).getByRole("button", { name: /guía/i })).toHaveCount(0);
+  });
+
+  test("el botón (?) abre la Guía, el recorrido, los atajos y los créditos", async ({ page }) => {
+    await openWorkshop(page);
+
+    await page.getByRole("button", { name: "Ayuda", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "Ayuda" }).getByRole("menuitem")).toHaveText(["Guía", "Recorrido guiado", "Atajos de teclado", "Créditos"]);
+    await page.keyboard.press("Escape");
+
+    await openHelp(page, "Guía");
+    await expect(page.getByRole("dialog", { name: "Guía" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await openHelp(page, "Recorrido guiado");
+    await expect(page.getByRole("dialog", { name: "La pista" })).toContainText("Paso 1 de 7");
+    await page.keyboard.press("Escape");
+
+    await openHelp(page, "Atajos de teclado");
+    const shortcuts = page.getByRole("dialog", { name: "Atajos de teclado" });
+    await expect(shortcuts).toContainText("Deshacer");
+    await expect(shortcuts).toContainText("Doble clic");
+    await page.keyboard.press("Escape");
+
+    await openHelp(page, "Créditos");
+    await expect(page.getByRole("dialog", { name: "Créditos" })).toBeVisible();
+  });
+
+  test("el (?) es redondo, del alto del zoom y separado de él", async ({ page }) => {
+    await openWorkshop(page);
+
+    const help = await page.getByRole("button", { name: "Ayuda", exact: true }).boundingBox();
+    const zoom = await page.getByRole("toolbar", { name: "Cámara" }).boundingBox();
+
+    expect(help && zoom).toBeTruthy();
+    if (!help || !zoom) return;
+    expect(Math.abs(help.height - zoom.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(help.width - help.height)).toBeLessThanOrEqual(1);
+    expect(help.x - (zoom.x + zoom.width)).toBeGreaterThanOrEqual(8);
+  });
+
+  test("Ayuda con el teclado", async ({ page }) => {
+    await openWorkshop(page);
+    const help = page.getByRole("button", { name: "Ayuda", exact: true });
+
+    await help.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Guía" })).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await expect(page.getByRole("menu", { name: "Ayuda" })).toBeHidden();
+    await expect(help).toBeFocused();
   });
 
   test("una masa vacía no deja «NaN kg» y una fuera de rango queda marcada en su campo", async ({ page }) => {
@@ -1684,7 +1748,7 @@ test.describe("Taller de diseño", () => {
 
   test("la guía tiene pestañas accesibles", async ({ page }) => {
     await openWorkshop(page);
-    await page.getByRole("button", { name: /^Guía/ }).click();
+    await openHelp(page, "Guía");
     const tab = page.getByRole("tab", { name: "Criterios" });
 
     await tab.click();
@@ -1958,7 +2022,7 @@ test.describe("Carga bajo demanda", () => {
     await expect.poll(() => code.has(CODE_MARKERS.guide) && code.has(CODE_MARKERS.report), { timeout: 10_000 }).toBe(true);
 
     await page.context().setOffline(true);
-    await page.getByRole("button", { name: "Guía", exact: true }).click();
+    await openHelp(page, "Guía");
     await expect(page.getByRole("dialog", { name: "Guía" })).toBeVisible();
     await page.keyboard.press("Escape");
     await verdict(page).click();
@@ -1972,7 +2036,7 @@ test.describe("Carga bajo demanda", () => {
     await page.waitForTimeout(3000);
 
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await page.getByRole("button", { name: "Guía", exact: true }).click();
+    await openHelp(page, "Guía");
     await expect(page.getByRole("alert").filter({ hasText: "la guía" })).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: "el informe" })).toHaveCount(0);
   });
@@ -1981,7 +2045,7 @@ test.describe("Carga bajo demanda", () => {
     await page.route(/(Guide|ReportDialog)-[^/]*\.js/, route => route.abort());
     await openWorkshop(page);
 
-    await page.getByRole("button", { name: "Guía", exact: true }).click();
+    await openHelp(page, "Guía");
     await verdict(page).click();
     await page.getByRole("button", { name: "Ver informe de certificación" }).click();
     const guide = page.getByRole("alert").filter({ hasText: "la guía" });
@@ -2018,7 +2082,7 @@ test.describe("Carga bajo demanda", () => {
     await expect(page.locator(".telemetry canvas").first()).toBeVisible();
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole("button", { name: "Guía", exact: true }).click();
+    await openHelp(page, "Guía");
     await expect(page.getByRole("dialog", { name: "Guía" })).toBeVisible();
   });
 
@@ -2074,7 +2138,7 @@ test.describe("Primera visita", () => {
     for (let step = 1; step < 7; step++) await page.getByRole("button", { name: "Siguiente" }).click();
     const last = page.getByRole("dialog", { name: "Pasajeros y carros" });
     await expect(last).toContainText("Paso 7 de 7");
-    await expect(last).toContainText("Guía");
+    await expect(last).toContainText("(?)");
     await page.getByRole("button", { name: "Empezar a diseñar" }).click();
     await expect(page.getByRole("dialog", { name: "Pasajeros y carros" })).toHaveCount(0);
 
@@ -2085,7 +2149,7 @@ test.describe("Primera visita", () => {
     await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
 
     // Desde la Guía se vuelve a abrir; Esc lo cierra.
-    await page.getByRole("button", { name: "Guía", exact: true }).click();
+    await openHelp(page, "Guía");
     await page.getByRole("button", { name: "Ver el recorrido guiado" }).click();
     await expect(page.getByRole("dialog", { name: "La pista" })).toBeVisible();
     await page.keyboard.press("Escape");

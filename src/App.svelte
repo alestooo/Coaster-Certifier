@@ -43,7 +43,7 @@
       <p class="opening" role="status">Abriendo el taller…</p>
     {:then module}
       {#if module}
-        <module.default passengers={INITIAL_PASSENGERS} active={screen === "workshop"} onHome={() => (screen = "menu")} />
+        <module.default passengers={INITIAL_PASSENGERS} active={screen === "workshop"} onHome={() => (screen = "menu")} onCredits={() => (showCredits = true)} />
       {/if}
     {:catch}
       <div class="opening">

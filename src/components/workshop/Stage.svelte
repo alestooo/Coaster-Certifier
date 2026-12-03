@@ -4,6 +4,7 @@
   import HandleLayer from "./HandleLayer.svelte";
   import PlaybackPill from "./PlaybackPill.svelte";
   import ZoomControls from "./ZoomControls.svelte";
+  import HelpMenu from "./HelpMenu.svelte";
   import LoadLegend from "./LoadLegend.svelte";
   import IssuePins from "./IssuePins.svelte";
   import LoadError from "../LoadError.svelte";
@@ -54,9 +55,9 @@
     selectedElement: number | null;
     /** Alto de la hoja del panel en el teléfono (0 si el panel va al costado). */
     sheetInset?: number;
-    /** Hay un panel abierto: el lienzo se angosta y la ayuda de arriba chocaría con la leyenda. */
-    panelOpen?: boolean;
     onSelectElement: (index: number | null) => void;
+    /** Opciones del botón (?): la ayuda vive en el lienzo, en todos los anchos. */
+    help: { onGuide: () => void; onTour: () => void; onShortcuts: () => void; onCredits: () => void };
   }
 
   let {
@@ -76,8 +77,8 @@
     onSelect,
     selectedElement,
     sheetInset = 0,
-    panelOpen = false,
-    onSelectElement
+    onSelectElement,
+    help
   }: Props = $props();
 
 
@@ -834,6 +835,7 @@
       onFit={fit}
       onFollow={toggleFollow}
     />
+    <HelpMenu {...help} />
   </div>
 </div>
 
@@ -904,6 +906,7 @@
   .bottom-right {
     right: 12px;
     bottom: 12px;
+    gap: var(--space-2);
   }
 
   .hint {

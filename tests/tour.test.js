@@ -11,6 +11,10 @@ const viewport = { width: 1440, height: 900 };
 const card = { width: 340, height: 180 };
 
 describe("Recorrido guiado", () => {
+  test("los textos no mandan a controles que ya no existen", () => {
+    for (const step of TOUR_STEPS) expect(step.text, step.id).not.toMatch(/libro de la barra|«Puntos»/);
+  });
+
   test("tiene los siete pasos acordados, cada uno con su destino, título y texto", () => {
     expect(TOUR_STEPS.map(step => step.target)).toEqual(["track", "track", "playback", "verdict", "verdict", "estimate", "passengers"]);
     expect(new Set(TOUR_STEPS.map(step => step.id)).size).toBe(7);
@@ -18,7 +22,7 @@ describe("Recorrido guiado", () => {
       expect(step.title.length).toBeGreaterThan(3);
       expect(step.text.length).toBeGreaterThan(20);
     }
-    expect(TOUR_STEPS.at(-1).text).toMatch(/Guía/);
+    expect(TOUR_STEPS.at(-1).text).toMatch(/Ayuda|\(\?\)/);
   });
 
   test("se recuerda que ya se vio; sin almacenamiento disponible no falla", () => {

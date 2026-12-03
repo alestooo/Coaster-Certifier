@@ -97,7 +97,9 @@
       if (!ready) position();
     } else if (focusInside) {
       focusInside = false;
-      anchor?.focus();
+      // `toggle` llega después: si lo elegido ya tomó el foco (un diálogo, el recorrido), se respeta.
+      const active = document.activeElement;
+      if (!active || active === document.body || element.contains(active)) anchor?.focus();
     }
 
     onToggle?.(open);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BookOpen, ChevronDown, CircleCheck, CircleX } from "lucide-svelte";
+  import { ChevronDown, CircleCheck, CircleX } from "lucide-svelte";
   import TrackThumbnail from "../TrackThumbnail.svelte";
   import Popover from "../ui/Popover.svelte";
   import { MAPS, mapName, type MapId } from "../../game/maps";
@@ -9,11 +9,9 @@
     mapId: MapId;
     onTemplate: (mapId: MapId) => void;
     onScenario: (id: ScenarioId) => void;
-    /** Abre la guía con los criterios: en el teléfono la barra no tiene lugar para su botón. */
-    onGuide: () => void;
   }
 
-  let { mapId, onTemplate, onScenario, onGuide }: Props = $props();
+  let { mapId, onTemplate, onScenario }: Props = $props();
 
   const POPOVER_ID = "template-picker";
   let trigger: HTMLButtonElement | undefined = $state();
@@ -47,10 +45,7 @@
   </section>
 
   <section>
-    <div class="cases-head">
-      <h2>Escenarios</h2>
-      <button type="button" class="guide" onclick={() => choose(onGuide)}><BookOpen size={14} /> Ver en la guía</button>
-    </div>
+    <h2>Escenarios</h2>
     <ul class="cases">
       {#each SCENARIO_CARDS as card (card.id)}
         <li>
@@ -111,38 +106,6 @@
     letter-spacing: 1.5px;
     text-transform: uppercase;
     color: var(--muted);
-  }
-
-  .cases-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-
-  .cases-head h2 {
-    margin-bottom: 0;
-  }
-
-  .guide {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 28px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
-    color: var(--primary-strong);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .guide:hover {
-    background: var(--primary-soft);
   }
 
   section + section {

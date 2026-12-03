@@ -16,6 +16,7 @@
   import { SEATS_PER_CART } from "../game/passengers";
   import RulesPanel from "../components/workshop/RulesPanel.svelte";
   import TelemetryDrawer from "../components/workshop/TelemetryDrawer.svelte";
+  import ShortcutsDialog from "../components/workshop/ShortcutsDialog.svelte";
   import VerdictPanel from "../components/lab/VerdictPanel.svelte";
   import LoadError from "../components/LoadError.svelte";
   import DownloadStatus from "../components/lab/DownloadStatus.svelte";
@@ -42,9 +43,11 @@
     /** Falso mientras el taller queda oculto detrás del menú: no atiende atajos de teclado. */
     active?: boolean;
     onHome: () => void;
+    /** Créditos: el diálogo es el mismo del menú principal. */
+    onCredits: () => void;
   }
 
-  let { passengers: initialPassengers, active = true, onHome }: Props = $props();
+  let { passengers: initialPassengers, active = true, onHome, onCredits }: Props = $props();
 
   /** Ancho a partir del cual la telemetría arranca abierta (px). */
   const WIDE_LAYOUT_MIN_PX = 701;
@@ -105,6 +108,7 @@
   }
 
   let stage: Stage;
+  let shortcuts: ShortcutsDialog;
   let guide = $state<Openable>();
   let reportDialog = $state<Openable>();
 
@@ -440,6 +444,8 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+<ShortcutsDialog bind:this={shortcuts} />
+
 <main class="workshop" class:with-panel={!!panel}>
   <div class="bar-area">
     <WorkshopBar
@@ -461,7 +467,6 @@
         session.loadScenario(id);
       }}
       onPanel={openPanel}
-      onGuide={openGuide}
       onUndo={undo}
       onRedo={redo}
     />
@@ -492,8 +497,8 @@
       onSelect={select}
       {selectedElement}
       sheetInset={sheetHeight}
-      panelOpen={panel !== null}
       onSelectElement={selectElement}
+      help={{ onGuide: () => void openGuide(), onTour: startTour, onShortcuts: () => shortcuts.open(), onCredits }}
     />
   </div>
 

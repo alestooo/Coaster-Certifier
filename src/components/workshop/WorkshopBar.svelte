@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { RollerCoaster, Users, Undo2, Redo2, SlidersHorizontal, BookOpen, ShieldCheck, ShieldAlert, LoaderCircle, TriangleAlert, Calculator } from "lucide-svelte";
+  import { RollerCoaster, Users, Undo2, Redo2, SlidersHorizontal, ShieldCheck, ShieldAlert, LoaderCircle, TriangleAlert, Calculator } from "lucide-svelte";
   import TemplatePicker from "./TemplatePicker.svelte";
   import type { AuditReport } from "../../lib/audit";
   import type { AuditStatus } from "../../lib/live-audit.svelte";
@@ -20,12 +20,11 @@
     onTemplate: (mapId: MapId) => void;
     onScenario: (id: ScenarioId) => void;
     onPanel: (mode: Exclude<PanelMode, "selection">) => void;
-    onGuide: () => void;
     onUndo: () => void;
     onRedo: () => void;
   }
 
-  let { mapId, passengerSummary, canUndo, canRedo, report, status, invalid, panel, onHome, onTemplate, onScenario, onPanel, onGuide, onUndo, onRedo }: Props = $props();
+  let { mapId, passengerSummary, canUndo, canRedo, report, status, invalid, panel, onHome, onTemplate, onScenario, onPanel, onUndo, onRedo }: Props = $props();
 
   let verdict = $derived.by(() => {
     if (invalid) return { kind: "warn", icon: TriangleAlert, short: "Valor inválido", text: "Valor fuera de rango: el dictamen es del último diseño válido" };
@@ -42,7 +41,7 @@
     <RollerCoaster size={20} />
   </button>
 
-  <TemplatePicker {mapId} {onTemplate} {onScenario} {onGuide} />
+  <TemplatePicker {mapId} {onTemplate} {onScenario} />
 
   <button
     type="button"
@@ -71,8 +70,6 @@
   <button type="button" class="icon labelled" class:active={panel === "estimate"} aria-pressed={panel === "estimate"} title="Estimación: capacidad, energía y estructura" data-tour="estimate" onclick={() => onPanel("estimate")}>
     <Calculator size={16} /> <span>Estimación</span>
   </button>
-
-  <button type="button" class="icon guide" aria-label="Guía" title="Guía: escenarios, criterios y modelo" onclick={onGuide}><BookOpen size={16} /></button>
 
   <button
     type="button"
@@ -247,7 +244,6 @@
     }
 
     .spacer,
-    .guide,
     .group .icon:last-child {
       display: none;
     }

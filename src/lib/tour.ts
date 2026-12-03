@@ -17,7 +17,7 @@ export const TOUR_STEPS: readonly TourStep[] = Object.freeze([
     id: "pista",
     target: "track",
     title: "La pista",
-    text: "Arrastrá los círculos para cambiar la forma, a escala real. A es la cima de la subida; E y F, la zona de frenado. Cada punto tiene su letra o su número (P2…), y «Puntos» explica qué es cada uno."
+    text: "Arrastrá los círculos para cambiar la forma, a escala real. A es la cima de la subida; E y F, la zona de frenado. Cada punto tiene su letra o su número (P2…), y «Vista» explica qué es cada uno."
   },
   {
     id: "puntos",
@@ -53,7 +53,7 @@ export const TOUR_STEPS: readonly TourStep[] = Object.freeze([
     id: "pasajeros",
     target: "passengers",
     title: "Pasajeros y carros",
-    text: "Elegí los pasajeros y cuántos carros lleva el tren: cada carro siente su propia fuerza g. Este recorrido se vuelve a abrir desde la Guía (el libro de la barra)."
+    text: "Elegí los pasajeros y cuántos carros lleva el tren: cada carro siente su propia fuerza g. Este recorrido se vuelve a abrir desde el botón (?) de la pista."
   }
 ]);
 
