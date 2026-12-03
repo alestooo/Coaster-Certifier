@@ -2,6 +2,7 @@ import { CONFIG_LIMITS } from "../config.js";
 import { ZONE_LIMITS, withElement } from "../track/elements.js";
 import { stretchTrack } from "../recommendations/element-patches.js";
 import { RECOMMENDATION_FIELDS } from "../recommendations/fields.js";
+import { FIELD_STEPS, ELEMENT_STEPS, toFieldStep, snapTrack } from "../field-steps.js";
 
 /**
  * Valores de diseño que el optimizador puede cambiar. Un id es la clave del
@@ -42,9 +43,16 @@ const SYMBOLS = Object.freeze({
 /** Artículo de cada valor, para las frases («si la altura del loop pasa a…»). */
 const MASCULINE = new Set(["loopTopRadius", "hillCrestRadius", "springDamping", "trimDamping", "trackWidth"]);
 
-/** Decimales con que se guarda cada valor (los resultados se leen sin ruido). */
-const DECIMALS = Object.freeze({ boosterPower: -2, trimDamping: 0, springConstant: 0, springDamping: 0 });
-const DEFAULT_DECIMALS = 2;
+/** Paso de cada valor (el del campo en la interfaz): el resultado se lee con los decimales del paso. */
+const VARIABLE_STEPS = Object.freeze({
+  ...FIELD_STEPS,
+  boosterPower: ELEMENT_STEPS.booster.power,
+  boosterAcceleration: ELEMENT_STEPS.booster.maxAcceleration,
+  trimDamping: ELEMENT_STEPS.trim.damping,
+  trackWidth: ELEMENT_STEPS.end.x
+});
+/** Paso de un valor sin campo propio. */
+const DEFAULT_STEP = 0.01;
 
 
 /**
@@ -63,21 +71,33 @@ const DEFAULT_DECIMALS = 2;
  */
 
 /** @param {string} key */
-const digitsOf = key => DECIMALS[/** @type {keyof typeof DECIMALS} */ (key)] ?? DEFAULT_DECIMALS;
+const stepOf = key => VARIABLE_STEPS[/** @type {keyof typeof VARIABLE_STEPS} */ (key)] ?? DEFAULT_STEP;
 
 /** @param {number} value @param {string} key */
 function rounded(value, key) {
-  const factor = 10 ** digitsOf(key);
-  return Math.round(value * factor) / factor;
+  return toFieldStep(value, stepOf(key));
 }
 
 /**
- * Menor diferencia que se guarda para un valor (su redondeo): un valor está
- * en el borde de su rango si queda a menos que esto.
+ * Menor diferencia entre dos valores: el paso de su campo (los valores se
+ * guardan en esa grilla).
  * @param {string} id
  */
 export function resolution(id) {
-  return 10 ** -digitsOf(id.split(":")[0]);
+  return stepOf(id.split(":")[0]);
+}
+
+/** Fracción del paso por debajo de la cual dos valores de la grilla son el mismo (error de coma flotante). */
+const SAME_STEP = 1 - 1e-6;
+
+/**
+ * Si el valor ya está en el borde: un paso más hacia él lo cruzaría.
+ * @param {number} value
+ * @param {number} bound
+ * @param {string} id
+ */
+export function isAtBound(value, bound, id) {
+  return Math.abs(value - bound) < resolution(id) * SAME_STEP;
 }
 
 /**
@@ -140,7 +160,11 @@ export function writeVariable(config, id, value) {
   const { key, element } = parseId(id);
   const next = rounded(value, key);
 
-  if (key === "trackWidth") return { ...config, ...stretchTrack(config, next / readVariable(config, id)) };
+  if (key === "trackWidth") {
+    // Estirar escala la posición de cada elemento: también van a su paso.
+    const stretched = stretchTrack(config, next / readVariable(config, id));
+    return { ...config, ...stretched, track: snapTrack(config.track, stretched.track) };
+  }
   if (element === undefined) return { ...config, [key]: next };
 
   const item = config.track[element];

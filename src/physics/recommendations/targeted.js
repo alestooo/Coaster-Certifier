@@ -155,8 +155,10 @@ export function targetedPatches(config, run) {
 
     case CRITERIA.MIN_SPEED: {
       // El obstáculo es lo más alto después de la salida (la cresta que no alcanzó), que
-      // puede estar por encima de la altura inicial.
-      const obstacle = maxOf(run.track.nodes.slice(1), node => node.y);
+      // puede estar por encima de la altura inicial. Un loop cuenta con lo que pide para
+      // pasarlo: su cima más R/2 (v² ≥ g·R arriba), como en el caso del contacto.
+      const loopTops = run.track.loops.map(item => item.y + item.height + item.topRadius / 2);
+      const obstacle = Math.max(maxOf(run.track.nodes.slice(1), node => node.y), ...loopTops);
       const required = obstacle + lossHead + CLEARANCE_M - config.initialSpeed ** 2 / (2 * g);
 
       patches.push({ initialHeight: round(required * MARGIN) });

@@ -1,0 +1,91 @@
+import { describe, test, expect } from "vitest";
+import { FIELD_STEPS, ELEMENT_STEPS, onFieldStep } from "../src/physics/field-steps.js";
+import { recommendationSearch, optimizeDesign, defaultVariables, resolveConfig, findScenario, runSimulation } from "../src/physics/index.js";
+import { fieldByKey } from "../src/lib/field-definitions.ts";
+import { POSITION, HEIGHT, LENGTH, POWER, ACCELERATION, DAMPING } from "../src/lib/element-values.ts";
+
+/** Recorre un generador hasta el final y devuelve su resultado. */
+function drain(generator) {
+  let step = generator.next();
+  while (!step.done) step = generator.next();
+  return step.value;
+}
+
+/** Lee un campo de un elemento; los del loop van anidados. */
+function elementValue(element, field) {
+  if (field === "loopHeight") return element?.loop?.height;
+  if (field === "loopTopRadius") return element?.loop?.topRadius;
+  return element?.[field];
+}
+
+/** Los valores que cambiaron respecto del original y no caen en el paso de su campo. */
+function offStep(original, candidate) {
+  const off = [];
+  for (const [key, step] of Object.entries(FIELD_STEPS)) {
+    const value = candidate[key];
+    if (typeof value === "number" && value !== original[key] && !onFieldStep(value, step)) off.push(`${key} = ${value}`);
+  }
+  candidate.track.forEach((element, index) => {
+    for (const [field, step] of Object.entries(ELEMENT_STEPS[element.type] ?? {})) {
+      const value = elementValue(element, field);
+      const before = elementValue(original.track[index], field);
+      if (typeof value === "number" && value !== before && !onFieldStep(value, step)) off.push(`${element.type} ${index}.${field} = ${value}`);
+    }
+  });
+  return off;
+}
+
+describe("Los pasos de cada campo, en la física (pendiente 299)", () => {
+  test("son los mismos que usa la interfaz", () => {
+    for (const [key, step] of Object.entries(FIELD_STEPS)) expect(step, key).toBe(fieldByKey(key)?.step);
+    expect(ELEMENT_STEPS.point).toEqual({ x: POSITION.step, y: HEIGHT.step, loopHeight: fieldByKey("loopHeight")?.step, loopTopRadius: fieldByKey("loopTopRadius")?.step });
+    expect(ELEMENT_STEPS.hill).toEqual({ x: POSITION.step, height: fieldByKey("hillHeight")?.step, crestRadius: fieldByKey("hillCrestRadius")?.step });
+    expect(ELEMENT_STEPS.booster).toEqual({ x: POSITION.step, y: HEIGHT.step, length: LENGTH.step, power: POWER.step * 1000, maxAcceleration: ACCELERATION.step });
+    expect(ELEMENT_STEPS.trim).toEqual({ x: POSITION.step, y: HEIGHT.step, length: LENGTH.step, damping: DAMPING.step });
+    expect(ELEMENT_STEPS.end).toEqual({ x: POSITION.step });
+  });
+
+  test("onFieldStep acepta los múltiplos del paso aun con el error de coma flotante", () => {
+    expect(onFieldStep(0.3, 0.1)).toBe(true);
+    expect(onFieldStep(16.5, 0.5)).toBe(true);
+    expect(onFieldStep(16.125, 0.5)).toBe(false);
+    expect(onFieldStep(0.0105, 0.001)).toBe(false);
+  });
+});
+
+describe("Las correcciones caen en el paso de cada campo y siguen aprobando (pendiente 299)", () => {
+  for (const id of ["circular-loop", "loop-contact", "stall", "brake-short"]) {
+    test(`«${id}»: cada valor cambiado está en su paso`, () => {
+      // Arrange
+      const original = resolveConfig(findScenario(id).config);
+
+      // Act
+      const { recommendations } = drain(recommendationSearch(original));
+
+      // Assert: hay correcciones, todas en el paso y aprobadas con la simulación completa
+      expect(recommendations.length, id).toBeGreaterThan(0);
+      for (const recommendation of recommendations) {
+        expect(offStep(original, recommendation.config), id).toEqual([]);
+        expect(runSimulation(recommendation.config).verdict.approved, id).toBe(true);
+      }
+    }, 120_000);
+  }
+});
+
+describe("El resultado del optimizador cae en el paso de cada campo (pendiente 299)", () => {
+  for (const objective of ["height", "maxLoad"]) {
+    test(`objetivo «${objective}»: los valores cambiados están en su paso`, () => {
+      // Arrange
+      const config = resolveConfig(findScenario("certification").config);
+      const variables = defaultVariables(config, runSimulation(config, { timeStep: 0.02 }), objective);
+
+      // Act
+      const result = drain(optimizeDesign(config, { objective, variables, budget: 60 }));
+
+      // Assert
+      expect(result.ok).toBe(true);
+      expect(offStep(config, result.config)).toEqual([]);
+      expect(runSimulation(result.config).verdict.approved).toBe(true);
+    }, 120_000);
+  }
+});

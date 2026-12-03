@@ -1,6 +1,6 @@
 import { LOAD_MARGIN } from "../recommendations/search.js";
 import { loadMargins, scoreOf } from "./objectives.js";
-import { readVariable, writeVariable, resolution } from "./variables.js";
+import { readVariable, writeVariable, resolution, isAtBound } from "./variables.js";
 
 /**
  * Qué limita la mejora: se simula un paso más de cada valor hacia cada lado.
@@ -223,7 +223,7 @@ export function* limitingFactor(best, chosen, goal, objective, evaluate) {
 
     for (const direction of [-1, 1]) {
       const bound = direction < 0 ? lo : hi;
-      if (Math.abs(x - bound) <= resolution(variable.id)) {
+      if (isAtBound(x, bound, variable.id)) {
         atBound.push(direction < 0 ? "mínimo" : "máximo");
         continue;
       }

@@ -2,6 +2,7 @@ import { mergeConfigPatch } from "../track/elements.js";
 import { resolveConfig, CONFIG_LIMITS } from "../config.js";
 import { buildTrack } from "../track/builder.js";
 import { changesBetween } from "./fields.js";
+import { snapPatch, snapTrack } from "../field-steps.js";
 import { loopElements, hillElements, patchElement, scaleLoop, stretchTrack, lowerPoints, scaleAllLoops } from "./element-patches.js";
 
 const SCALE_FACTORS = [0.95, 1.05, 0.9, 1.1, 0.85, 1.15, 0.75, 1.25, 0.6, 1.4];
@@ -41,7 +42,17 @@ export function candidateList(original, targeted = []) {
    * @param {boolean} [isTargeted]
    */
   function add(patch, isTargeted = false) {
-    const candidate = /** @type {import("../config.js").SimulationConfig} */ (mergeConfigPatch(original, patch));
+    // Cada valor propuesto va al paso de su campo (el de la interfaz), alejándose del original:
+    // la corrección se lee con los decimales del paso y la simulación verifica ese mismo valor.
+    /** @type {import("../config.js").SimulationConfig} */
+    let candidate;
+
+    try {
+      const merged = resolveConfig(mergeConfigPatch(original, snapPatch(original, patch)));
+      candidate = resolveConfig({ ...merged, track: snapTrack(original.track, merged.track) });
+    } catch {
+      return;
+    }
 
     for (const [key, [min, max]] of Object.entries(CONFIG_LIMITS)) {
       const value = /** @type {number} */ (candidate[/** @type {keyof typeof candidate} */ (key)]);
@@ -50,7 +61,6 @@ export function candidateList(original, targeted = []) {
     }
 
     try {
-      resolveConfig(candidate);
       buildTrack(candidate);
     } catch {
       return;

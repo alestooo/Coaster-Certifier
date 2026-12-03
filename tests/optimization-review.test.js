@@ -13,11 +13,11 @@ const scenario = id => resolveConfig(findScenario(id).config);
 const loops = config => config.track.flatMap((element, index) => (element.type === "point" && element.loop ? [index] : []));
 
 describe("Optimizador: correcciones de la revisión", () => {
-  test("la búsqueda refina hasta el paso de la prueba: H mínima del anexo a menos de 0,1 m de la verdadera (25,67 m)", () => {
+  test("la búsqueda refina hasta el paso del campo: H mínima del anexo en la grilla de 0,5 m (26 m; la verdadera es 25,67 m)", () => {
     const result = drain(optimizeDesign(scenario("certification"), { objective: "height", variables: ["initialHeight"] }));
 
     expect(result.ok).toBe(true);
-    expect(result.config.initialHeight).toBeLessThan(25.77);
+    expect(result.config.initialHeight).toBe(26);
   }, 90_000);
 
   test("en la bajada simple, H baja hasta casi el mínimo del anexo y el texto no contradice el valor", () => {
