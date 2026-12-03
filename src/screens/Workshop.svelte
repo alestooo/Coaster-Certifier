@@ -169,6 +169,10 @@
 
   let playback = $derived(session.playback);
   let result = $derived(session.audit.result);
+  // Sin dictamen no hay informe que montar: un pedido de abrirlo que esperaba se suelta.
+  $effect(() => {
+    if (!result) reportDialog.cancel();
+  });
 
   /** Aviso de la descarga en curso o de la última que falló (con «Reintentar»). */
   let downloadNotice = $state<DownloadNotice | null>(null);
@@ -490,7 +494,8 @@
 
 <ShortcutsDialog bind:this={shortcuts} />
 
-<main class="workshop" class:with-panel={!!panel}>
+<!-- Durante el recorrido, el taller queda inerte: ni clics, ni foco, ni lector de pantalla fuera de la tarjeta. -->
+<main class="workshop" class:with-panel={!!panel} inert={tour.touring}>
   <div class="bar-area">
     <WorkshopBar
       mapId={session.draft.mapId}
@@ -670,10 +675,7 @@
           />
         </SidePanel>
       {:else if panel === "passengers"}
-        <SidePanel
-          title={PANEL_TITLES.passengers}
-          onClose={closePanel}
-        >
+        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.passengers} onClose={closePanel}>
           <!-- El editor de avatares se carga recién cuando se abre el panel. -->
           {#await passengerEditor.promise}
             <p class="loading">Cargando pasajeros…</p>

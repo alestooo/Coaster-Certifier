@@ -24,7 +24,7 @@
   import { nearestTrackPoint, areaAtDistance, areaBounds, elementAtDistance } from "../../lib/track-hit";
   import { focusRanges, elementRanges } from "../../lib/track-focus";
   import { trainScreenPoints } from "../../lib/issue-pins";
-  import { needsReframe, previewBounds, refocusesOnSheet, REFRAME_MARGIN_PX, type ViewSnapshot } from "../../lib/view-fit";
+  import { needsReframe, previewBounds, refocusesOnSheet, sheetFitAction, REFRAME_MARGIN_PX, type ViewSnapshot } from "../../lib/view-fit";
   import { geometryAt, buildTrack, createInitialState } from "../../physics/index.js";
   import { loadProfile, ribbonRuns } from "../../lib/load-profile";
   import type { AuditResult } from "../../lib/live-audit.svelte";
@@ -357,6 +357,41 @@
     const rect = canvas.getBoundingClientRect();
     return Math.max(0, Math.min(rect.height, sheetInset - (window.innerHeight - rect.bottom)));
   }
+
+  /** Lo que tapa la hoja (px): los controles de abajo (reproducción, zoom, ayuda) suben por encima. */
+  let sheetCover = $state(0);
+  $effect(() => {
+    void sheetInset;
+    sheetCover = untrack(coveredBottom);
+  });
+
+  /** La vista completa encuadrada por encima de la hoja; si la vista ya no es esta (se movió), la hoja no la toca. */
+  let sheetFrame: CameraView | null = null;
+
+  // Sin selección ni problema enfocados (Dictamen, Estimación, Pasajeros…), la vista completa se
+  // encuadra en lo que deja la hoja del teléfono, y vuelve a la vista completa al cerrarla.
+  $effect(() => {
+    void sheetInset;
+    untrack(() => {
+      if (!camera) return;
+      const current = animation?.target ?? view;
+      const covered = coveredBottom();
+      const action = sheetFitAction({
+        covered,
+        wholeView: current.mode === "fit" && current.centerX === undefined,
+        framedForSheet: sheetFrame !== null && current === sheetFrame,
+        focused: zoomedForSelection || selectedArea !== null || openIssue !== null || ghostTrack !== undefined,
+        dragging
+      });
+      if (action === "frame") {
+        sheetFrame = frameViewAbove(camera.width, camera.height, covered, live.track, fitBounds(live.track, liftPath(live.track)));
+        animateTo(sheetFrame);
+      } else if (action === "restore") {
+        sheetFrame = null;
+        animateTo(FIT_VIEW);
+      }
+    });
+  });
 
   // La hoja aparece (o cambia de alto) después de elegir: se vuelve a encuadrar por encima de ella.
   $effect(() => {
@@ -799,11 +834,11 @@
     <ViewMenu {layers} onChange={changeLayers} config={live.config} track={live.track} current={auditCurrent} held={viewHeld} />
   </div>
 
-  <div class="overlay bottom-left" data-tour="playback">
+  <div class="overlay bottom-left" data-tour="playback" style:translate={sheetCover ? `0 ${-sheetCover}px` : undefined}>
     <PlaybackPill {playback} auditStatus={session.audit.status} />
   </div>
 
-  <div class="overlay bottom-right">
+  <div class="overlay bottom-right" style:translate={sheetCover ? `0 ${-sheetCover}px` : undefined}>
     <ZoomControls
       following={view.mode === "follow"}
       onZoomIn={() => zoomButton(BUTTON_ZOOM_STEP)}

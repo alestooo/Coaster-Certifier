@@ -42,4 +42,40 @@ describe("Diálogo que viaja aparte", () => {
     lazy.instance = dialog;
     expect(dialog.opened).toBe(0);
   });
+
+  /** Espera a que corran las promesas encadenadas (la descarga y el pedido). */
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const PENDING = Symbol("pendiente");
+  const settled = promise => Promise.race([promise, flush().then(() => PENDING)]);
+
+  test("un segundo pedido antes de montarse resuelve el primero con falso y abre una sola vez (pendiente 87)", async () => {
+    // Arrange
+    const lazy = new LazyDialog(loaded());
+    const dialog = fakeDialog();
+
+    // Act
+    const first = lazy.open();
+    await flush();
+    const second = lazy.open();
+    await flush();
+    lazy.instance = dialog;
+
+    // Assert
+    expect(await settled(first)).toBe(false);
+    expect(await settled(second)).toBe(true);
+    expect(dialog.opened).toBe(1);
+  });
+
+  test("cancelar un pedido (el dictamen desapareció) lo resuelve con falso y no se abre al montarse", async () => {
+    const lazy = new LazyDialog(loaded());
+    const dialog = fakeDialog();
+
+    const opening = lazy.open();
+    await flush();
+    lazy.cancel();
+    lazy.instance = dialog;
+
+    expect(await settled(opening)).toBe(false);
+    expect(dialog.opened).toBe(0);
+  });
 });

@@ -1791,6 +1791,43 @@ test.describe("Taller de diseño", () => {
     await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible();
   });
 
+  test("en el teléfono, con una hoja abierta, el (?), el zoom y la reproducción quedan por encima de ella", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await verdict(page).click();
+    const sheet = page.getByRole("complementary", { name: "Dictamen" });
+    await expect(sheet).toBeVisible();
+    const help = page.getByRole("button", { name: "Ayuda", exact: true });
+
+    await expect
+      .poll(async () => {
+        const top = (await sheet.boundingBox())?.y ?? 0;
+        const boxes = await Promise.all([help, page.getByRole("button", { name: /Acercar/ }), page.getByRole("button", { name: /Reproducir/ }).first()].map(item => item.boundingBox()));
+        return boxes.every(box => !!box && box.y + box.height <= top);
+      })
+      .toBe(true);
+    await help.click();
+    await expect(page.getByRole("menuitem", { name: /Recorrido guiado/ })).toBeVisible();
+
+    await sheet.getByRole("button", { name: "Cerrar panel" }).click();
+    await expect.poll(async () => (await help.boundingBox())?.y ?? 0).toBeGreaterThan(700);
+  });
+
+  test("en el teléfono, la hoja de pasajeros deja la pista encuadrada por encima y al cerrarla vuelve la vista completa", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    const a = page.getByRole("slider", { name: /Cima de la subida A/ });
+    const before = (await center(a)).y;
+
+    await page.getByRole("button", { name: /Tren y pasajeros/ }).click();
+    const sheet = page.getByRole("complementary", { name: "Tren y pasajeros" });
+    await expect(sheet).toBeVisible();
+    await expect.poll(async () => (await center(a)).y < ((await sheet.boundingBox())?.y ?? 0)).toBe(true);
+
+    await sheet.getByRole("button", { name: "Cerrar panel" }).click();
+    await expect.poll(async () => Math.abs((await center(a)).y - before)).toBeLessThan(2);
+  });
+
   test("en el teléfono, el aviso del optimizador queda por encima de la hoja", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkshop(page);
@@ -2405,6 +2442,23 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
   });
 
+  test("con un lector de pantalla, el recorrido anuncia cada paso y deja el resto del taller inerte", async ({ page }) => {
+    await openWorkshop(page);
+    const workshop = page.locator("main.workshop");
+    await expect(workshop).not.toHaveAttribute("inert");
+    await openHelp(page, "Recorrido guiado");
+
+    const live = page.locator('.tour [aria-live="polite"]');
+    await expect(live).toHaveText(/Paso 1 de 10: La pista/);
+    await expect(workshop).toHaveAttribute("inert");
+
+    await page.keyboard.press("ArrowRight");
+    await expect(live).toHaveText(/Paso 2 de 10: Editar/);
+
+    await page.keyboard.press("Escape");
+    await expect(workshop).not.toHaveAttribute("inert");
+  });
+
   test("el recorrido arma la escena de cada paso", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openWorkshop(page);
@@ -2429,6 +2483,14 @@ test.describe("Taller de diseño", () => {
     await next();
     await expect(tourStep("Vista")).toBeVisible();
     await expect(page.locator('[data-tour="view"]')).toBeVisible();
+    // El botón «Vista» también tiene su hueco: así se ve dónde volver a abrirla.
+    await expect
+      .poll(async () => {
+        const button = await page.getByRole("button", { name: "Vista", exact: true }).boundingBox();
+        const rings = await page.locator(".tour .ring").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+        return !!button && rings.some(ring => ring.x <= button.x && ring.y <= button.y && ring.right >= button.x + button.width && ring.bottom >= button.y + button.height);
+      })
+      .toBe(true);
 
     await next();
     await expect(tourStep("Gráficas")).toBeVisible();

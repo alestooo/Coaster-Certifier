@@ -11,8 +11,11 @@
     /** Vuelve al panel de donde se llegó («‹ Dictamen»). */
     back?: { label: string; onBack: () => void };
     onClose: () => void;
-    /** Alto (px) con el que la hoja del teléfono tapa el lienzo; 0 como panel lateral. */
-    onSheet?: (height: number) => void;
+    /**
+     * Alto (px) con el que la hoja del teléfono tapa el lienzo; 0 como panel lateral.
+     * Obligatorio: un panel que no lo informa deja al lienzo encuadrando debajo de la hoja.
+     */
+    onSheet: (height: number) => void;
     children: Snippet;
   }
 
@@ -30,10 +33,10 @@
   // En el teléfono el panel es una hoja fija sobre el lienzo: el lienzo encuadra por encima de ella.
   $effect(() => {
     const sheet = getComputedStyle(element).position === "fixed";
-    onSheet?.(sheet ? height : 0);
+    onSheet(sheet ? height : 0);
   });
 
-  onDestroy(() => onSheet?.(0));
+  onDestroy(() => onSheet(0));
 </script>
 
 <aside class="side" aria-label={label ?? title} data-tour="side-panel" bind:this={element} bind:offsetHeight={height}>

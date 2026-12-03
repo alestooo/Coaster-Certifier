@@ -4,6 +4,7 @@
   import Button from "../ui/Button.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import { TOUR_STEPS, placeCard, type Rect, type TourStep } from "../../lib/tour";
+  import { SceneRequests } from "../../lib/tour-scenes";
 
   /**
    * Recorrido guiado: cada paso le pide al taller que arme su escena
@@ -41,7 +42,7 @@
   let cardHeight = $state(0);
   let card = $state<HTMLElement>();
   /** El paso cuya escena se está armando: una respuesta vieja no mide ni mueve el foco. */
-  let request = 0;
+  const scenes = new SceneRequests();
   let settleFrame = 0;
 
   let step = $derived(TOUR_STEPS[index]);
@@ -77,20 +78,22 @@
     frame();
   }
 
-  // Cada paso: armar la escena, medir y llevar el foco a «Siguiente».
+  // Cada paso: armar la escena, medir y llevar el foco a «Siguiente». Al cambiar de paso
+  // o cerrar el recorrido, la escena en curso se descarta (no mide un componente que ya no está).
   $effect(() => {
     const current = step;
-    const mine = ++request;
-    void untrack(() => onStep(current))
-      .catch(() => {
-        // Si la escena no se pudo armar, el paso se muestra igual: la tarjeta va donde entre.
-      })
-      .then(tick)
-      .then(() => {
-        if (mine !== request) return;
-        settle();
-        card?.querySelector<HTMLButtonElement>("[data-primary]")?.focus();
-      });
+    void scenes.run(
+      () => untrack(() => onStep(current)),
+      isCurrent =>
+        void tick().then(() => {
+          if (!isCurrent()) return;
+          settle();
+          card?.querySelector<HTMLButtonElement>("[data-primary]")?.focus();
+        }),
+      // El paso se muestra igual (la tarjeta va donde entre); el error queda registrado.
+      error => console.error(`No se pudo armar la escena del paso «${current.id}» del recorrido.`, error)
+    );
+    return () => scenes.cancel();
   });
 
   $effect(() => () => cancelAnimationFrame(settleFrame));
@@ -132,6 +135,8 @@
 
 <div class="tour">
   <div class="shield" aria-hidden="true"></div>
+  <!-- El foco se queda en «Siguiente» al cambiar de paso: este aviso le dice al lector de pantalla cuál es. -->
+  <p class="visually-hidden" aria-live="polite">Paso {index + 1} de {TOUR_STEPS.length}: {step.title}</p>
   <svg class="mask" width={viewport.width} height={viewport.height} aria-hidden="true">
     <defs>
       <mask id="{uid}-holes">
@@ -176,6 +181,15 @@
 </div>
 
 <style>
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
   .tour {
     position: fixed;
     inset: 0;

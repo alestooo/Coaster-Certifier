@@ -20,7 +20,7 @@ describe("Recorrido guiado", () => {
       ["pista", ["track"], {}],
       ["editar", ["element-menu", "side-panel"], { selectPoint: true }],
       ["reproducir", ["playback"], {}],
-      ["vista", ["view"], { view: true }],
+      ["vista", ["view-button", "view"], { view: true }],
       ["graficas", ["charts"], { charts: true }],
       ["dictamen", ["verdict", "side-panel"], { panel: "verdict" }],
       ["optimizar", ["side-panel"], { panel: "optimize" }],

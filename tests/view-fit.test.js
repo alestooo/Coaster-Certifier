@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { needsReframe, previewBounds, refocusesOnSheet } from "../src/lib/view-fit.ts";
+import { needsReframe, previewBounds, refocusesOnSheet, sheetFitAction } from "../src/lib/view-fit.ts";
 import { areaBounds } from "../src/lib/track-hit.ts";
 import { buildTrack, resolveConfig } from "../src/physics/index.js";
 import { fitBounds } from "../src/ui/renderer/camera.js";
@@ -73,5 +73,32 @@ describe("Encuadre por la hoja del teléfono (pendiente 89)", () => {
     expect(refocusesOnSheet({ zoomedForSelection: true, hasSelection: true, dragging: false })).toBe(true);
     expect(refocusesOnSheet({ zoomedForSelection: false, hasSelection: true, dragging: false })).toBe(false);
     expect(refocusesOnSheet({ zoomedForSelection: true, hasSelection: false, dragging: false })).toBe(false);
+  });
+});
+
+describe("Sin selección, la vista completa se encuadra por encima de la hoja (pendientes 150 y 280)", () => {
+  const base = { covered: 300, wholeView: true, framedForSheet: false, focused: false, dragging: false };
+
+  test("con la vista completa, una hoja que aparece la encuadra por encima", () => {
+    expect(sheetFitAction(base)).toBe("frame");
+  });
+
+  test("si la hoja cambia de alto, lo encuadrado para ella se vuelve a encuadrar", () => {
+    expect(sheetFitAction({ ...base, wholeView: false, framedForSheet: true })).toBe("frame");
+  });
+
+  test("al cerrarse la hoja, lo encuadrado para ella vuelve a la vista completa", () => {
+    expect(sheetFitAction({ ...base, covered: 0, wholeView: false, framedForSheet: true })).toBe("restore");
+    expect(sheetFitAction({ ...base, covered: 0 })).toBe(null);
+  });
+
+  test("si la persona movió la vista, la hoja no la toca", () => {
+    expect(sheetFitAction({ ...base, wholeView: false })).toBe(null);
+    expect(sheetFitAction({ ...base, covered: 0, wholeView: false })).toBe(null);
+  });
+
+  test("una selección o un problema enfocados, o un arrastre en curso, mandan ellos", () => {
+    expect(sheetFitAction({ ...base, focused: true })).toBe(null);
+    expect(sheetFitAction({ ...base, dragging: true })).toBe(null);
   });
 });

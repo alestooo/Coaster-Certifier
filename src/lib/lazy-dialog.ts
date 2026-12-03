@@ -10,8 +10,8 @@ export interface Openable {
 export class LazyDialog {
   #module: { load(): Promise<unknown> };
   #instance: Openable | undefined;
-  /** Pedido que espera a que el diálogo se monte. */
-  #pending: (() => void) | null = null;
+  /** Pedido que espera a que el diálogo se monte: se resuelve abriendo (true) o cancelado (false). */
+  #pending: ((opened: boolean) => void) | null = null;
 
   constructor(module: { load(): Promise<unknown> }) {
     this.#module = module;
@@ -26,7 +26,14 @@ export class LazyDialog {
     const pending = this.#pending;
     if (!value || !pending) return;
     this.#pending = null;
-    pending();
+    pending(true);
+  }
+
+  /** Suelta el pedido que espera (p. ej. el dictamen desapareció): resuelve con false y no se abre. */
+  cancel(): void {
+    const pending = this.#pending;
+    this.#pending = null;
+    pending?.(false);
   }
 
   /** Devuelve si quedó abierto; si la descarga falla, false (la plantilla muestra el aviso). */
@@ -42,10 +49,12 @@ export class LazyDialog {
       return true;
     }
 
+    // Un pedido nuevo reemplaza al que esperaba: aquel se resuelve con false.
+    this.cancel();
     return new Promise(resolve => {
-      this.#pending = () => {
-        this.#instance?.open();
-        resolve(true);
+      this.#pending = opened => {
+        if (opened) this.#instance?.open();
+        resolve(opened);
       };
     });
   }

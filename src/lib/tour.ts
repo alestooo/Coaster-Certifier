@@ -51,7 +51,8 @@ export const TOUR_STEPS: readonly TourStep[] = Object.freeze([
   step("reproducir", ["playback"], "Reproducir", "Reproducí el recorrido desde cualquier instante y a la velocidad que quieras. El espacio pausa y sigue."),
   step(
     "vista",
-    ["view"],
+    // El botón también: así se ve dónde volver a abrirla.
+    ["view-button", "view"],
     "Vista",
     "Prendé o apagá lo que se dibuja sobre la pista: la franja de fuerza g, las flechas de fuerzas, la estela. Al pie, qué es cada letra.",
     { view: true }

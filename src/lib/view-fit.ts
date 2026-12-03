@@ -69,3 +69,17 @@ export function previewBounds(live: Track, ghost: Track | null, area: AreaId | n
 export function refocusesOnSheet(state: { zoomedForSelection: boolean; hasSelection: boolean; dragging: boolean }): boolean {
   return state.zoomedForSelection && state.hasSelection && !state.dragging;
 }
+
+/** Qué hace la vista cuando la hoja del teléfono aparece, cambia de alto o se cierra. */
+export type SheetFit = "frame" | "restore" | null;
+
+/**
+ * Sin una selección ni un problema enfocados, la vista completa se encuadra en
+ * lo que deja la hoja, y vuelve a la vista completa al cerrarla. Si la persona
+ * movió la vista (ya no es la completa ni la encuadrada para la hoja), no se toca.
+ */
+export function sheetFitAction(state: { covered: number; wholeView: boolean; framedForSheet: boolean; focused: boolean; dragging: boolean }): SheetFit {
+  if (state.focused || state.dragging) return null;
+  if (state.covered > 0) return state.wholeView || state.framedForSheet ? "frame" : null;
+  return state.framedForSheet ? "restore" : null;
+}
