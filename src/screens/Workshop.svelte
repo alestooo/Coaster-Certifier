@@ -20,11 +20,13 @@
   import VerdictPanel from "../components/lab/VerdictPanel.svelte";
   import LoadError from "../components/LoadError.svelte";
   import DownloadStatus from "../components/lab/DownloadStatus.svelte";
+  import Notices from "../components/workshop/Notices.svelte";
+  import UndoToast from "../components/workshop/UndoToast.svelte";
   import type { DownloadNotice } from "../components/lab/download-notice";
   import { createReportExporter } from "../lib/report/exporter";
   import { PANEL_TITLES, type PanelMode } from "../components/workshop/panel";
 
-  import { DesignSession } from "../lib/design-session.svelte";
+  import { DesignSession, sameRevision, type Revision } from "../lib/design-session.svelte";
   import { FixSearch } from "../lib/fix-search.svelte";
   import type { LazyModule } from "../lib/lazy-module.svelte";
   import { workshopParts, prefetchWorkshopParts } from "../lib/workshop-parts";
@@ -89,6 +91,10 @@
 
   /** Resultado del optimizador que se previsualiza (solo con su panel abierto). */
   let optimizerGhost = $state.raw<SimulationConfig | null>(null);
+  /** Aviso de lo recién aplicado, con «Deshacer» mientras el diseño siga siendo ese. */
+  let undoNotice = $state.raw<{ message: string; revision: Revision } | null>(null);
+  /** Alto de las gráficas: la hoja del teléfono las tapa antes de tapar el lienzo. */
+  let telemetryHeight = $state(0);
   let ping = $state(false);
   let pingTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -436,6 +442,25 @@
     session.undo();
   }
 
+  /** Aplica un diseño propuesto (corrección u optimización) y avisa con «Deshacer». */
+  function applyWithNotice(config: SimulationConfig, message: string) {
+    session.applyRecommendation(config);
+    undoNotice = { message, revision: session.revision };
+  }
+
+  /** «Deshacer» del aviso: solo si el diseño sigue siendo el aplicado (si no, desharía otra cosa). */
+  function undoFromNotice() {
+    if (!undoNotice || !sameRevision(undoNotice.revision, session.revision)) return;
+    undoNotice = null;
+    undo();
+  }
+
+  // Cualquier otro cambio del diseño (o deshacerlo) quita el aviso.
+  $effect(() => {
+    const current = session.revision;
+    if (undoNotice && !sameRevision(undoNotice.revision, current)) undoNotice = null;
+  });
+
   function redo() {
     selectElement(null);
     session.redo();
@@ -492,7 +517,7 @@
       }}
       onDismissIssue={() => closeIssue(false)}
       onPreviewFix={config => (ghost = config)}
-      onApplyFix={config => session.applyRecommendation(config)}
+      onApplyFix={config => applyWithNotice(config, "Corrección aplicada")}
       {selectedArea}
       onSelect={select}
       {selectedElement}
@@ -500,9 +525,40 @@
       onSelectElement={selectElement}
       help={{ onGuide: () => void openGuide(), onTour: startTour, onShortcuts: () => shortcuts.open(), onCredits }}
     />
+    <!-- Avisos: lo recién aplicado y las descargas que fallaron; se apilan sin taparse y se pueden cerrar. -->
+    <Notices lift={Math.max(0, sheetHeight - telemetryHeight)}>
+      {#if undoNotice}
+        {#key undoNotice}
+          <UndoToast message={undoNotice.message} onUndo={undoFromNotice} onDismiss={() => (undoNotice = null)} />
+        {/key}
+      {/if}
+      {#if downloadNotice && !reportOpen}
+        <DownloadStatus notice={downloadNotice} onDismiss={() => (downloadNotice = null)} />
+      {/if}
+      {#if guideModule.promise && !hiddenErrors.guide}
+        {#await guideModule.promise catch error}
+          <LoadError
+            floating
+            message="No se pudo descargar la guía."
+            onRetry={() => { guideModule.retry(error); void openGuide(); }}
+            onDismiss={() => (hiddenErrors = { ...hiddenErrors, guide: true })}
+          />
+        {/await}
+      {/if}
+      {#if result && reportModule.promise && !hiddenErrors.report}
+        {#await reportModule.promise catch error}
+          <LoadError
+            floating
+            message="No se pudo descargar el informe."
+            onRetry={() => { reportModule.retry(error); void openReport(); }}
+            onDismiss={() => (hiddenErrors = { ...hiddenErrors, report: true })}
+          />
+        {/await}
+      {/if}
+    </Notices>
   </div>
 
-  <div class="telemetry-area">
+  <div class="telemetry-area" bind:offsetHeight={telemetryHeight}>
     <TelemetryDrawer {playback} result={playback.ready ? result : null} config={session.config} track={session.track} bind:open={telemetryOpen} />
   </div>
 
@@ -570,7 +626,7 @@
             onPreview={config => (optimizerGhost = config)}
             onApply={config => {
               optimizerGhost = null;
-              session.applyRecommendation(config);
+              applyWithNotice(config, "Optimización aplicada");
             }}
           />
         </SidePanel>
@@ -628,32 +684,6 @@
   {/await}
 {/if}
 
-<!-- Si alguno no se pudo descargar, el aviso se apila abajo (sin tapar a otro) y se puede cerrar. -->
-<div class="toasts">
-  {#if downloadNotice && !reportOpen}
-    <DownloadStatus notice={downloadNotice} onDismiss={() => (downloadNotice = null)} />
-  {/if}
-  {#if guideModule.promise && !hiddenErrors.guide}
-    {#await guideModule.promise catch error}
-      <LoadError
-        floating
-        message="No se pudo descargar la guía."
-        onRetry={() => { guideModule.retry(error); void openGuide(); }}
-        onDismiss={() => (hiddenErrors = { ...hiddenErrors, guide: true })}
-      />
-    {/await}
-  {/if}
-  {#if result && reportModule.promise && !hiddenErrors.report}
-    {#await reportModule.promise catch error}
-      <LoadError
-        floating
-        message="No se pudo descargar el informe."
-        onRetry={() => { reportModule.retry(error); void openReport(); }}
-        onDismiss={() => (hiddenErrors = { ...hiddenErrors, report: true })}
-      />
-    {/await}
-  {/if}
-</div>
 
 
 
@@ -686,6 +716,7 @@
   }
 
   .stage-area {
+    position: relative;
     grid-area: stage;
     display: grid;
     min-width: 0;
@@ -707,23 +738,6 @@
     margin: 0;
     font-size: 12.5px;
     color: var(--muted);
-  }
-
-  .toasts {
-    position: fixed;
-    bottom: 16px;
-    left: 50%;
-    z-index: 60;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: min(360px, calc(100vw - 32px));
-    translate: -50% 0;
-    pointer-events: none;
-  }
-
-  .toasts > :global(*) {
-    pointer-events: auto;
   }
 
   @media (max-width: 700px) {

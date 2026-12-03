@@ -105,6 +105,17 @@ async function openHelp(page: Page, item: string) {
   await page.getByRole("menu", { name: "Ayuda" }).getByRole("menuitem", { name: item }).click();
 }
 
+/** Abre el pin del «Loop circular» y aplica su primera corrección verificada. */
+async function applyFirstCorrection(page: Page) {
+  await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
+  const apply = page.getByRole("dialog", { name: /^Problema:/ }).getByRole("button", { name: "Aplicar" }).first();
+  await expect(apply).toBeVisible({ timeout: 30_000 });
+  await apply.click();
+}
+
+/** Un aviso de la región «Avisos», por su texto. */
+const notice = (page: Page, text: string) => page.getByRole("region", { name: "Avisos" }).getByRole("status").filter({ hasText: text });
+
 test.describe("Taller de diseño", () => {
   test("el taller abre directo con el anexo, se reproduce y aprueba", async ({ page }) => {
     const errors: string[] = [];
@@ -389,6 +400,56 @@ test.describe("Taller de diseño", () => {
 
     await page.keyboard.press("Control+z");
     await expect(verdict(page)).toContainText(/Rechazado/);
+  });
+
+  test("aplicar una corrección avisa «Corrección aplicada» abajo al centro del lienzo, sobre las gráficas, y «Deshacer» la deshace", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText(/Rechazado/);
+
+    await applyFirstCorrection(page);
+    await expect(verdict(page)).toContainText("Aprobado");
+    const toast = notice(page, "Corrección aplicada");
+    await expect(toast).toBeVisible();
+
+    const box = await toast.boundingBox();
+    const stage = await page.locator(".stage").boundingBox();
+    const telemetry = await page.locator(".telemetry-area").boundingBox();
+    if (!box || !stage || !telemetry) throw new Error("Sin caja");
+    expect(Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(2);
+    expect(box.y + box.height).toBeLessThanOrEqual(telemetry.y);
+    expect(boxesCross(box, await page.getByRole("toolbar", { name: "Reproducción del recorrido" }).boundingBox())).toBe(false);
+    expect(boxesCross(box, await page.getByRole("toolbar", { name: "Cámara" }).boundingBox())).toBe(false);
+    expect(boxesCross(box, await page.getByRole("button", { name: "Ayuda", exact: true }).boundingBox())).toBe(false);
+
+    await toast.getByRole("button", { name: "Deshacer" }).click();
+    await expect(verdict(page)).toContainText(/Rechazado/);
+    await expect(toast).toHaveCount(0);
+  });
+
+  test("el aviso de deshacer se va si el diseño cambia por otra vía, y solo a los 8 s si no se lo toca", async ({ page }) => {
+    await page.clock.install();
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    const toast = notice(page, "Corrección aplicada");
+
+    await applyFirstCorrection(page);
+    await expect(toast).toBeVisible();
+    await handle(page, /Cima de la subida A/).press("ArrowUp");
+    await expect(toast).toHaveCount(0);
+
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+    await expect(verdict(page)).toContainText(/Rechazado/);
+    await applyFirstCorrection(page);
+    await expect(toast).toBeVisible();
+    await toast.hover();
+    await page.clock.fastForward(9000);
+    await expect(toast).toBeVisible();
+
+    await page.mouse.move(5, 500);
+    await page.clock.fastForward(9000);
+    await expect(toast).toHaveCount(0);
   });
 
   test("todo el popover de correcciones se puede alcanzar, aun con «Por qué pasa» abierto", async ({ page }) => {
@@ -1209,7 +1270,7 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("5 carros · 2 pasajeros");
   });
 
-  test("optimizar la altura del anexo: muestra el resultado verificado y qué lo limita, se aplica y se deshace", async ({ page }) => {
+  test("optimizar la altura del anexo: muestra el resultado verificado y qué lo limita, se aplica y se deshace desde el aviso", async ({ page }) => {
     await openWorkshop(page);
     const heightOfA = async () => Number(await handle(page, /Cima de la subida A/).getAttribute("aria-valuenow"));
     const before = await heightOfA();
@@ -1226,12 +1287,32 @@ test.describe("Taller de diseño", () => {
     await panel.getByRole("button", { name: "Aplicar" }).click();
     await expect.poll(heightOfA).toBeLessThan(before);
     await expect(verdict(page)).toContainText("Aprobado");
-    await expect(panel.getByText("Aplicado. Ctrl+Z lo deshace.")).toBeVisible();
-
-    await page.keyboard.press("Control+z");
-    await expect.poll(heightOfA).toBe(before);
-    // Deshecho: el aviso ya no corresponde al diseño.
+    const toast = notice(page, "Optimización aplicada");
+    await expect(toast).toBeVisible();
     await expect(panel.getByText("Aplicado. Ctrl+Z lo deshace.")).toHaveCount(0);
+
+    await toast.getByRole("button", { name: "Deshacer" }).click();
+    await expect.poll(heightOfA).toBe(before);
+    await expect(toast).toHaveCount(0);
+  });
+
+  test("en el teléfono, el aviso del optimizador queda por encima de la hoja", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Optimizar el diseño" }).click();
+    const panel = page.getByRole("complementary", { name: "Optimizar" });
+    await panel.getByRole("radio", { name: /Menor altura H/ }).click();
+    await panel.getByRole("button", { name: "Buscar una mejora" }).click();
+    await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible({ timeout: 60_000 });
+    await panel.getByRole("button", { name: "Aplicar" }).click();
+
+    const toast = notice(page, "Optimización aplicada");
+    await expect(toast).toBeVisible();
+    const box = await toast.boundingBox();
+    const sheet = await panel.boundingBox();
+    if (!box || !sheet) throw new Error("Sin caja");
+    expect(box.y + box.height).toBeLessThanOrEqual(sheet.y);
   });
 
   test("quitar la subida desde «Salida» deja A sin cadena y un Ctrl+Z la devuelve", async ({ page }) => {

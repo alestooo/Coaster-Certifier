@@ -73,6 +73,20 @@ function geometryDefaults(): Partial<SimulationConfig> {
   return Object.fromEntries(GEOMETRY_KEYS.map(key => [key, defaults[key]])) as Partial<SimulationConfig>;
 }
 
+/** Sello del diseño en pantalla (ver `DesignSession.revision`). */
+export interface Revision {
+  readonly present: unknown;
+  readonly draft: SimulationConfig;
+  readonly passengers: readonly Passenger[];
+  readonly cartMass: number;
+  readonly trainCars: number;
+}
+
+/** Dos sellos son del mismo diseño, sin cambios en el medio. */
+export function sameRevision(a: Revision, b: Revision): boolean {
+  return a.present === b.present && a.draft === b.draft && a.passengers === b.passengers && a.cartMass === b.cartMass && a.trainCars === b.trainCars;
+}
+
 export class DesignSession {
   readonly audit = new LiveAudit();
 
@@ -139,6 +153,17 @@ export class DesignSession {
   /** Carros del tren: los elegidos, o más si los pasajeros no entran. */
   get cartCount(): number {
     return Math.max(this.trainCars, calculateCartCount(this.passengers));
+  }
+
+  /**
+   * Sello del diseño en pantalla: cambia con cada cambio del borrador, de los
+   * pasajeros o del tren (aun antes de registrarse en el historial), al
+   * deshacer y al rehacer. Un «Deshacer» que se ofreció para un sello solo
+   * vale mientras siga siendo el mismo (`sameRevision`). Leído en un efecto,
+   * lo sigue.
+   */
+  get revision(): Revision {
+    return { present: this.#history.present, draft: this.draft, passengers: this.passengers, cartMass: this.cartMass, trainCars: this.trainCars };
   }
 
   get canUndo(): boolean {

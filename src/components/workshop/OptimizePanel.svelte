@@ -14,7 +14,7 @@
   /**
    * Optimizador: elige un objetivo y qué valores se pueden cambiar, busca en
    * segundo plano y muestra el resultado verificado como pista fantasma.
-   * «Aplicar» pasa por el historial del diseño (se deshace con Ctrl+Z).
+   * Aplicar pasa por el historial del diseño: el taller avisa con «Deshacer».
    */
   interface Props {
     /** Diseño auditado (configuración y dictamen). */
@@ -41,8 +41,6 @@
   let objective = $state<ObjectiveId>("maxLoad");
   let annexRanges = $state(true);
   let chosen = $state<string[]>([]);
-  /** Diseño que se aplicó: el aviso «Aplicado» se ve mientras el diseño sea ese. */
-  let appliedKey = $state("");
 
   let config = $derived(result?.config ?? null);
   let catalog = $derived(config ? optimizationVariables(config, { annexRanges }) : []);
@@ -56,7 +54,6 @@
 
   // Otro objetivo u otro diseño: los valores por defecto cambian y el resultado anterior ya no vale.
   let designKey = $derived(config ? JSON.stringify(config) : "");
-  let applied = $derived(appliedKey !== "" && appliedKey === designKey);
   $effect(() => {
     void objective;
     void designKey;
@@ -85,13 +82,11 @@
 
   function search() {
     if (!config) return;
-    appliedKey = "";
     job.start(config, { objective, variables: chosen, annexRanges, budget: OPTIMIZATION_BUDGET });
   }
 
   function apply() {
     if (!outcome?.config) return;
-    appliedKey = JSON.stringify(outcome.config);
     onApply(outcome.config);
   }
 
@@ -155,7 +150,6 @@
         <Button variant="primary" onclick={search} disabled={chosen.length === 0} aria-label="Buscar una mejora" icon={Sparkles}>Buscar una mejora</Button>
       </div>
       {#if chosen.length === 0}<p class="note">Elegí al menos un valor para cambiar.</p>{/if}
-      {#if applied && !outcome}<p class="note" role="status">Aplicado. Ctrl+Z lo deshace.</p>{/if}
     {/if}
 
     {#if job.status === "error"}<p class="warning" role="alert">{job.error}</p>{/if}

@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
-import { DesignSession } from "../src/lib/design-session.svelte.ts";
+import { DesignSession, sameRevision } from "../src/lib/design-session.svelte.ts";
 import { createPassenger, calculateTotalMass, resizePassengers, CART_MASS, MAX_TRAIN_CARS } from "../src/game/passengers.ts";
 import { DEFAULT_CONFIG } from "../src/physics/index.js";
 
@@ -34,6 +34,29 @@ describe("Sesión de diseño", () => {
     // Assert
     expect(before).toBe(DEFAULT_CONFIG.brakingLength);
     expect(session.config.brakingLength).toBe(30);
+  });
+
+  test("la versión cambia al aplicar, con un cambio aún sin registrar, al deshacer y al rehacer", () => {
+    // Arrange
+    const start = session.revision;
+
+    // Act
+    session.applyRecommendation({ ...session.draft, brakingLength: 30 });
+    const applied = session.revision;
+    session.patch({ brakingLength: 31 });
+    const pending = session.revision;
+    session.undo();
+    const undone = session.revision;
+    session.redo();
+
+    // Assert
+    expect(sameRevision(applied, start)).toBe(false);
+    // Antes de los 120 ms del commit: «Deshacer» del aviso ya no puede deshacer otra cosa.
+    expect(sameRevision(pending, applied)).toBe(false);
+    expect(sameRevision(undone, pending)).toBe(false);
+    expect(sameRevision(session.revision, undone)).toBe(false);
+    // Sin cambios en el medio, el sello es el mismo.
+    expect(sameRevision(session.revision, session.revision)).toBe(true);
   });
 
   test("un valor fuera de rango deja el último diseño válido y explica el error", () => {
