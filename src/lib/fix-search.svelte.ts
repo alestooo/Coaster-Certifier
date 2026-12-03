@@ -3,10 +3,13 @@
  *
  * Corre `recommendationSearch` en un Web Worker; si no hay Worker, lo
  * recorre en el hilo principal de a una simulación por tarea para no
- * congelar la interfaz. Los resultados se guardan por diseño: reabrir el
- * popover del mismo trazado no repite la búsqueda.
+ * congelar la interfaz. Los resultados de los últimos diseños se guardan
+ * por su clave canónica: reabrir el popover del mismo trazado (aunque sus
+ * claves vengan en otro orden) no repite la búsqueda.
  */
 import { recommendationSearch } from "../physics/index.js";
+import { designKey } from "./design-key";
+import { ResultCache } from "./result-cache";
 import type { FixOption } from "./fix-text";
 import type { SimulationConfig } from "./types";
 
@@ -40,11 +43,11 @@ export class FixSearch {
   #run = 0;
   #worker: Worker | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
-  #cache = new Map<string, Outcome>();
+  readonly #cache = new ResultCache<string, Outcome>(CACHE_SIZE);
 
   /** Busca correcciones para `config`; si ya se buscaron, las muestra al instante. */
   start(config: SimulationConfig): void {
-    const key = JSON.stringify(config);
+    const key = designKey(config);
 
     if (key === this.#key && this.status !== "idle" && this.status !== "error") return;
 
@@ -65,7 +68,8 @@ export class FixSearch {
     this.reason = "";
 
     const run = ++this.#run;
-    const plain = JSON.parse(key) as SimulationConfig;
+    // Una copia plana del diseño (no de la clave, que redondea) para el Worker.
+    const plain = JSON.parse(JSON.stringify(config)) as SimulationConfig;
 
     if (!this.#startWorker(plain, key, run)) this.#searchHere(plain, key, run);
   }
@@ -99,7 +103,6 @@ export class FixSearch {
   #finish(key: string, run: number, outcome: Outcome): void {
     if (run !== this.#run) return;
 
-    if (this.#cache.size >= CACHE_SIZE) this.#cache.delete(this.#cache.keys().next().value as string);
     this.#cache.set(key, outcome);
     this.#worker?.terminate();
     this.#worker = null;

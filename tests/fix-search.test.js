@@ -25,6 +25,30 @@ describe("Búsqueda de correcciones verificadas", () => {
     search.stop();
   }, 90_000);
 
+  test("el mismo diseño con las claves en otro orden no repite la búsqueda", async () => {
+    // Arrange
+    const config = resolveConfig(findScenario("circular-loop").config);
+    const reordered = Object.fromEntries(Object.entries(config).reverse());
+    const other = resolveConfig({ ...findScenario("circular-loop").config, initialHeight: config.initialHeight + 1 });
+    const search = new FixSearch();
+    search.start(config);
+    await vi.waitFor(() => expect(search.status).toBe("done"), { timeout: 60_000, interval: 50 });
+    const options = search.options;
+
+    // Act + Assert: el mismo diseño, al instante
+    search.start(reordered);
+    expect(search.status).toBe("done");
+    expect(search.options).toBe(options);
+
+    // y también después de pasar por otro diseño (sale de la caché)
+    search.start(other);
+    expect(search.status).toBe("searching");
+    search.start(reordered);
+    expect(search.status).toBe("done");
+    expect(search.options).toBe(options);
+    search.stop();
+  }, 90_000);
+
   test("al dejar de mirar (popover cerrado) la búsqueda en el hilo principal se detiene", async () => {
     // Arrange: sin Worker (Node), la búsqueda corre en el hilo principal.
     const config = resolveConfig(findScenario("circular-loop").config);
