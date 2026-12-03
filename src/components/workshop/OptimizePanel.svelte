@@ -8,7 +8,7 @@
   import ChangeCard from "./ChangeCard.svelte";
   import { fixTitle } from "../../lib/fix-text";
   import { optimizationVariables, defaultVariables, OBJECTIVES, OPTIMIZATION_BUDGET } from "../../physics/index.js";
-  import { OptimizerJob, type ObjectiveId } from "../../lib/optimizer.svelte";
+  import type { OptimizerJob, ObjectiveId } from "../../lib/optimizer.svelte";
   import { formatNumber } from "../../ui/format";
   import { designKey } from "../../lib/design-key";
   import type { AuditResult } from "../../lib/live-audit.svelte";
@@ -20,8 +20,13 @@
    * puntero, el foco o un toque se ve punteado sobre la pista; con el clic
    * (o el segundo toque) se aplica.
    * Aplicar pasa por el historial del diseño: el taller avisa con «Deshacer».
+   *
+   * El trabajo es del taller: cerrar el panel no tira una búsqueda en el
+   * Worker y, al volver con las mismas entradas, se ve lo ya optimizado.
    */
   interface Props {
+    /** El optimizador del taller (sigue aunque el panel se cierre). */
+    job: OptimizerJob;
     /** Diseño auditado (configuración y dictamen). */
     result: AuditResult | null;
     /** Borrador del diseño: si cambia (aunque todavía no se audite), el resultado ya no vale. */
@@ -33,7 +38,7 @@
     onApply: (config: SimulationConfig) => void;
   }
 
-  let { result, draftKey, ghost, onPreview, onApply }: Props = $props();
+  let { job, result, draftKey, ghost, onPreview, onApply }: Props = $props();
 
   const OBJECTIVE_OPTIONS: { value: ObjectiveId; label: string; ariaLabel: string }[] = [
     { value: "maxLoad", label: "Fuerza g", ariaLabel: OBJECTIVES.maxLoad.label },
@@ -44,7 +49,6 @@
 
   const PHASES = { feasibility: "Buscando un diseño que apruebe", improve: "Mejorando", verify: "Verificando con la simulación completa" } as const;
 
-  const job = new OptimizerJob();
   let objective = $state<ObjectiveId>("maxLoad");
   let annexRanges = $state(true);
   let chosen = $state<string[]>([]);
@@ -59,23 +63,59 @@
     chosen = result ? defaultVariables(result.config, { verdict: result.verdict }, objective) : [];
   }
 
-  // Otro objetivo u otro diseño: los valores por defecto cambian y el resultado anterior ya no vale.
   let currentDesign = $derived(config ? designKey(config) : "");
+
+  // Otro diseño: las entradas que se eligieron para él la última vez, o las
+  // por defecto. Otro objetivo: los valores por defecto de ese objetivo.
+  let seenDesign: string | null = null;
+  let seenObjective: ObjectiveId | null = null;
   $effect(() => {
-    void objective;
-    void currentDesign;
-    void draftKey;
+    const design = currentDesign;
+    const goal = objective;
     untrack(() => {
-      job.reset();
+      const remembered = job.inputs;
+      if (design !== seenDesign && remembered?.design === design) {
+        objective = remembered.objective;
+        chosen = [...remembered.variables];
+        annexRanges = remembered.annexRanges;
+      } else if (design !== seenDesign || goal !== seenObjective) {
+        resetChoice();
+      }
+      seenDesign = design;
+      seenObjective = objective;
+    });
+  });
+
+  // Cada cambio de entradas muestra lo que el trabajo tiene para ellas
+  // (guardado, en curso o nada). Si solo cambió el borrador, lo mostrado es
+  // del diseño anterior y no vale hasta que se audite el nuevo; deshacer
+  // cambia los dos a la vez y muestra lo guardado para el diseño al que vuelve.
+  let stale = false;
+  let seenDraft = untrack(() => draftKey);
+  let draftDesign = untrack(() => currentDesign);
+  $effect(() => {
+    const target = config;
+    const design = currentDesign;
+    const draft = draftKey;
+    const options = { objective, variables: [...chosen], annexRanges, budget: OPTIMIZATION_BUDGET };
+    untrack(() => {
+      if (design !== draftDesign) stale = false;
+      else if (draft !== seenDraft) stale = true;
+      seenDraft = draft;
+      draftDesign = design;
       onPreview(null);
-      resetChoice();
+      job.select(stale ? null : target, options);
+      if (target) job.remember(target, options.objective, options.variables, options.annexRanges);
     });
   });
 
   $effect(() => () => {
-    job.reset();
+    job.leave();
     onPreview(null);
   });
+
+  /** Ya hay un resultado guardado para estas entradas: buscar de nuevo daría lo mismo. */
+  let optimized = $derived(job.status === "done");
 
   function toggle(id: string) {
     chosen = chosen.includes(id) ? chosen.filter(item => item !== id) : [...chosen, id];
@@ -83,6 +123,7 @@
 
   function search() {
     if (!config) return;
+    stale = false;
     job.start(config, { objective, variables: chosen, annexRanges, budget: OPTIMIZATION_BUDGET });
   }
 
@@ -160,7 +201,9 @@
       </div>
     {:else}
       <div class="actions">
-        <Button variant="primary" onclick={search} disabled={chosen.length === 0} aria-label="Buscar una mejora" icon={Sparkles}>Buscar una mejora</Button>
+        <Button variant="primary" onclick={search} disabled={chosen.length === 0 || optimized} icon={Sparkles}>
+          {optimized ? "Ya optimizado con estos valores" : "Buscar una mejora"}
+        </Button>
       </div>
       {#if chosen.length === 0}<p class="note">Elegí al menos un valor para cambiar.</p>{/if}
     {/if}

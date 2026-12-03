@@ -20,8 +20,15 @@ export interface GeneratorJob<P, R> {
   onError: (message: string) => void;
 }
 
-/** Arranca el trabajo; devuelve la función que lo detiene. */
-export function startGeneratorJob<P, R>(job: GeneratorJob<P, R>): () => void {
+export interface RunningJob {
+  /** Detiene el trabajo; no se llama a ningún aviso después. */
+  stop: () => void;
+  /** Corre en un Worker (sigue aunque nadie lo mire) y no en el hilo principal. */
+  inWorker: () => boolean;
+}
+
+/** Arranca el trabajo; devuelve cómo detenerlo y dónde corre. */
+export function startGeneratorJob<P, R>(job: GeneratorJob<P, R>): RunningJob {
   let stopped = false;
   let worker: Worker | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -92,11 +99,14 @@ export function startGeneratorJob<P, R>(job: GeneratorJob<P, R>): () => void {
     runHere();
   }
 
-  return () => {
-    stopped = true;
-    worker?.terminate();
-    worker = null;
-    if (timer) clearTimeout(timer);
-    timer = null;
+  return {
+    stop: () => {
+      stopped = true;
+      worker?.terminate();
+      worker = null;
+      if (timer) clearTimeout(timer);
+      timer = null;
+    },
+    inWorker: () => worker !== null
   };
 }

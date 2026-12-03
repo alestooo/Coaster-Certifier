@@ -505,8 +505,34 @@ test.describe("Taller de diseño", () => {
     const issue = page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" }).getByRole("button").first();
     await expect(issue).toBeEnabled();
 
-    // El worker de auditoría queda ocupado 4 s: el anexo que vuelve con Ctrl+Z espera su dictamen y el Dictamen
-    // sigue mostrando los problemas del loop. (Se espera a que el bucle empiece antes de pedir la auditoría.)
+    // El worker de auditoría queda ocupado 4 s: subir la cima A con el teclado da un diseño nuevo, que espera su
+    // dictamen, y el Dictamen sigue mostrando los problemas del loop. (Se espera a que el bucle empiece antes de
+    // pedir la auditoría. Deshacer no sirve: el diseño al que vuelve está en la caché y se muestra al instante.)
+    const auditWorker = page.workers().find(worker => /audit/.test(worker.url()));
+    expect(auditWorker).toBeTruthy();
+    const busy = auditWorker!.evaluate(() => {
+      const until = Date.now() + 4000;
+      while (Date.now() < until);
+    });
+    await page.waitForTimeout(300);
+    await handle(page, /Cima de la subida A/).press("ArrowUp");
+    await expect(verdict(page)).toContainText(/Auditando/);
+
+    await expect(issue).toBeDisabled();
+    await issue.click({ force: true });
+    await expect(issuePanel(page)).toHaveCount(0);
+
+    await busy;
+    await expect(verdict(page)).toContainText(/Rechazado/);
+    await expect(issuePanel(page)).toHaveCount(0);
+  });
+
+  test("deshacer hacia un diseño ya auditado muestra su dictamen al instante, sin simular", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText(/Rechazado/);
+
+    // Con el worker de auditoría ocupado 4 s, una simulación nueva tendría que esperar: el anexo sale de la caché.
     const auditWorker = page.workers().find(worker => /audit/.test(worker.url()));
     expect(auditWorker).toBeTruthy();
     const busy = auditWorker!.evaluate(() => {
@@ -515,15 +541,11 @@ test.describe("Taller de diseño", () => {
     });
     await page.waitForTimeout(300);
     await page.keyboard.press("Control+z");
-    await expect(verdict(page)).toContainText(/Auditando/);
+    await expect(verdict(page)).toContainText("Aprobado", { timeout: 1000 });
 
-    await expect(issue).toBeDisabled();
-    await issue.click({ force: true });
-    await expect(issuePanel(page)).toHaveCount(0);
-
+    await page.keyboard.press("Control+Shift+z");
+    await expect(verdict(page)).toContainText(/Rechazado/, { timeout: 1000 });
     await busy;
-    await expect(verdict(page)).toContainText("Aprobado");
-    await expect(issuePanel(page)).toHaveCount(0);
   });
 
   test("con una masa fuera de rango, una corrección no se aplica y el aviso dice por qué", async ({ page }) => {
@@ -1461,6 +1483,36 @@ test.describe("Taller de diseño", () => {
     await toast.getByRole("button", { name: "Deshacer" }).click();
     await expect.poll(heightOfA).toBe(before);
     await expect(toast).toHaveCount(0);
+
+    // De vuelta en el diseño optimizado, con el panel abierto, su resultado se ve otra vez.
+    await expect(panel.getByRole("button", { name: "Ya optimizado con estos valores" })).toBeDisabled();
+    await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible();
+  });
+
+  test("cerrar Optimizar en plena búsqueda y volver: el resultado está y el botón dice «Ya optimizado con estos valores»", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    const optimize = page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Optimizar el diseño" });
+    await optimize.click();
+    const panel = page.getByRole("complementary", { name: "Optimizar" });
+    await panel.getByRole("radio", { name: /Menor altura H/ }).click();
+    await panel.getByRole("button", { name: "Buscar una mejora" }).click();
+    await expect(panel.getByRole("button", { name: "Detener" })).toBeVisible();
+    await panel.getByRole("button", { name: "Cerrar panel" }).click();
+    await expect(panel).toHaveCount(0);
+
+    // La búsqueda siguió en el Worker: al volver, con las mismas entradas, el resultado está.
+    await verdict(page).click();
+    await optimize.click();
+    await expect(panel.getByRole("radio", { name: /Menor altura H/ })).toBeChecked();
+    await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible({ timeout: 60_000 });
+    const done = panel.getByRole("button", { name: "Ya optimizado con estos valores" });
+    await expect(done).toBeDisabled();
+
+    // Otras entradas: el resultado no es de ellas y se puede buscar.
+    await panel.getByRole("radio", { name: /Menor largo/ }).click();
+    await expect(panel.getByText(/Verificado con la simulación completa/)).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Buscar una mejora" })).toBeEnabled();
   });
 
   test("en el teléfono, el aviso del optimizador queda por encima de la hoja", async ({ page }) => {
@@ -3171,7 +3223,7 @@ test.describe("Panel de gráficas", () => {
     const download = chartCard(page, "Fuerza g").getByRole("button", { name: "Descargar PNG" });
     await expect(download).toBeEnabled();
 
-    // Como en «mientras se audita un diseño nuevo…»: el worker queda ocupado y el anexo que vuelve con Ctrl+Z espera su dictamen.
+    // Como en «mientras se audita un diseño nuevo…»: el worker queda ocupado y el diseño nuevo (la cima A más alta) espera su dictamen.
     const auditWorker = page.workers().find(worker => /audit/.test(worker.url()));
     expect(auditWorker).toBeTruthy();
     const busy = auditWorker!.evaluate(() => {
@@ -3179,12 +3231,12 @@ test.describe("Panel de gráficas", () => {
       while (Date.now() < until);
     });
     await page.waitForTimeout(300);
-    await page.keyboard.press("Control+z");
+    await handle(page, /Cima de la subida A/).press("ArrowUp");
     await expect(verdict(page)).toContainText(/Auditando/);
     await expect(download).toBeDisabled();
 
     await busy;
-    await expect(verdict(page)).toContainText("Aprobado");
+    await expect(verdict(page)).toContainText(/Rechazado/);
     await expect(download).toBeEnabled();
   });
 

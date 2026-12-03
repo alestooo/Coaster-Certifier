@@ -40,6 +40,7 @@
   import { DEFAULT_CONFIG } from "../physics/index.js";
   import { formatNumber } from "../ui/format";
   import { designKey } from "../lib/design-key";
+  import { OptimizerJob } from "../lib/optimizer.svelte";
   import type { SimulationConfig } from "../lib/types";
 
 
@@ -121,6 +122,8 @@
     document.querySelector<HTMLElement>('[data-tour="help"]')?.focus();
   }
 
+  /** El optimizador vive con el taller: su búsqueda sigue aunque se cierre el panel. */
+  const optimizer = new OptimizerJob();
   /** Resultado del optimizador que se previsualiza (solo con su panel abierto). */
   let optimizerGhost = $state.raw<SimulationConfig | null>(null);
   let notices: WorkshopNotices;
@@ -300,6 +303,7 @@
   });
 
   onDestroy(() => {
+    optimizer.stop();
     session.destroy();
     fixes.stop();
     if (pingTimer) clearTimeout(pingTimer);
@@ -399,13 +403,7 @@
     session.loadTemplate(mapId);
   }
 
-  function gesture(active: boolean) {
-    if (active) {
-      session.beginGesture();
-    } else {
-      session.endGesture();
-    }
-  }
+  const gesture = (active: boolean) => (active ? session.beginGesture() : session.endGesture());
 
   function isTyping(target: EventTarget | null): boolean {
     if (target instanceof HTMLTextAreaElement) return true;
@@ -658,6 +656,7 @@
       {:else if panel === "optimize"}
         <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.optimize} subtitle="Mejora un objetivo con resultados verificados" onClose={closePanel}>
           <OptimizePanel
+            job={optimizer}
             {result}
             draftKey={designKey(session.draft)}
             ghost={optimizerGhost}
