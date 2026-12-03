@@ -31,6 +31,7 @@
   import type { DesignSession } from "../../lib/design-session.svelte";
   import type { AuditReport, AreaId } from "../../lib/audit";
   import type { Passenger } from "../../game/passengers";
+  import { designKey } from "../../lib/design-key";
 
   interface Props {
     session: DesignSession;
@@ -167,7 +168,7 @@
     saveViewLayers(browserStorage(), next);
   }
   /** El dictamen corresponde al diseño que se ve (no a uno anterior mientras se edita). */
-  let auditCurrent = $derived(!!result && JSON.stringify(result.config) === JSON.stringify(live.config));
+  let auditCurrent = $derived(!!result && result.key === designKey(live.config));
   let profile = $derived(result ? loadProfile(result.history, buildTrack(result.config)) : []);
   /** El tren en el cabezal si el recorrido auditado es el que se ve; si no, parado en A. */
   let trainState = $derived((auditCurrent ? playback.viewState : null) ?? createInitialState(live.config));

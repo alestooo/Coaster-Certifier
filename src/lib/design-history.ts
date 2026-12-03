@@ -3,6 +3,8 @@
  * Cada operación devuelve un historial nuevo; nunca modifica el recibido.
  */
 
+import { designKey } from "./design-key";
+
 /** Pasos anteriores que se conservan como máximo. */
 export const MAX_HISTORY = 50;
 
@@ -17,7 +19,7 @@ export function createHistory<T>(present: T): DesignHistory<T> {
 }
 
 function sameValue<T>(a: T, b: T): boolean {
-  return a === b || JSON.stringify(a) === JSON.stringify(b);
+  return a === b || designKey(a) === designKey(b);
 }
 
 /** Registra un valor nuevo como presente; descarta lo que se podía rehacer. */

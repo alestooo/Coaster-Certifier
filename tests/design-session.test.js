@@ -2,6 +2,7 @@ import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
 import { DesignSession, sameRevision } from "../src/lib/design-session.svelte.ts";
 import { createPassenger, calculateTotalMass, resizePassengers, CART_MASS, MAX_TRAIN_CARS } from "../src/game/passengers.ts";
 import { DEFAULT_CONFIG } from "../src/physics/index.js";
+import { designKey } from "../src/lib/design-key.ts";
 
 /** Pausa del commit (120 ms) más un margen. */
 const AFTER_COMMIT_MS = 130;
@@ -363,7 +364,7 @@ describe("Sesión de diseño", () => {
 
   test("los pasajeros de un diseño auditado no cambian aunque después se edite uno con una masa inválida", () => {
     // Arrange
-    const audited = JSON.stringify(session.config);
+    const audited = designKey(session.config);
     const masses = session.passengers.map(passenger => passenger.mass);
 
     // Act
@@ -377,12 +378,12 @@ describe("Sesión de diseño", () => {
 
   test("cada diseño auditado recuerda sus propios pasajeros", () => {
     // Arrange
-    const first = JSON.stringify(session.config);
+    const first = designKey(session.config);
 
     // Act
     session.setPassengers([1, 2, 3].map(id => createPassenger(id)));
     vi.advanceTimersByTime(AFTER_COMMIT_MS);
-    const second = JSON.stringify(session.config);
+    const second = designKey(session.config);
 
     // Assert
     expect(second).not.toBe(first);

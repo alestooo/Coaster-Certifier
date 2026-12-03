@@ -11,6 +11,7 @@ import { resolveConfig, buildTrack, ConfigError, DEFAULT_CONFIG, mergeConfigPatc
 import { mapTemplate } from "../game/maps";
 import { Playback, type PlaybackSource } from "./playback.svelte";
 import { LiveAudit } from "./live-audit.svelte";
+import { designKey } from "./design-key";
 import { createHistory, record, undo, redo, canUndo, canRedo, type DesignHistory } from "./design-history";
 import { friendlyConfigMessage } from "./field-definitions";
 import { scenarioConfig, type ScenarioId } from "../game/scenarios";
@@ -97,7 +98,7 @@ export class DesignSession {
   /** El recorrido auditado del diseño vigente; null mientras se audita o si la auditoría falló. */
   #playbackSource = $derived.by((): PlaybackSource | null => {
     const result = this.audit.result;
-    return result && result.key === JSON.stringify(this.config) ? { history: result.history, track: this.track } : null;
+    return result && result.key === designKey(this.config) ? { history: result.history, track: this.track } : null;
   });
 
   readonly playback = new Playback(() => this.#playbackSource);
@@ -323,7 +324,7 @@ export class DesignSession {
   }
 
   #requestAudit(config: SimulationConfig): void {
-    const key = JSON.stringify(config);
+    const key = designKey(config);
     // Reinsertar la mueve al final: las más viejas se olvidan primero.
     this.#auditedPassengers.delete(key);
     this.#auditedPassengers.set(key, copyPassengers(this.passengers));
@@ -367,7 +368,7 @@ export class DesignSession {
       this.errorField = "";
       this.errorMessage = "";
 
-      if (JSON.stringify(next) !== JSON.stringify(this.config)) {
+      if (designKey(next) !== designKey(this.config)) {
         this.config = next;
         this.track = track;
         this.playback.reset();

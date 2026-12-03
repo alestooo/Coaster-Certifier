@@ -1,6 +1,7 @@
 import { runSimulation } from "../physics/index.js";
 import { buildAudit, type AuditReport } from "./audit";
 import { sampleHistory } from "./sampling";
+import { designKey } from "./design-key";
 import type { SimulationConfig, SimulationState, Verdict } from "./types";
 
 export type AuditStatus = "idle" | "working" | "ready" | "error";
@@ -58,7 +59,7 @@ export class LiveAudit {
 
   /** Pide auditar una configuración ya validada. */
   request(config: SimulationConfig): void {
-    const key = JSON.stringify(config);
+    const key = designKey(config);
 
     if (this.#inFlight) {
       // Lo que ya se está simulando no se vuelve a encolar.
@@ -93,7 +94,7 @@ export class LiveAudit {
   }
 
   #send(key: string, config: SimulationConfig): void {
-    const request: AuditRequest = { id: this.#nextId++, key, config: JSON.parse(key) };
+    const request: AuditRequest = { id: this.#nextId++, key, config: JSON.parse(JSON.stringify(config)) as SimulationConfig };
 
     this.#inFlight = request;
     this.status = "working";

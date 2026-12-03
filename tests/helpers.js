@@ -1,5 +1,6 @@
 import { runSimulation, buildTrack, resolveConfig, DEFAULT_LIFT } from "../src/physics/index.js";
 import { CART_MASS, DEFAULT_PASSENGER_MASS, SEATS_PER_CART } from "../src/game/passengers.ts";
+import { designKey } from "../src/lib/design-key.ts";
 
 /** Masa de un carro lleno: el carro y sus 4 pasajeros de 75 kg. */
 export const FULL_CAR_MASS = CART_MASS + SEATS_PER_CART * DEFAULT_PASSENGER_MASS;
@@ -98,7 +99,7 @@ export async function auditResultFor(input) {
   const config = resolveConfig(input);
   const run = runSimulation(config);
   return {
-    key: JSON.stringify(config),
+    key: designKey(config),
     config,
     verdict: run.verdict,
     final: run.final,

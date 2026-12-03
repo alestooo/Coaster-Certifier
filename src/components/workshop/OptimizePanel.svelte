@@ -10,6 +10,7 @@
   import { optimizationVariables, defaultVariables, OBJECTIVES, OPTIMIZATION_BUDGET } from "../../physics/index.js";
   import { OptimizerJob, type ObjectiveId } from "../../lib/optimizer.svelte";
   import { formatNumber } from "../../ui/format";
+  import { designKey } from "../../lib/design-key";
   import type { AuditResult } from "../../lib/live-audit.svelte";
   import type { SimulationConfig } from "../../lib/types";
 
@@ -59,10 +60,10 @@
   }
 
   // Otro objetivo u otro diseño: los valores por defecto cambian y el resultado anterior ya no vale.
-  let designKey = $derived(config ? JSON.stringify(config) : "");
+  let currentDesign = $derived(config ? designKey(config) : "");
   $effect(() => {
     void objective;
-    void designKey;
+    void currentDesign;
     void draftKey;
     untrack(() => {
       job.reset();

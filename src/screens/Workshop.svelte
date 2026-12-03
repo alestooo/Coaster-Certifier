@@ -39,6 +39,7 @@
   import type { Passenger } from "../game/passengers";
   import { DEFAULT_CONFIG } from "../physics/index.js";
   import { formatNumber } from "../ui/format";
+  import { designKey } from "../lib/design-key";
   import type { SimulationConfig } from "../lib/types";
 
 
@@ -658,7 +659,7 @@
         <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.optimize} subtitle="Mejora un objetivo con resultados verificados" onClose={closePanel}>
           <OptimizePanel
             {result}
-            draftKey={JSON.stringify(session.draft)}
+            draftKey={designKey(session.draft)}
             ghost={optimizerGhost}
             onPreview={config => (optimizerGhost = config)}
             onApply={config => {
