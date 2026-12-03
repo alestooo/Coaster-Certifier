@@ -33,6 +33,12 @@ async function settledBox(locator: Locator) {
   return locator.boundingBox();
 }
 
+/** Elige una descarga del menú «Descargar» del informe abierto. */
+async function downloadFromReport(page: Page, report: Locator, item: string) {
+  await report.getByRole("button", { name: "Descargar", exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
 async function center(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error("Elemento sin caja");
@@ -2470,9 +2476,22 @@ test.describe("Taller de diseño", () => {
     await expect(figures).toHaveCount(3);
     for (const width of await figures.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))) expect(width).toBe(1600);
 
-    const pdf = report.getByRole("button", { name: "Descargar PDF" });
-    await expect(pdf.locator("svg")).toHaveCount(1);
-    expect(await pdf.textContent()).not.toMatch(/[⤓🖨✕]/u);
+    const download = report.getByRole("button", { name: "Descargar", exact: true });
+    await expect(download.locator("svg")).toHaveCount(2);
+    expect(await download.textContent()).not.toMatch(/[⤓🖨✕]/u);
+  });
+
+  test("el informe abierto ofrece solo sus propias descargas: sin «Descargar PDF», y «Descargar» con PDF, página web e imprimir (retoques)", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Ver informe de certificación" }).click();
+    const report = page.getByRole("dialog", { name: /Informe de certificación/ });
+    await expect(report).toBeVisible();
+
+    await expect(report.getByRole("button", { name: "Descargar PDF" })).toHaveCount(0);
+    await report.getByRole("button", { name: "Descargar", exact: true }).click();
+
+    await expect(page.getByRole("menu", { name: "Descargar" }).getByRole("menuitem")).toHaveText(["Informe (PDF)", "Informe como página web (HTML)", "Imprimir…"]);
   });
 
   test("cerrado, el informe no se vuelve a dibujar con cada cambio del diseño", async ({ page }) => {
@@ -2510,7 +2529,7 @@ test.describe("Taller de diseño", () => {
     await expect(report).toContainText("3 de diciembre de 2026, 09:15");
 
     await page.clock.setFixedTime(new Date(2026, 11, 3, 9, 22));
-    const [download] = await Promise.all([page.waitForEvent("download"), report.getByRole("button", { name: "Descargar PDF" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), downloadFromReport(page, report, "Informe (PDF)")]);
     expect(download.suggestedFilename()).toContain("2026-12-03-0915");
   });
 
@@ -2533,14 +2552,14 @@ test.describe("Taller de diseño", () => {
     expect(body).toEqual({ overflow: "visible", maxHeight: "none" });
   });
 
-  test("«Descargar PDF» baja un PDF de varias páginas con el nombre del diseño", async ({ page }) => {
+  test("«Informe (PDF)» baja un PDF de varias páginas con el nombre del diseño", async ({ page }) => {
     await openWorkshop(page);
     await verdict(page).click();
     await page.getByRole("button", { name: "Ver informe de certificación" }).click();
     const report = page.getByRole("dialog", { name: /Informe de certificación/ });
     await expect(report.locator("figure img")).toHaveCount(3);
 
-    const [download] = await Promise.all([page.waitForEvent("download"), report.getByRole("button", { name: "Descargar PDF" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), downloadFromReport(page, report, "Informe (PDF)")]);
     expect(download.suggestedFilename()).toMatch(/^informe-trazado-del-anexo-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/);
     const bytes = await readDownload(download);
     expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
@@ -3585,7 +3604,7 @@ test.describe("Carga bajo demanda", () => {
     await verdict(page).click();
     await page.getByRole("button", { name: "Ver informe de certificación" }).click();
     const report = page.getByRole("dialog", { name: /Informe de certificación/ });
-    await report.getByRole("button", { name: "Descargar PDF" }).click();
+    await downloadFromReport(page, report, "Informe (PDF)");
 
     const alert = report.getByRole("alert").filter({ hasText: "No se pudo generar el PDF" });
     await expect(alert).toBeVisible();

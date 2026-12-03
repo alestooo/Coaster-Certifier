@@ -1,23 +1,23 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { Download, FileDown } from "lucide-svelte";
+  import { Download } from "lucide-svelte";
   import type { AuditResult } from "../../lib/live-audit.svelte";
   import type { ReportExporter } from "../../lib/report/exporter";
   import type { ReportImages } from "../../lib/report/types";
   import { designName } from "../../lib/report-text";
   import Dialog from "../ui/Dialog.svelte";
-  import Button from "../ui/Button.svelte";
   import ActionMenu from "../ui/ActionMenu.svelte";
   import ReportView from "./ReportView.svelte";
   import DownloadStatus from "./DownloadStatus.svelte";
-  import { downloadMenu } from "./download-menu";
+  import { reportDownloadMenu } from "./download-menu";
   import type { DownloadNotice } from "./download-notice";
 
   /**
-   * El informe de certificación en pantalla, con sus descargas. Se emite al
-   * abrirlo (fecha y hora de la ficha), y lo que se descarga desde acá lleva
-   * esa misma emisión. Cerrado no se dibuja: no hay trabajo por cada cambio
-   * del diseño. Ctrl+P imprime el documento del informe, no la ventana.
+   * El informe de certificación en pantalla, con sus descargas: solo las del
+   * documento (PDF, página web, imprimir); las demás están en el dictamen. Se
+   * emite al abrirlo (fecha y hora de la ficha), y lo que se descarga desde
+   * acá lleva esa misma emisión. Cerrado no se dibuja: no hay trabajo por cada
+   * cambio del diseño. Ctrl+P imprime el documento del informe, no la ventana.
    */
   let {
     result,
@@ -41,7 +41,7 @@
   let imagesFailed = $state(false);
 
   let doc = $derived(isOpen && issuedAt ? exporter.document(result, issuedAt) : null);
-  let downloads = $derived(downloadMenu(exporter.items, () => issuedAt ?? undefined));
+  let downloads = $derived(reportDownloadMenu(exporter.items, () => issuedAt ?? undefined));
   const run = (id: string) => void exporter.items.find(entry => entry.id === id)?.run(issuedAt ?? undefined);
 
   export function open() {
@@ -96,8 +96,7 @@
     onClose={closed}
   >
     {#snippet actions()}
-      <Button size="sm" variant="primary" onclick={() => run("pdf")} icon={FileDown}>Descargar PDF</Button>
-      <ActionMenu label="Descargar" icon={Download} items={downloads} />
+      <ActionMenu label="Descargar" icon={Download} items={downloads} variant="primary" align="end" />
     {/snippet}
 
     <div class="paper">

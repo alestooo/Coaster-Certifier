@@ -400,10 +400,10 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
 9. **Informe de certificación**, un documento propio y no una captura de la pantalla:
    - **Contenido:** ficha (diseño, fecha y hora de emisión, tren, masa total, criterios y autores), cinco indicadores y nueve secciones numeradas: resultado, gráficas, puntos de la pista, extremos, frenado, tramos, energía, parámetros y método. Las tres figuras (fuerza g, rapidez y energías) se dibujan a 1600 × 900.
    - **En pantalla:** se ve como una hoja.
-   - **PDF:** «Descargar PDF» baja un A4 de varias páginas, con encabezado y pie numerados; las tablas repiten su encabezado en cada página.
+   - **PDF:** «Informe (PDF)» baja un A4 de varias páginas, con encabezado y pie numerados; las tablas repiten su encabezado en cada página.
    - **Página web:** se descarga como un archivo autónomo.
    - **Imprimir:** «Imprimir…» (o Ctrl+P con el informe abierto) imprime ese documento, no la ventana del taller.
-   - **Descargas:** el menú «Descargar» es el mismo en el dictamen y en el informe:
+   - **Descargas:** con el informe abierto, «Descargar» ofrece solo el documento (PDF, página web e «Imprimir…»). El menú «Descargar» del dictamen trae todo:
      - informe en PDF y como página web;
      - datos de cada instante en CSV (resolución completa, igual que `npm run headless`);
      - dictamen en JSON (con la vía);
