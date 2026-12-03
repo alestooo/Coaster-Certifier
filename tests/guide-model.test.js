@@ -1,6 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { MODEL_CARDS } from "../src/lib/guide-model.ts";
 import { rich } from "../src/lib/report/rich.ts";
+import { resolveConfig, findScenario, runSimulation } from "../src/physics/index.js";
 
 /** Oraciones de un texto: cada punto final (no los decimales ni «m·g»). */
 const sentences = text => text.split(/[.!?](?:\s|$)/).filter(part => part.trim().length > 0).length;
@@ -21,5 +22,35 @@ describe("«Modelo» de la Guía en tarjetas", () => {
       const card = MODEL_CARDS.find(item => item.id === id);
       expect(rich(card.formula).some(run => run.sub), `${id}: ${card.formula}`).toBe(true);
     }
+  });
+
+  const card = id => MODEL_CARDS.find(item => item.id === id);
+  const topSpeed = config => Math.max(...runSimulation(config).history.map(state => Math.abs(state.velocity)));
+
+  test("la Energía solo dice que la masa no cambia la rapidez cuando no hay aire, lanzadores, frenos de ajuste ni resorte", () => {
+    // Arrange: el anexo no tiene nada de eso; con aire, la masa sí cambia la rapidez.
+    const annex = resolveConfig(findScenario("certification").config);
+    const withAir = { ...annex, airDragArea: 0.8 };
+
+    // Act
+    const annexSpeeds = [annex.mass, 2 * annex.mass].map(mass => topSpeed({ ...annex, mass }));
+    const airSpeeds = [withAir.mass, 2 * withAir.mass].map(mass => topSpeed({ ...withAir, mass }));
+
+    // Assert
+    expect(annexSpeeds[1]).toBeCloseTo(annexSpeeds[0], 9);
+    expect(airSpeeds[1]).toBeGreaterThan(airSpeeds[0] + 0.01);
+    expect(card("energy").text).toMatch(/sin aire, lanzadores, frenos de ajuste ni resorte/i);
+  }, 60_000);
+
+  test("las fuerzas que frenan van con su tamaño: la ecuación las resta y ninguna fórmula les pone signo menos", () => {
+    expect(card("motion").formula).toContain("− F_{ajuste}");
+    expect(card("motion").formula).toContain("− F_{resorte}");
+    expect(card("elements").formula).toContain("F_{ajuste} = c·v");
+    for (const item of MODEL_CARDS) expect(item.formula, item.id).not.toMatch(/= −c·v/);
+  });
+
+  test("no se pierde nada de lo que decía el modelo: c por carro en el tren articulado y la equivalencia con el modelo anterior", () => {
+    expect(card("elements").text).toMatch(/c por carro/);
+    expect(card("validation").text).toMatch(/equivalencia con el modelo anterior/);
   });
 });

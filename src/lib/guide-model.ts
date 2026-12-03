@@ -27,8 +27,8 @@ export const MODEL_CARDS: readonly ModelCard[] = Object.freeze([
   {
     id: "motion",
     title: "Ecuación de movimiento",
-    text: "A lo largo de la vía, la rapidez cambia con la gravedad, la rodadura, el aire, los frenos, los lanzadores y el resorte.",
-    formula: "m·dv/dt = −m·g·sin θ − f − F_{aire} − F_{freno} − F_{ajuste} + F_{lanzador} + F_{resorte}"
+    text: "A lo largo de la vía, la rapidez cambia con la gravedad, la rodadura, el aire, los frenos, los lanzadores y el resorte. Cada fuerza va con su tamaño: con el tren avanzando, el lanzador empuja y las demás frenan.",
+    formula: "m·dv/dt = −m·g·sin θ − f − F_{aire} − F_{freno} − F_{ajuste} − F_{resorte} + F_{lanzador}"
   },
   {
     id: "load",
@@ -45,13 +45,13 @@ export const MODEL_CARDS: readonly ModelCard[] = Object.freeze([
   {
     id: "elements",
     title: "Elementos de la pista",
-    text: "Loop en lágrima (altura h_L, radio R en la cima), colina (altura h_c, radio de la cresta ρ_c), lanzador LSM y frenos de ajuste por corrientes parásitas. La subida por cadena no es parte del recorrido (t = 0 en A), pero da la potencia del motor.",
-    formula: "R_B = h_L − R    F_{LSM} = mín(m·a_{máx}, P/v)    F_{ajuste} = −c·v"
+    text: "Loop en lágrima (altura h_L, radio R en la cima), colina (altura h_c, radio de la cresta ρ_c), lanzador LSM y frenos de ajuste por corrientes parásitas (c por carro en el tren articulado). La subida por cadena no es parte del recorrido (t = 0 en A), pero da la potencia del motor.",
+    formula: "R_B = h_L − R    F_{LSM} = mín(m·a_{máx}, P/v)    F_{ajuste} = c·v"
   },
   {
     id: "energy",
     title: "Energía",
-    text: "La mecánica más la disipada es la inicial más el trabajo de los lanzadores (y de la cadena, mientras quedan carros en la subida). La masa no cambia la rapidez ni las cargas en g: solo escala fuerzas y energías.",
+    text: "La mecánica más la disipada es la inicial más el trabajo de los lanzadores (y de la cadena, mientras quedan carros en la subida). Sin aire, lanzadores, frenos de ajuste ni resorte (como en el anexo), la masa no cambia la rapidez ni las cargas en g: solo escala fuerzas y energías.",
     formula: "E_m + E_{disipada} = E_0 + W_{lanzadores}"
   },
   {
@@ -63,7 +63,7 @@ export const MODEL_CARDS: readonly ModelCard[] = Object.freeze([
   {
     id: "validation",
     title: "Validación",
-    text: "Pruebas automáticas contra soluciones cerradas: plano inclinado, energía, frenado con y sin aire, velocidad terminal, lanzador, frenos de ajuste, resorte, loop, cresta y la Tabla 5 del anexo. El CSV del script headless permite auditar cada estado.",
+    text: "Pruebas automáticas contra soluciones cerradas: plano inclinado, energía, frenado con y sin aire, velocidad terminal, lanzador, frenos de ajuste, resorte, loop, cresta, la Tabla 5 del anexo y una prueba de equivalencia con el modelo anterior. El CSV del script headless permite auditar cada estado.",
     formula: "d_{det} = v_E²/(2·a_f)    v_t² = 2·m·g·sin θ/(ρ·C_dA)"
   }
 ]);
