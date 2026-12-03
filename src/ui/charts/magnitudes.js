@@ -69,10 +69,12 @@ export function isTrackAxis(id) {
 }
 
 /**
- * Título de un eje: nombre, símbolo y unidad («Altura y (m)»).
+ * Título de un eje: nombre, símbolo y unidad («Altura y (m)»). Un símbolo con
+ * subíndice («a_t») no va: el lienzo no tiene subíndices y el nombre ya lo dice.
  * @param {string} id
  */
 export function axisTitle(id) {
   const item = magnitude(id);
-  return TRACK_AXIS_TITLES[/** @type {"time"|"distance"} */ (item.id)] ?? `${item.label} ${item.symbol} (${item.unit})`;
+  const symbol = item.symbol.includes("_") ? "" : ` ${item.symbol}`;
+  return TRACK_AXIS_TITLES[/** @type {"time"|"distance"} */ (item.id)] ?? `${item.label}${symbol} (${item.unit})`;
 }

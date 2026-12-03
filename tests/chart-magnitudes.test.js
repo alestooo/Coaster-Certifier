@@ -33,6 +33,12 @@ describe("Magnitudes que se pueden graficar", () => {
     expect(axisTitle("speed")).toBe("Rapidez v (m/s)");
   });
 
+  test("un símbolo con subíndice no va en el título del eje (el lienzo no tiene subíndices): basta el nombre", () => {
+    expect(axisTitle("tangentialAcceleration")).toBe("Aceleración tangencial (m/s²)");
+    expect(axisTitle("dissipated")).toBe("Energía disipada (kJ)");
+    for (const item of MAGNITUDES) expect(axisTitle(item.id), item.id).not.toContain("_");
+  });
+
   test("un id desconocido es el tiempo", () => {
     expect(magnitude("nada").id).toBe("time");
   });

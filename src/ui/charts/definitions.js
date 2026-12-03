@@ -180,8 +180,8 @@ const DEFINITIONS = Object.freeze([
     unit: "m/s²",
     yTitle: "a (m/s²)",
     series: [
-      { key: "tangential", label: "Tangencial a_t", color: CHART_PALETTE.tangential, read: state => state.tangentialAcceleration },
-      { key: "normalAcceleration", label: "Normal a_n (con signo)", color: CHART_PALETTE.normalAcceleration, read: state => state.normalAcceleration }
+      { key: "tangential", label: "Tangencial aₜ", color: CHART_PALETTE.tangential, read: state => state.tangentialAcceleration },
+      { key: "normalAcceleration", label: "Normal aₙ (con signo)", color: CHART_PALETTE.normalAcceleration, read: state => state.normalAcceleration }
     ],
     references: () => [{ value: 0, label: "0", color: CHART_PALETTE.limit }],
     band: () => null,

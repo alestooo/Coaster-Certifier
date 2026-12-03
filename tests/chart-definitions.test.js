@@ -94,6 +94,16 @@ describe("Leyendas de las tarjetas", () => {
     }
   });
 
+  test("ninguna leyenda muestra un guion bajo: las aceleraciones usan aₜ y aₙ", () => {
+    for (const kind of CHART_KINDS) {
+      for (const item of chartDefinition(kind.id).series) {
+        expect(legendLabel(item, true), kind.id).not.toContain("_");
+        expect(legendLabel(item, false), kind.id).not.toContain("_");
+      }
+    }
+    expect(chartDefinition("acceleration").series.map(item => item.label)).toEqual(["Tangencial aₜ", "Normal aₙ (con signo)"]);
+  });
+
   test("las energías se leen cortas en pantalla", () => {
     expect(chartDefinition("energy").series.map(item => legendLabel(item, true))).toEqual(["Cinética", "Potencial", "Elástica", "Mecánica"]);
   });

@@ -5,6 +5,7 @@
  */
 import { formatNumber, formatSigned, formatSpeed } from "../../ui/format";
 import { brakingCard } from "../braking-card";
+import { formatValue } from "../value-format";
 import type { Tone as AuditTone } from "../audit";
 import type { AuditResult } from "../live-audit.svelte";
 import type { Passenger } from "../../game/passengers";
@@ -44,16 +45,11 @@ export function issuedText(date: Date): string {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** Un límite de la regla: «5», «4,5» o «4,25». */
-function limit(value: number): string {
-  const digits = Number.isInteger(value) ? 0 : Number.isInteger(value * 10) ? 1 : 2;
-  return formatNumber(value, digits);
-}
-
+/** Los límites de la regla con los decimales del paso de su campo («5,0 g»), como en Reglas. */
 function criteriaText(config: SimulationConfig): string {
   return config.contactModel === "strict"
-    ? `fuerza g mayor que 0 g y hasta ${limit(config.maxLoad)} g · siempre apoyado`
-    : `fuerza g entre ${limit(config.minLoad)} y ${limit(config.maxLoad)} g · ruedas anti-levantamiento`;
+    ? `fuerza g mayor que 0 g y hasta ${formatValue("maxLoad", config.maxLoad)} · siempre apoyado`
+    : `fuerza g entre ${formatValue("minLoad", config.minLoad)} y ${formatValue("maxLoad", config.maxLoad)} · ruedas anti-levantamiento`;
 }
 
 function trainText(config: SimulationConfig, passengers: readonly Passenger[]): string {

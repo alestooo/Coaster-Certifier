@@ -57,7 +57,7 @@ describe("modelo del informe", () => {
     expect(plain(value(anexoDoc, "Emitido"))).toBe("2 de diciembre de 2026, 12:23");
     expect(plain(value(anexoDoc, "Tren"))).toBe("1 carro · 2 pasajeros");
     expect(plain(value(anexoDoc, "Masa total"))).toBe(`${formatNumber(anexo.config.mass, 0)} kg`);
-    expect(plain(value(anexoDoc, "Criterios"))).toBe("fuerza g mayor que 0 g y hasta 5 g · siempre apoyado");
+    expect(plain(value(anexoDoc, "Criterios"))).toBe("fuerza g mayor que 0 g y hasta 5,0 g · siempre apoyado");
     expect(plain(value(anexoDoc, "Elaborado con"))).toBe("Coaster-Certifier — Grupo A, Física I (FUN-18), Universidad CENFOTEC");
     expect(anexoDoc.footer).toBe("Coaster-Certifier · Informe de certificación · Trazado del anexo");
   });

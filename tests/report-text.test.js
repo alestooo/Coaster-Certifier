@@ -22,7 +22,7 @@ describe("Resultado del informe en español", () => {
     expect(run.verdict.approved).toBe(true);
     expect(lines).toHaveLength(3);
     expect(lines.join(" ")).not.toMatch(DOT_DECIMAL);
-    expect(lines[0]).toMatch(/quedó detenido a \d+,\d\d m/);
+    expect(lines[0]).toMatch(/quedó detenido a \d+,\d m,/);
     // «Siempre apoyado» (el modelo por defecto) no usa n_mín: exige N > 0, como dice el dictamen.
     expect(config.contactModel).toBe("strict");
     expect(lines[1]).toContain("mayor que 0 g (siempre apoyado) y hasta 5,0 g");
