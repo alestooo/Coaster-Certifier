@@ -6,7 +6,8 @@
   import Meter from "../ui/Meter.svelte";
   import Button from "../ui/Button.svelte";
   import type { SimulationConfig } from "../../lib/types";
-  import { formatNumber, formatSeconds, formatSigned, formatSpeed } from "../../ui/format";
+  import { formatNumber, formatSpeed } from "../../ui/format";
+  import { formatValue } from "../../lib/value-format";
   import ActionMenu from "../ui/ActionMenu.svelte";
   import { designCheckText } from "../../lib/design-checks-text";
   import { carLabel } from "../../lib/report-text";
@@ -71,15 +72,15 @@
           min={0}
           max={report.maxG.limit}
           tone={meterTone(report.maxG.tone)}
-          valueText={`${formatNumber(report.maxG.value, 2)} g de ${formatNumber(report.maxG.limit, 1)} g`}
+          valueText={`${formatNumber(report.maxG.value, 2)} g de ${formatValue("maxLoad", report.maxG.limit)}`}
         />
-        <small>límite {formatNumber(report.maxG.limit, 1)} g · en {report.maxG.section}</small>
+        <small>límite {formatValue("maxLoad", report.maxG.limit)} · en {report.maxG.section}</small>
       </li>
       <li class={report.minG.tone}>
         <span>Fuerza g mínima</span>
         <strong>{formatNumber(report.minG.value, 2)} g</strong>
         <small>
-          {config.contactModel === "strict" ? "límite > 0 g (siempre apoyado)" : `límite ${formatSigned(report.minG.limit, 1)} g`}
+          {config.contactModel === "strict" ? "límite > 0 g (siempre apoyado)" : `límite ${formatValue("minLoad", report.minG.limit)}`}
           · en {report.minG.section}
         </small>
       </li>
@@ -125,7 +126,7 @@
                 <strong>{issue.title}</strong>
                 <span>{issue.detail}</span>
                 {#if violation}
-                  <small>{violation.condition} · t = {formatSeconds(violation.time)} · s = {formatNumber(violation.position, 1)} m{violation.car === undefined ? "" : ` · ${carLabel(violation.car)}`}</small>
+                  <small>{violation.condition} · t = {formatNumber(violation.time, 1)} s · s = {formatNumber(violation.position, 1)} m{violation.car === undefined ? "" : ` · ${carLabel(violation.car)}`}</small>
                 {/if}
               </span>
             </button>

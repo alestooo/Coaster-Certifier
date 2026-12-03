@@ -1475,6 +1475,49 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("5 carros · 2 pasajeros");
   });
 
+  test("el dictamen muestra el instante del incumplimiento con un decimal, como la reproducción", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await verdict(page).click();
+    const issues = page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" });
+
+    await expect(issues.locator("small").first()).toHaveText(/t = \d+,\d s/);
+    await expect(issues.locator("small").first()).not.toHaveText(/t = \d+,\d\d/);
+  });
+
+  test("la manija del radio de la cresta se lee sin decimales, como su campo (paso 1 m)", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /^Cresta de la colina/ }).click();
+
+    // La manija sobre la pista (el slider del panel se llama igual).
+    const radius = page.locator('[role="slider"][aria-valuetext^="Radio de la cresta:"]');
+    await expect(radius).toHaveAttribute("aria-valuetext", /^Radio de la cresta: \d+ m$/);
+  });
+
+  test("los rangos de los valores del optimizador usan los decimales de cada campo", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Optimizar el diseño" }).click();
+    const panel = page.getByRole("complementary", { name: "Optimizar" });
+
+    // d_f se edita de a 1 m (sin decimales) y H de a 0,5 m (uno).
+    await expect(panel.getByRole("button", { name: "Zona de frenado" })).toHaveAttribute("title", /^Zona de frenado: de \d+ a \d+ m$/);
+    await expect(panel.getByRole("button", { name: "Altura inicial" })).toHaveAttribute("title", /^Altura inicial: de \d+,\d a \d+,\d m$/);
+  });
+
+  test("la masa de un asiento se lee como en su campo", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /Tren y pasajeros/ }).click();
+    const panel = page.getByRole("complementary", { name: "Tren y pasajeros" });
+    const mass = panel.getByRole("textbox", { name: "Masa de Ana" });
+
+    await mass.fill("72,25");
+    await mass.press("Enter");
+
+    await expect(mass).toHaveValue("72,25");
+    await expect(panel.locator(".seat.active small")).toHaveText("72,25 kg");
+  });
+
   test("optimizar la altura del anexo: muestra el resultado verificado y qué lo limita, se aplica y se deshace desde el aviso", async ({ page }) => {
     await openWorkshop(page);
     const heightOfA = async () => Number(await handle(page, /Cima de la subida A/).getAttribute("aria-valuenow"));

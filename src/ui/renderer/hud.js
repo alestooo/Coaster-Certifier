@@ -3,6 +3,7 @@ import { panel, arrow, clamp, fmt, FONT_FAMILY } from "./draw.js";
 import { CART, DESIGN_PX_PER_METRE } from "./train.js";
 import { forceArrows } from "./forces.js";
 import { symbolParts } from "../format.ts";
+import { formatValue } from "../../lib/value-format.ts";
 
 const GAUGE = Object.freeze({
   radius: 44,
@@ -42,6 +43,15 @@ function loadColor(load, minLoad, maxLoad) {
   if (load < minLoad || load > maxLoad) return PALETTE.danger;
   if (load < minLoad + band || load > maxLoad - band) return PALETTE.warning;
   return PALETTE.safe;
+}
+
+/**
+ * Límites del medidor de fuerza g, como en su campo: «−1,0 g» y «5,0 g».
+ * @param {{ minLoad: number, maxLoad: number }} config
+ * @returns {[string, string]}
+ */
+export function gaugeLimitTexts(config) {
+  return [formatValue("minLoad", config.minLoad), formatValue("maxLoad", config.maxLoad)];
 }
 
 /**
@@ -96,9 +106,10 @@ export function drawGauge({ ctx, camera, scene }) {
   ctx.fillStyle = PALETTE.muted;
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
-  ctx.fillText(`${fmt(config.minLoad, 0)} g`, centerX - GAUGE.radius - 8, centerY + 4);
+  const [minText, maxText] = gaugeLimitTexts(config);
+  ctx.fillText(minText, centerX - GAUGE.radius - 8, centerY + 4);
   ctx.textAlign = "right";
-  ctx.fillText(`${fmt(config.maxLoad, 0)} g`, centerX + GAUGE.radius + 8, centerY + 4);
+  ctx.fillText(maxText, centerX + GAUGE.radius + 8, centerY + 4);
 
   ctx.textAlign = "center";
   ctx.font = `800 15px ${FONT_FAMILY}`;

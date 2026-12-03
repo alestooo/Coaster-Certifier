@@ -4,6 +4,7 @@
   import AreaStatus from "./AreaStatus.svelte";
   import { moveElement, setPointLoop, setHill, setZone, elementLimits, type TrackEdit } from "../../lib/track-edit";
   import { formatNumber } from "../../ui/format";
+  import { formatValue } from "../../lib/value-format";
   import { fieldByKey } from "../../lib/field-definitions";
   import { POSITION, HEIGHT, LENGTH, POWER, ACCELERATION, DAMPING, END } from "../../lib/element-values";
   import { APPROACH_LENGTH } from "../../physics/index.js";
@@ -138,7 +139,7 @@
       {...ACCELERATION}
       value={zone.maxAcceleration}
       limits={elementLimits(config, index, "maxAcceleration")}
-      hint={`≈ ${formatNumber(zone.maxAcceleration / config.gravity, 2)} g · regla: hasta ${formatNumber(config.maxLaunchAcceleration, 1)} g`}
+      hint={`≈ ${formatNumber(zone.maxAcceleration / config.gravity, 2)} g · regla: hasta ${formatValue("maxLaunchAcceleration", config.maxLaunchAcceleration)}`}
       onInput={value => commit(elementLimits(config, index, "maxAcceleration"), value, maxAcceleration => setZone(config, index, { maxAcceleration }))}
       {onGesture}
     />

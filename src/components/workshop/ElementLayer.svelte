@@ -16,7 +16,8 @@
   import { loopHandleLayout, type ScreenPoint } from "../../lib/loop-handle-layout";
   import { menuPlacement, type Box } from "../../lib/toolbar-placement";
   import { onPointerRelease } from "../../lib/pointer-release";
-  import { formatNumber } from "../../ui/format";
+  import { formatStepped, formatValue } from "../../lib/value-format";
+  import { POSITION, HEIGHT, LENGTH, END } from "../../lib/element-values";
   import { letterName } from "../../lib/point-legend";
   import Sym from "../ui/Sym.svelte";
   import ReadoutCard from "./ReadoutCard.svelte";
@@ -275,14 +276,14 @@
   /** Valor y texto hablado de una manija de un eje. */
   function axisValue(handle: ElementHandle): { value: number; text: string } {
     const element = config.track[handle.index];
-    if (handle.kind === "end") return { value: handle.x, text: `E en x = ${formatNumber(handle.x, 1)} m` };
+    if (handle.kind === "end") return { value: handle.x, text: `E en x = ${formatStepped(handle.x, END)}` };
     if (handle.kind === "zoneEnd" && (element?.type === "booster" || element?.type === "trim")) {
-      return { value: element.length, text: `Largo: ${formatNumber(element.length, 1)} m` };
+      return { value: element.length, text: `Largo: ${formatStepped(element.length, LENGTH)}` };
     }
-    if (element?.type === "hill") return { value: element.crestRadius, text: `Radio de la cresta: ${formatNumber(element.crestRadius, 1)} m` };
+    if (element?.type === "hill") return { value: element.crestRadius, text: `Radio de la cresta: ${formatValue("hillCrestRadius", element.crestRadius)}` };
     const loop = element?.type === "point" ? element.loop : undefined;
-    if (handle.kind === "loopTop") return { value: loop?.height ?? 0, text: `Altura del loop: ${formatNumber(loop?.height ?? 0, 1)} m` };
-    return { value: loop?.topRadius ?? 0, text: `Radio en la cima: ${formatNumber(loop?.topRadius ?? 0, 2)} m` };
+    if (handle.kind === "loopTop") return { value: loop?.height ?? 0, text: `Altura del loop: ${formatValue("loopHeight", loop?.height ?? 0)}` };
+    return { value: loop?.topRadius ?? 0, text: `Radio en la cima: ${formatValue("loopTopRadius", loop?.topRadius ?? 0)}` };
   }
 
   /** Teclado de las manijas de un eje: como un slider. */
@@ -419,19 +420,19 @@
     <div class="label" style:translate={place(labelled.x, labelled.y)}>
       <strong>
         {#if labelled.kind === "point"}
-          x {formatNumber(labelled.x, 1)} m · altura {formatNumber(labelled.y, 1)} m
+          x {formatStepped(labelled.x, POSITION)} · altura {formatStepped(labelled.y, HEIGHT)}
         {:else if labelled.kind === "hillCrest" && element?.type === "hill"}
-          x {formatNumber(element.x, 1)} m · <Sym symbol="h_c" /> = {formatNumber(element.height, 1)} m
+          x {formatStepped(element.x, POSITION)} · <Sym symbol="h_c" /> = {formatValue("hillHeight", element.height)}
         {:else if labelled.kind === "hillRadius" && element?.type === "hill"}
-          <Sym symbol="ρ_c" /> = {formatNumber(element.crestRadius, 1)} m
+          <Sym symbol="ρ_c" /> = {formatValue("hillCrestRadius", element.crestRadius)}
         {:else if labelled.kind === "end"}
-          E en x = {formatNumber(labelled.x, 1)} m
+          E en x = {formatStepped(labelled.x, END)}
         {:else if labelled.kind === "zoneStart"}
-          x {formatNumber(labelled.x, 1)} m · altura {formatNumber(labelled.y, 1)} m
+          x {formatStepped(labelled.x, POSITION)} · altura {formatStepped(labelled.y, HEIGHT)}
         {:else if labelled.kind === "zoneEnd" && (element?.type === "booster" || element?.type === "trim")}
-          Largo {formatNumber(element.length, 1)} m
+          Largo {formatStepped(element.length, LENGTH)}
         {:else if element?.type === "point" && element.loop}
-          <Sym symbol="h_L" /> = {formatNumber(element.loop.height, 1)} m · R = {formatNumber(element.loop.topRadius, 2)} m
+          <Sym symbol="h_L" /> = {formatValue("loopHeight", element.loop.height)} · R = {formatValue("loopTopRadius", element.loop.topRadius)}
         {/if}
       </strong>
       {#if edit?.id === labelled.id && edit.reason}<em>{edit.reason}</em>{/if}

@@ -10,6 +10,7 @@
   import { optimizationVariables, defaultVariables, OBJECTIVES, OPTIMIZATION_BUDGET } from "../../physics/index.js";
   import type { OptimizerJob, ObjectiveId } from "../../lib/optimizer.svelte";
   import { formatNumber } from "../../ui/format";
+  import { valueDecimals } from "../../lib/value-format";
   import { designKey } from "../../lib/design-key";
   import type { AuditResult } from "../../lib/live-audit.svelte";
   import type { SimulationConfig } from "../../lib/types";
@@ -164,7 +165,7 @@
           class="chip toggle-button"
           aria-pressed={on}
           aria-label={variable.label}
-          title={`${variable.label}: de ${formatNumber(variable.range[0] / variable.scale, 2)} a ${formatNumber(variable.range[1] / variable.scale, 2)} ${variable.unit}`}
+          title={`${variable.label}: de ${formatNumber(variable.range[0] / variable.scale, valueDecimals(variable.key))} a ${formatNumber(variable.range[1] / variable.scale, valueDecimals(variable.key))} ${variable.unit}`}
           onclick={() => toggle(variable.id)}
         >
           {#if on}<Check size={12} aria-hidden="true" />{/if}

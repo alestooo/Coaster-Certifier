@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatNumber } from "../../ui/format";
+  import { shownDecimals } from "../../lib/ui/slider-scale";
   import { Shuffle, RotateCcw, User, Users, TramFront, Minus, Plus } from "lucide-svelte";
   import Avatar, { type Reaction } from "../Avatar.svelte";
   import ColorPicker from "../ColorPicker.svelte";
@@ -89,6 +90,8 @@
 
   /** Error de masa del panel; lo anuncia el campo que lo causa. */
   const MASS_ERROR_ID = "passenger-mass-error";
+  /** Paso de las masas (kg): el del campo y el del asiento, que se leen igual. */
+  const MASS_STEP = 1;
 
   function massOutOfRange(mass: number): boolean {
     return mass < MIN_PASSENGER_MASS || mass > MAX_PASSENGER_MASS;
@@ -131,7 +134,7 @@
             {#if person}
               <button type="button" class="seat" class:active={seat === index} aria-pressed={seat === index} onclick={() => (selected = seat)}>
                 <Avatar passenger={person} size={34} />
-                <span>{person.name}<small>{formatNumber(person.mass, Number.isInteger(person.mass) ? 0 : 1)} kg</small></span>
+                <span>{person.name}<small>{formatNumber(person.mass, shownDecimals(person.mass, MASS_STEP))} kg</small></span>
               </button>
             {:else}
               <!-- Los pasajeros se sientan en orden: tocar un asiento libre sienta a los que faltan hasta él. -->
@@ -168,7 +171,7 @@
               <!-- Un campo vacío o ilegible no cambia nada (sin «NaN kg»). -->
               <NumberField
                 value={passenger.mass}
-                step={1}
+                step={MASS_STEP}
                 unit="kg"
                 label={`Masa de ${passenger.name}`}
                 invalid={massOutOfRange(passenger.mass)}
