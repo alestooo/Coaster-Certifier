@@ -3,7 +3,7 @@
   import ParamSlider from "../ui/ParamSlider.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import { buildTrack, resolveConfig, copyElement, DEFAULT_LIFT, LIFT_LIMITS } from "../../physics/index.js";
-  import { liftText } from "../../lib/report-text";
+  import { liftReading } from "../../lib/report-text";
   import { explainConfigError } from "../../lib/handles";
   import type { SimulationConfig, TrackElement } from "../../lib/types";
 
@@ -19,6 +19,7 @@
   }
 
   let { config, onTrack, onGesture }: Props = $props();
+  let reading = $derived(liftReading(config));
 
   type Lift = { angle: number; efficiency: number; chainSpeed: number };
   const DEGREES = 180 / Math.PI;
@@ -110,7 +111,7 @@
     />
   {/if}
 
-  <p class="reading" role="status">{liftText(config)}</p>
+  {#if reading}<p class="reading" role="status">{reading}</p>{/if}
   {#if reason}<p class="reason" role="alert">{reason}</p>{/if}
 </section>
 

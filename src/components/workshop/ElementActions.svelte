@@ -79,18 +79,18 @@
 
 {#if element}
   <div class="actions" role="toolbar" aria-orientation="vertical" aria-label={name}>
-    <button type="button" aria-label="Agregar punto" title="Agregar punto" onclick={() => addAfter("point")}><Plus size={14} /> <span>Agregar punto</span></button>
-    <button type="button" aria-label="Agregar colina" title="Agregar colina" onclick={() => addAfter("hill")}><Mountain size={14} /> <span>Agregar colina</span></button>
-    <button type="button" aria-label="Agregar lanzador" title="Agregar lanzador" onclick={() => addAfter("booster")}><Zap size={14} /> <span>Agregar lanzador</span></button>
-    <button type="button" aria-label="Agregar frenos de ajuste" title="Agregar frenos de ajuste" onclick={() => addAfter("trim")}><Magnet size={14} /> <span>Agregar frenos de ajuste</span></button>
+    <button type="button" onclick={() => addAfter("point")}><Plus size={14} /> <span>Agregar punto</span></button>
+    <button type="button" onclick={() => addAfter("hill")}><Mountain size={14} /> <span>Agregar colina</span></button>
+    <button type="button" onclick={() => addAfter("booster")}><Zap size={14} /> <span>Agregar lanzador</span></button>
+    <button type="button" onclick={() => addAfter("trim")}><Magnet size={14} /> <span>Agregar frenos de ajuste</span></button>
     {#if element.type === "point"}
-      <button type="button" aria-label={loop ? "Quitar loop" : "Agregar loop"} title={loop ? "Quitar loop" : "Agregar loop"} onclick={switchLoop}>
+      <button type="button" onclick={switchLoop}>
         {#if loop}<CircleOff size={14} /> <span>Quitar loop</span>{:else}<CircleDot size={14} /> <span>Agregar loop</span>{/if}
       </button>
     {/if}
     {#if element.type !== "start" && element.type !== "end"}
       <hr aria-hidden="true" />
-      <button type="button" class="danger" aria-label={deleteLabel} title={deleteLabel} onclick={remove}><Trash2 size={14} /> <span>{deleteLabel}</span></button>
+      <button type="button" class="danger" onclick={remove}><Trash2 size={14} /> <span>{deleteLabel}</span></button>
     {/if}
     {#if reason}<em role="status">{reason}</em>{/if}
   </div>

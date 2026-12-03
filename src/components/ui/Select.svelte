@@ -35,6 +35,13 @@
   let trigger: HTMLButtonElement | undefined = $state();
   let popover: Popover;
   let open = $state(false);
+  /** El valor no entra en el botón: el tooltip lo muestra entero (si entra, repetiría lo visible). */
+  let cut = $state(false);
+  let valueText: HTMLSpanElement | undefined = $state();
+
+  function measure() {
+    cut = !!valueText && valueText.scrollWidth > valueText.clientWidth;
+  }
   /**
    * El segundo clic sobre el botón cierra: al presionar, la lista (popover
    * con cierre al tocar afuera) ya se cierra sola, y el clic no debe abrirla otra vez.
@@ -105,17 +112,18 @@
   bind:this={trigger}
   type="button"
   class="trigger {size}"
-  title={`${label}: ${current?.label ?? ""}`}
+  title={cut ? `${label}: ${current?.label ?? ""}` : undefined}
   aria-haspopup="listbox"
   aria-expanded={open}
   aria-controls={listId}
   aria-label={`${label}: ${current?.label ?? ""}`}
+  onpointerenter={measure}
   onpointerdown={() => (closeOnClick = open)}
   onclick={toggleFromClick}
   onkeydown={triggerKey}
 >
   {#if prefix}<span class="prefix" aria-hidden="true">{prefix}</span>{/if}
-  <span class="value">{current?.label ?? ""}</span>
+  <span class="value" bind:this={valueText}>{current?.label ?? ""}</span>
   <ChevronDown size={size === "sm" ? 14 : 15} />
 </button>
 

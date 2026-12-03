@@ -57,7 +57,6 @@
         {#if report.approved}<CheckCircle2 size={28} />{:else}<XCircle size={28} />{/if}
         <div>
           <strong>{report.approved ? "APROBADO" : "RECHAZADO"}</strong>
-          <span>{report.headline}</span>
         </div>
       </div>
     {/key}
@@ -126,7 +125,7 @@
                 <strong>{issue.title}</strong>
                 <span>{issue.detail}</span>
                 {#if violation}
-                  <small>{violation.condition} · t = {formatNumber(violation.time, 1)} s · s = {formatNumber(violation.position, 1)} m{violation.car === undefined ? "" : ` · ${carLabel(violation.car)}`}</small>
+                  <small>t = {formatNumber(violation.time, 1)} s · s = {formatNumber(violation.position, 1)} m{violation.car === undefined ? "" : ` · ${carLabel(violation.car)}`}</small>
                 {/if}
               </span>
             </button>

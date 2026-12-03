@@ -90,8 +90,6 @@
       onInput={value => commit(elementLimits(config, index, "loopTopRadius"), value, radius => setPointLoop(config, index, loop.height, radius))}
       {onGesture}
     />
-  {:else}
-    <p class="tip">Agregar a su lado, poner el loop o borrarlo: en el menú del punto (junto al punto en la pista; en el teléfono, acá abajo).</p>
   {/if}
 {:else if element?.type === "hill"}
   {@const hill = element}
@@ -168,18 +166,10 @@
 {#if reason}<p class="reason" role="status">{reason}</p>{/if}
 
 <style>
-  .tip,
   .reason {
     margin: var(--space-2) 0 0;
     font-size: var(--text-12);
     line-height: 1.45;
-  }
-
-  .tip {
-    color: var(--muted);
-  }
-
-  .reason {
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
     background: var(--accent-soft);

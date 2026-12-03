@@ -96,7 +96,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
         unit: "m/s",
         step: 0.1,
         help: "Rapidez con la que el tren pasa por la cima A. El anexo propone entre 0,5 y 5 m/s.",
-        hint: config => (config.initialSpeed === 0 ? "Parte desde el reposo" : `${formatNumber(kmh(config.initialSpeed), 1)} km/h`)
+        hint: config => (config.initialSpeed === 0 ? "" : `${formatNumber(kmh(config.initialSpeed), 1)} km/h`)
       },
       {
         key: "friction",
@@ -104,9 +104,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
         label: "Fricción (rodadura y aire)",
         unit: "",
         step: 0.001,
-        help: "Coeficiente efectivo: la fricción vale f = μ·N y se opone al movimiento. Si el aire está en 0 (C_dA = 0), μ también lo representa; con aire, μ queda solo como rodadura.",
-        hint: config =>
-          config.friction === 0 ? "Sin pérdidas: caso ideal" : `Se opone con el ${formatNumber(100 * config.friction, 1)} % de la fuerza normal`
+        help: "Coeficiente efectivo: la fricción vale f = μ·N y se opone al movimiento (μ = 0,02 es el 2 % de la normal; en 0 no hay pérdidas). Si el aire está en 0 (C_dA = 0), μ también lo representa; con aire, μ queda solo como rodadura."
       },
       {
         key: "airDragArea",
@@ -117,7 +115,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
         help: "Resistencia del aire F = ½·ρ·C_dA·v², con ρ = 1,2 kg/m³: crece con el cuadrado de la rapidez. Un tren de varios carros ronda 2 a 4 m². En 0 no hay aire.",
         hint: config =>
           config.airDragArea === 0
-            ? "Sin aire: μ representa todas las pérdidas"
+            ? ""
             : `A 20 m/s el aire empuja con ${formatNumber((0.5 * config.airDensity * config.airDragArea * 400) / 1000, 2)} kN en contra`
       }
     ]
@@ -144,7 +142,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
         help: "Desaceleración constante mientras frena. El anexo la limita a 1 g (9,81 m/s²) por comodidad.",
         visible: isStation,
         hint: config =>
-          `≈ ${formatNumber(config.brakeDeceleration / config.gravity, 2)} g · pierde ${formatNumber(config.brakeDeceleration, 1)} m/s cada segundo`
+          `≈ ${formatNumber(config.brakeDeceleration / config.gravity, 2)} g`
       },
       {
         key: "springConstant",
@@ -165,7 +163,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
         step: 50,
         help: "Disipa energía con una fuerza −c·v. Con 0 el resorte devuelve toda la energía.",
         visible: isSpring,
-        hint: config => (config.springDamping === 0 ? "Sin amortiguador: el tren rebota sin detenerse" : "Disipa la energía del rebote")
+        hint: config => (config.springDamping === 0 ? "Sin amortiguador: el tren rebota sin detenerse" : "")
       },
       {
         key: "maxCompression",

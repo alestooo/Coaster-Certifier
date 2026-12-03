@@ -115,7 +115,7 @@
     <span class="cars-label"><TramFront size={14} aria-hidden="true" /> Carros del tren</span>
     <Segmented label="Carros del tren" size="sm" block value={String(trainCars)} options={CAR_OPTIONS} onChange={value => onTrainCars(Number(value))} />
     <small>
-      Cada carro lleva {SEATS_PER_CART} pasajeros. {neededCars > 1 ? `Con ${passengers.length}, al menos ${neededCars} carros. ` : ""}Los asientos vacíos suman la masa del carro; con más carros, cada uno siente su propia fuerza g.
+      {neededCars > 1 ? `Con ${passengers.length}, al menos ${neededCars} carros. ` : ""}Los asientos vacíos suman la masa del carro; con más carros, cada uno siente su propia fuerza g.
     </small>
   </div>
 

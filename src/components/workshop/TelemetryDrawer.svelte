@@ -116,7 +116,6 @@
       <div><dt>Fuerza g</dt><dd>{formatNumber(sample.load, 2)} <small>g</small></dd></div>
       <div class="optional"><dt>Energía mecánica</dt><dd>{formatNumber(sample.energies.mechanical / J_PER_KJ, 1)} <small>kJ</small></dd></div>
       <div class="optional"><dt>Tramo</dt><dd class="section">{sample.section}</dd></div>
-      <div><dt>Tiempo</dt><dd>{formatNumber(sample.time, 1)} <small>s</small></dd></div>
     </dl>
 
     {#if open}

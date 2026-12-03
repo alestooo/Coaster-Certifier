@@ -32,7 +32,7 @@ describe("Mensajes de validación legibles", () => {
 });
 
 describe("Pistas calculadas junto a cada control", () => {
-  test("la desaceleración de los frenos se expresa en g y en m/s perdidos por segundo", () => {
+  test("la desaceleración de los frenos se expresa en g (los m/s por segundo son el valor del campo)", () => {
     // Arrange
     const config = resolveConfig({ brakeDeceleration: 5 });
     const field = fieldByKey("brakeDeceleration");
@@ -41,8 +41,7 @@ describe("Pistas calculadas junto a cada control", () => {
     const hint = field?.hint?.(config);
 
     // Assert
-    expect(hint).toMatch(/0,51 g/);
-    expect(hint).toMatch(/5,0 m\/s cada segundo/);
+    expect(hint).toBe("≈ 0,51 g");
   });
 });
 
@@ -81,3 +80,27 @@ describe("Campos visibles según el trazado y los sistemas elegidos", () => {
     expect(keysFor({ contactModel: "safety-wheels" })).toContain("minLoad");
   });
 });
+
+describe("Lecturas de los campos: solo lo que el valor no dice", () => {
+  const config = resolveConfig({ mapId: "reference" });
+  const hint = (key, patch = {}) => fieldByKey(key)?.hint?.({ ...config, ...patch }) ?? "";
+
+  test("un valor en cero no se repite con palabras", () => {
+    expect(hint("initialSpeed", { initialSpeed: 0 })).toBe("");
+    expect(hint("airDragArea", { airDragArea: 0 })).toBe("");
+  });
+
+  test("μ no tiene lectura: su significado está en la ayuda", () => {
+    expect(fieldByKey("friction")?.hint).toBeUndefined();
+  });
+
+  test("a_f se lee solo en g (la frase en m/s repetía el valor)", () => {
+    expect(hint("brakeDeceleration", { brakeDeceleration: 6 })).toBe("≈ 0,61 g");
+  });
+
+  test("el amortiguador solo avisa cuando falta", () => {
+    expect(hint("springDamping", { springDamping: 500 })).toBe("");
+    expect(hint("springDamping", { springDamping: 0 })).toMatch(/rebota/);
+  });
+});
+

@@ -183,7 +183,8 @@ test.describe("Taller de diseño", () => {
     await dragBrakeEndTowardsEntry(page);
 
     await expect(verdict(page)).toContainText(/Rechazado: no se detiene a tiempo/);
-    await expect(page.getByRole("complementary", { name: "Frenado" })).toContainText(/necesita \d+ m/);
+    // Una distancia medida: un decimal (los metros disponibles son d_f, sin decimales).
+    await expect(page.getByRole("complementary", { name: "Frenado" })).toContainText(/necesita \d+,\d m/);
 
     await page.keyboard.press("Control+z");
     await expect(verdict(page)).toContainText("Aprobado");
@@ -1475,6 +1476,72 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("dialog", { name: /Informe de certificación/ })).toContainText("5 carros · 2 pasajeros");
   });
 
+  test("los paneles no tienen un subtítulo que repita su título o su contenido; el del problema dice solo cuándo", async ({ page }) => {
+    await openWorkshop(page);
+    const subtitle = (name: string | RegExp) => page.getByRole("complementary", { name }).locator("header .heading p");
+
+    await page.getByRole("button", { name: "Reglas", exact: true }).click();
+    await expect(page.getByRole("complementary", { name: "Reglas y precisión" })).toBeVisible();
+    await expect(subtitle("Reglas y precisión")).toHaveCount(0);
+    await page.getByRole("button", { name: "Estimación", exact: true }).click();
+    await expect(subtitle("Estimación")).toHaveCount(0);
+    await page.getByRole("button", { name: /Tren y pasajeros/ }).click();
+    await expect(subtitle("Tren y pasajeros")).toHaveCount(0);
+    await verdict(page).click();
+    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Optimizar el diseño" }).click();
+    await expect(subtitle("Optimizar")).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Optimizar" })).not.toContainText("sin dejar de aprobar");
+
+    await chooseInPicker(page, /Loop circular/);
+    await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
+    await expect(issuePanel(page).locator("header .heading p")).toHaveText(/^a los \d+,\d s$/);
+  });
+
+  test("el dictamen no repite la regla ni la lista de incumplimientos", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    const panel = page.getByRole("complementary", { name: "Dictamen" });
+    await expect(panel.locator(".badge")).toHaveText(/^\s*APROBADO\s*$/);
+
+    // Elegir otro trazado cierra el panel: se vuelve a abrir con el dictamen nuevo.
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText("Rechazado");
+    await verdict(page).click();
+    await expect(panel.locator(".badge")).toHaveText(/^\s*RECHAZADO\s*$/);
+    await expect(panel.getByRole("list", { name: "Incumplimientos" }).locator("small").first()).not.toContainText("≤");
+  });
+
+  test("el menú del punto y su panel no repiten el texto visible", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /^Punto 2:/ }).click();
+    const menu = page.getByRole("toolbar", { name: "Punto 2" });
+    await expect(menu).toBeVisible();
+
+    for (const button of await menu.getByRole("button").all()) {
+      expect(await button.getAttribute("title")).toBeNull();
+      expect(await button.getAttribute("aria-label")).toBeNull();
+    }
+    await expect(menu.getByRole("button", { name: "Agregar colina" })).toBeVisible();
+    await expect(page.locator(".tip")).toHaveCount(0);
+  });
+
+  test("Tren y pasajeros no repite cuántos van por carro", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /Tren y pasajeros/ }).click();
+
+    await expect(page.getByRole("complementary", { name: "Tren y pasajeros" })).not.toContainText("Cada carro lleva");
+  });
+
+  test("el selector de un eje solo tiene tooltip si su valor no entra", async ({ page }) => {
+    await openWorkshop(page);
+    const trigger = page.getByRole("button", { name: /^Eje Y:/ });
+    await trigger.hover();
+
+    const cut = await trigger.locator(".value").evaluate(value => value.scrollWidth > value.clientWidth);
+    if (cut) await expect(trigger).toHaveAttribute("title", /^Eje Y: /);
+    else expect(await trigger.getAttribute("title")).toBeNull();
+  });
+
   test("el dictamen muestra el instante del incumplimiento con un decimal, como la reproducción", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);
@@ -1532,6 +1599,9 @@ test.describe("Taller de diseño", () => {
 
     await expect(panel.getByText(/Verificado con la simulación completa/)).toBeVisible({ timeout: 60_000 });
     await expect(panel.getByText(/Qué limita la mejora/)).toBeVisible();
+    // La fila «H» ya dice antes → después: el resultado solo dice cuánto mejoró.
+    await expect(panel.getByText(/^Menor altura H/)).toHaveCount(0);
+    await expect(panel.getByText(/^\d+,\d % mejor$/)).toBeVisible();
 
     // El resultado es una tarjeta: el puntero la muestra sobre la pista y el clic la aplica.
     await expect(panel.getByRole("button", { name: "Aplicar" })).toHaveCount(0);
@@ -1634,7 +1704,9 @@ test.describe("Taller de diseño", () => {
     await expect(panel.getByRole("status").filter({ hasText: /kW/ })).toBeVisible();
 
     await panel.getByRole("radio", { name: "Sin subida (lanzada)" }).click();
-    await expect(panel.getByRole("status").filter({ hasText: /Sin subida por cadena/ })).toBeVisible();
+    // El selector ya dice que no hay subida: no hay lectura del motor.
+    await expect(panel.getByRole("radio", { name: "Sin subida (lanzada)" })).toHaveAttribute("aria-checked", "true");
+    await expect(panel.getByRole("status").filter({ hasText: /kW/ })).toHaveCount(0);
     await expect(verdict(page)).toContainText(/Aprobado|Rechazado/);
 
     // Deshacer no cierra «Salida»: la subida vuelve con su motor.
@@ -3338,12 +3410,13 @@ test.describe("Panel de gráficas", () => {
     expect(await page.locator("body").innerText()).not.toContain("Telemetría");
   });
 
-  test("la lectura del tiempo sigue al cabezal", async ({ page }) => {
+  test("el tiempo se lee en la píldora, no se repite en las lecturas, y sigue al cabezal", async ({ page }) => {
     await openWorkshop(page);
 
     await page.getByRole("slider", { name: "Línea de tiempo del recorrido" }).fill("10");
 
-    await expect(page.locator(".readings > div").filter({ hasText: "Tiempo" }).locator("dd")).toHaveText("10,0 s");
+    await expect(page.locator(".pill .time")).toHaveText(/^t = 10,0 \//);
+    await expect(page.locator(".readings dt").filter({ hasText: "Tiempo" })).toHaveCount(0);
   });
 
   test("en el teléfono las lecturas no desbordan", async ({ page }) => {

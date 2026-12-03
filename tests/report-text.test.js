@@ -1,7 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { SCENARIOS } from "../src/physics/index.js";
 import { runSimulation, findScenario, resolveConfig } from "../src/physics/index.js";
-import { resultLines, elementRows, designName, carLabel } from "../src/lib/report-text.ts";
+import { resultLines, elementRows, designName, carLabel, liftText, liftReading } from "../src/lib/report-text.ts";
 import { mapTemplate } from "../src/game/maps.ts";
 import { formatNumber } from "../src/ui/format.ts";
 import { steepDropConfig } from "./helpers.js";
@@ -93,6 +93,27 @@ describe("Nombre del diseño", () => {
     const scenario = SCENARIOS.find(item => item.id === "circular-loop");
 
     expect(designName(resolveConfig(scenario.config))).toBe(scenario.title);
+  });
+});
+
+describe("La subida en «Salida» y en el informe", () => {
+  test("«Salida» lee solo lo calculado: el ángulo, la cadena y η ya están en sus campos", () => {
+    const config = resolveConfig(findScenario("certification").config);
+
+    const reading = liftReading(config);
+
+    expect(reading).toMatch(/m de subida/);
+    expect(reading).toMatch(/kW/);
+    expect(reading).not.toMatch(/°|η|m\/s/);
+    expect(liftText(config)).toContain(reading);
+    expect(liftText(config)).toMatch(/°/);
+  });
+
+  test("sin subida no hay lectura (el selector ya lo dice)", () => {
+    const base = resolveConfig(findScenario("certification").config);
+    const config = { ...base, track: [{ ...base.track[0], lift: undefined }, ...base.track.slice(1)] };
+
+    expect(liftReading(config)).toBeNull();
   });
 });
 

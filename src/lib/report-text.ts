@@ -91,21 +91,33 @@ export function elementRows(config: SimulationConfig): ElementRow[] {
   });
 }
 
-/** La subida por cadena en una línea: ángulo, cadena, motor y tiempo; o «sin subida». */
-export function liftText(config: SimulationConfig): string {
-  const metrics = liftMetrics(config);
+/** La subida de A, si la tiene. */
+function liftOf(config: SimulationConfig) {
   const start = config.track[0];
-  const lift = start?.type === "start" ? start.lift : undefined;
-  if (!metrics || !lift) {
+  return start?.type === "start" ? start.lift : undefined;
+}
+
+/**
+ * Lo calculado de la subida (largo, tiempo, motor y energía), para «Salida»:
+ * el ángulo, la cadena y η ya se leen en sus campos. Null sin subida.
+ */
+export function liftReading(config: SimulationConfig): string | null {
+  const metrics = liftMetrics(config);
+  if (!metrics || !liftOf(config)) return null;
+  return `${formatNumber(metrics.length, 1)} m de subida (${formatNumber(metrics.time, 0)} s) · motor de ${formatNumber(metrics.power / 1000, 1)} kW · ${formatNumber(metrics.energy / 1000, 0)} kJ`;
+}
+
+/** La subida por cadena en una línea para el informe: ángulo, cadena y η, y lo calculado; o «sin subida». */
+export function liftText(config: SimulationConfig): string {
+  const lift = liftOf(config);
+  const reading = liftReading(config);
+  if (!lift || !reading) {
     const launched = config.track.some(element => element.type === "booster");
     return launched ? "Sin subida por cadena (montaña rusa lanzada)" : "Sin subida por cadena";
   }
 
   const degrees = (lift.angle * 180) / Math.PI;
-  return (
-    `${formatNumber(degrees, 1)}° · ${formatNumber(metrics.length, 1)} m a ${formatNumber(lift.chainSpeed, 1)} m/s (${formatNumber(metrics.time, 0)} s) · ` +
-    `motor de ${formatNumber(metrics.power / 1000, 1)} kW con η = ${formatNumber(lift.efficiency * 100, 0)} % · ${formatNumber(metrics.energy / 1000, 0)} kJ`
-  );
+  return `${formatNumber(degrees, 1)}° · cadena a ${formatNumber(lift.chainSpeed, 1)} m/s · η = ${formatNumber(lift.efficiency * 100, 0)} % · ${reading}`;
 }
 
 export interface EnergyRow {

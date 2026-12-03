@@ -134,12 +134,17 @@
     }
   }
 
-  /** «Menor altura H: 21,5 → 16,0 m · 25,6 % mejor». */
+  /**
+   * «Menor fuerza g máxima: 4,87 → 4,52 g · 7,2 % mejor». Si el objetivo es H
+   * y H es uno de los cambios, su fila ya dice antes → después: solo «25,6 % mejor».
+   */
   let resultLine = $derived.by(() => {
     if (!outcome?.ok) return "";
     const from = outcome.corrected ? outcome.start : outcome.before;
-    const better = outcome.improved && outcome.improvement !== undefined ? ` · ${formatNumber(Math.abs(outcome.improvement) * 100, 1)} % mejor` : "";
-    return `${OBJECTIVES[objective].label}: ${shown(from)} → ${shown(outcome.after)}${better}`;
+    const better = outcome.improved && outcome.improvement !== undefined ? `${formatNumber(Math.abs(outcome.improvement) * 100, 1)} % mejor` : "";
+    const heightRow = objective === "height" && (outcome.changes ?? []).some(change => change.key === "initialHeight");
+    if (heightRow) return better;
+    return `${OBJECTIVES[objective].label}: ${shown(from)} → ${shown(outcome.after)}${better ? ` · ${better}` : ""}`;
   });
 
   /** Valor del objetivo con su unidad. */
@@ -152,7 +157,6 @@
   <section class="group" aria-label="Objetivo">
     <h3>Objetivo</h3>
     <Segmented label="Objetivo de la optimización" block size="sm" value={objective} options={OBJECTIVE_OPTIONS} onChange={value => (objective = value)} />
-    <p class="note">{OBJECTIVES[objective].label}, sin dejar de aprobar con los mismos márgenes que las correcciones.</p>
   </section>
 
   <section class="group" aria-label="Valores que se pueden cambiar">

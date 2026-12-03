@@ -617,7 +617,7 @@
           onSheet={height => (sheetHeight = height)}
           title={openedIssue.title}
           label={`${PANEL_TITLES.issue}: ${openedIssue.title}`}
-          subtitle={`${openedIssue.section} · ${formatNumber(openedIssue.time, 1)} s`}
+          subtitle={`a los ${formatNumber(openedIssue.time, 1)} s`}
           back={issueFrom === "verdict" ? { label: PANEL_TITLES.verdict, onBack: backToVerdict } : undefined}
           onClose={() => closeIssue()}
         >
@@ -640,7 +640,7 @@
           {/await}
         </SidePanel>
       {:else if panel === "rules"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.rules} subtitle="Qué se exige y con qué precisión se simula" onClose={closePanel}>
+        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.rules} onClose={closePanel}>
           <RulesPanel
             draft={session.draft}
             errorField={session.errorField}
@@ -650,11 +650,11 @@
           />
         </SidePanel>
       {:else if panel === "estimate"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.estimate} subtitle="Capacidad, energía y estructura del recorrido auditado" onClose={closePanel}>
+        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.estimate} onClose={closePanel}>
           <EstimatePanel {result} seats={session.cartCount * SEATS_PER_CART} />
         </SidePanel>
       {:else if panel === "optimize"}
-        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.optimize} subtitle="Mejora un objetivo con resultados verificados" onClose={closePanel}>
+        <SidePanel onSheet={height => (sheetHeight = height)} title={PANEL_TITLES.optimize} onClose={closePanel}>
           <OptimizePanel
             job={optimizer}
             {result}
@@ -670,7 +670,6 @@
       {:else if panel === "passengers"}
         <SidePanel
           title={PANEL_TITLES.passengers}
-          subtitle={`${session.passengers.length} ${session.passengers.length === 1 ? "pasajero" : "pasajeros"} · ${session.cartCount} ${session.cartCount === 1 ? "carrito" : "carritos"} · ${formatNumber(session.config.mass, 0)} kg`}
           onClose={closePanel}
         >
           <!-- El editor de avatares se carga recién cuando se abre el panel. -->
