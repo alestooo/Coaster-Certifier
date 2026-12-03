@@ -1,5 +1,5 @@
 /**
- * Textos de las gráficas de telemetría.
+ * Textos de las gráficas del taller.
  */
 import { formatNumber } from "../ui/format";
 

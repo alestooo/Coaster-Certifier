@@ -31,7 +31,7 @@ export const TOUR_STEPS: readonly TourStep[] = Object.freeze([
     id: "reproducir",
     target: "playback",
     title: "Reproducir y medir",
-    text: "Reproducí el recorrido desde A, a la velocidad que quieras. Abajo, la telemetría muestra la rapidez, la fuerza g y la energía en cada instante, con siete gráficas."
+    text: "Reproducí el recorrido desde A, a la velocidad que quieras. Abajo, las gráficas muestran la rapidez, la fuerza g y la energía en cada instante."
   },
   {
     id: "dictamen",
