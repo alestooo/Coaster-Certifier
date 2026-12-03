@@ -1,6 +1,9 @@
 <script lang="ts">
   import { tick } from "svelte";
   import NumberField from "../ui/NumberField.svelte";
+  import ReadoutCard from "./ReadoutCard.svelte";
+  import { canHover, isKeyboardFocus } from "../../lib/ui/hover-intent";
+  import type { PointReading, PointHandle } from "../../lib/point-readout";
   import Sym from "../ui/Sym.svelte";
   import { letterName } from "../../lib/point-legend";
   import { onPointerRelease } from "../../lib/pointer-release";
@@ -29,9 +32,20 @@
     onDragState: (dragging: boolean) => void;
     onPatch: (patch: Partial<SimulationConfig>) => void;
     onSelect: (area: AreaId) => void;
+    /** Lectura de v, g y N de una manija; null cuando no hay dictamen vigente o se está editando. */
+    reading?: ((handle: PointHandle) => PointReading) | null;
+    /** Cuánto tapa la hoja del panel (teléfono) la parte de abajo del lienzo (px). */
+    bottomCover?: number;
   }
 
-  let { camera, handles, markers, selectedArea, hidden, config, onDragState, onPatch, onSelect }: Props = $props();
+  let { camera, handles, markers, selectedArea, hidden, config, onDragState, onPatch, onSelect, reading = null, bottomCover = 0 }: Props = $props();
+
+  /** Distancia de la lectura a la manija (px): medio ancho de la manija más un respiro. */
+  const READOUT_CLEARANCE_PX = 16;
+  /** La etiqueta del valor va 20 px arriba del punto (ver `.label`). */
+  const LABEL_LIFT_PX = 20;
+  const uid = $props.id();
+  const readoutId = `${uid}-readout`;
 
   /** Multiplicador del paso con Shift o Re Pág / Av Pág. */
   const BIG_STEP = 10;
@@ -52,6 +66,31 @@
   let labelled = $derived(visible.find(handle => handle.id === (active ?? editing ?? focused)) ?? null);
   let text = $derived(labelled ? handleText(labelled, labelled.value, config) : null);
   let guides = $derived(guideShapes());
+
+  /** Manija con el mouse encima o con el foco del teclado. */
+  let pointed = $state<HandleId | null>(null);
+  let labelWidth = $state(0);
+  let labelHeight = $state(0);
+  /** Mientras se arrastra o se escribe un valor, la lectura no aparece. */
+  let readoutHandle = $derived(reading && !active && !editing ? (visible.find(handle => handle.id === pointed) ?? null) : null);
+  let readout = $derived(readoutHandle && reading ? reading(readoutHandle) : null);
+  let readoutAvoid = $derived(labelBox());
+
+  /** Caja de la etiqueta del valor, si se ve: la lectura no la tapa. */
+  function labelBox() {
+    if (!labelled || !text || editing === labelled.id || labelWidth === 0) return [];
+    const x = camera.toX(labelled.x);
+    const y = camera.toY(labelled.y);
+    return [{ left: x - labelWidth / 2, right: x + labelWidth / 2, top: y - LABEL_LIFT_PX - labelHeight, bottom: y - LABEL_LIFT_PX }];
+  }
+
+  function point(event: PointerEvent, id: HandleId) {
+    if (canHover(event)) pointed = id;
+  }
+
+  function unpoint(id: HandleId) {
+    if (pointed === id) pointed = null;
+  }
 
   /** Posición en pantalla para la propiedad `transform`. */
   function at(x: number, y: number) {
@@ -198,16 +237,23 @@
       aria-valuenow={handle.value}
       aria-valuetext={label}
       aria-orientation={handle.axis === "y" ? "vertical" : "horizontal"}
-      title={handle.letter ? `${handle.letter}: ${letterName(handle.letter)}` : undefined}
+      title={handle.letter && readoutHandle?.id !== handle.id ? `${handle.letter}: ${letterName(handle.letter)}` : undefined}
+      aria-describedby={readoutHandle?.id === handle.id ? readoutId : undefined}
       onpointerdown={event => start(event, handle)}
       onpointermove={event => move(event, handle.id)}
       onpointerup={() => end(handle.id)}
       onpointercancel={() => end(handle.id)}
       onlostpointercapture={() => end(handle.id)}
+      onpointerenter={event => point(event, handle.id)}
+      onpointerleave={() => unpoint(handle.id)}
       onkeydown={event => key(event, handle)}
-      onfocus={() => (focused = handle.id)}
+      onfocus={event => {
+        focused = handle.id;
+        if (isKeyboardFocus(event)) pointed = handle.id;
+      }}
       onblur={() => {
         if (focused === handle.id) focused = null;
+        unpoint(handle.id);
       }}
       ondblclick={() => (editing = handle.id)}
     >
@@ -230,13 +276,25 @@
   {/each}
 
   {#if labelled && text && editing !== labelled.id}
-    <div class="label" style:transform={at(labelled.x, labelled.y)} role="presentation">
+    <div class="label" style:transform={at(labelled.x, labelled.y)} role="presentation" bind:offsetWidth={labelWidth} bind:offsetHeight={labelHeight}>
       <strong>{#if text.symbol}<Sym symbol={text.symbol} spoken={text.label} /><span aria-hidden="true"> = {text.value}</span>{:else}{text.value}{/if}</strong>
       {#if text.detail}<span>{text.detail}</span>{/if}
       {#if proposal?.limited && proposal.id === labelled.id}
         <em>{proposal.reason ?? "Se ajustó al límite permitido."}</em>
       {/if}
     </div>
+  {/if}
+
+  {#if readoutHandle && readout}
+    <ReadoutCard
+      id={readoutId}
+      at={{ x: camera.toX(readoutHandle.x), y: camera.toY(readoutHandle.y) }}
+      canvas={{ width: camera.width, height: Math.max(0, camera.height - bottomCover) }}
+      avoid={readoutAvoid}
+      clearance={READOUT_CLEARANCE_PX}
+      title={readout.title}
+      lines={readout.lines}
+    />
   {/if}
 </div>
 

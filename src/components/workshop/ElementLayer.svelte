@@ -20,6 +20,9 @@
   import { formatNumber } from "../../ui/format";
   import { letterName } from "../../lib/point-legend";
   import Sym from "../ui/Sym.svelte";
+  import ReadoutCard from "./ReadoutCard.svelte";
+  import { canHover, isKeyboardFocus } from "../../lib/ui/hover-intent";
+  import type { PointReading, PointHandle } from "../../lib/point-readout";
   import type { Camera } from "../../ui/renderer/camera.js";
   import type { SimulationConfig, TrackElement } from "../../lib/types";
 
@@ -41,9 +44,16 @@
     onSelect: (index: number | null) => void;
     /** Cuánto tapa la hoja del panel (teléfono) la parte de abajo del lienzo (px): el menú no va ahí. */
     bottomCover?: number;
+    /** Lectura de v, g y N de una manija; null cuando no hay dictamen vigente o se está editando. */
+    reading?: ((handle: PointHandle) => PointReading) | null;
   }
 
-  let { camera, handles, config, selected, hidden, onDragState, onTrack, onSelect, bottomCover = 0 }: Props = $props();
+  let { camera, handles, config, selected, hidden, onDragState, onTrack, onSelect, bottomCover = 0, reading = null }: Props = $props();
+
+  /** Distancia de la lectura a la manija (px): la misma que guarda el menú. */
+  const READOUT_CLEARANCE_PX = 16;
+  const uid = $props.id();
+  const readoutId = `${uid}-readout`;
 
   /** Paso del teclado en metros (Shift: ×10). */
   const KEY_STEP_M = 1;
@@ -133,6 +143,35 @@
     const canvas = { width: camera.width, height: Math.max(0, camera.height - bottomCover) };
     return menuPlacement(box, pointY, { width: toolbarWidth, height: toolbarHeight }, canvas, obstacles);
   });
+
+  /** Manija con el mouse encima o con el foco del teclado. */
+  let pointed = $state<string | null>(null);
+  /** Mientras se arrastra, la lectura no aparece. */
+  let readoutHandle = $derived(reading && !active ? (shown.find(handle => handle.id === pointed) ?? null) : null);
+  let readout = $derived(readoutHandle && reading ? reading(readoutHandle) : null);
+  let toolbarShown = $derived(!!(selectedElement && anchor && toolbarAt && !active && selected !== null));
+  /** El menú del elemento, si se ve: la lectura no lo tapa. */
+  let readoutAvoid = $derived(
+    toolbarShown && toolbarAt ? [{ left: toolbarAt.x, top: toolbarAt.y, right: toolbarAt.x + toolbarWidth, bottom: toolbarAt.y + toolbarHeight }] : []
+  );
+
+  function point(event: PointerEvent, id: string) {
+    if (canHover(event)) pointed = id;
+  }
+
+  function unpoint(id: string) {
+    if (pointed === id) pointed = null;
+  }
+
+  function focusPoint(event: FocusEvent, id: string) {
+    if (isKeyboardFocus(event)) pointed = id;
+  }
+
+  /** Nombre del punto, sin los gestos (están en «Atajos de teclado»); mientras se ve la lectura, ninguno. */
+  function titleOf(handle: ElementHandle): string | undefined {
+    if (!handle.letter || readoutHandle?.id === handle.id) return undefined;
+    return `${handle.letter}: ${letterName(handle.letter)}`;
+  }
 
   // Elegir otro elemento descarta el motivo del anterior.
   $effect(() => {
@@ -319,12 +358,17 @@
       style:translate={place(handle.x, handle.y)}
       aria-label={handle.name}
       aria-pressed={handle.index === selected}
-      title={`${handle.letter ? `${handle.letter}: ${letterName(handle.letter)} · ` : ""}arrastrá para mover · flechas: 1 m · Supr: borrar`}
+      title={titleOf(handle)}
+      aria-describedby={readoutHandle?.id === handle.id ? readoutId : undefined}
       onpointerdown={event => start(event, handle)}
       onpointermove={event => move(event, handle.id)}
       onpointerup={() => end(handle.id)}
       onpointercancel={() => end(handle.id)}
       onlostpointercapture={() => end(handle.id)}
+      onpointerenter={event => point(event, handle.id)}
+      onpointerleave={() => unpoint(handle.id)}
+      onfocus={event => focusPoint(event, handle.id)}
+      onblur={() => unpoint(handle.id)}
       onkeydown={event => freeKey(event, handle)}
     >
       {#if handle.letter}<span aria-hidden="true">{handle.letter}</span>{/if}
@@ -345,19 +389,24 @@
       aria-valuenow={value.value}
       aria-valuetext={value.text}
       aria-orientation={handle.kind === "loopTop" ? "vertical" : "horizontal"}
-      title={handle.letter ? `${handle.letter}: ${letterName(handle.letter)}` : undefined}
+      title={titleOf(handle)}
+      aria-describedby={readoutHandle?.id === handle.id ? readoutId : undefined}
       onpointerdown={event => start(event, handle)}
       onpointermove={event => move(event, handle.id)}
       onpointerup={() => end(handle.id)}
       onpointercancel={() => end(handle.id)}
       onlostpointercapture={() => end(handle.id)}
+      onpointerenter={event => point(event, handle.id)}
+      onpointerleave={() => unpoint(handle.id)}
+      onfocus={event => focusPoint(event, handle.id)}
+      onblur={() => unpoint(handle.id)}
       onkeydown={event => axisKey(event, handle)}
     >
       {#if handle.letter}<span aria-hidden="true">{handle.letter}</span>{/if}
     </button>
   {/each}
 
-  {#if selectedElement && anchor && toolbarAt && !active && selected !== null}
+  {#if toolbarShown && toolbarAt && selected !== null}
     <!-- En el escritorio, el menú flotante al costado; en el teléfono, las mismas acciones van en la hoja. -->
     <div class="toolbar" style:translate={`${toolbarAt.x}px ${toolbarAt.y}px`} bind:offsetWidth={toolbarWidth} bind:offsetHeight={toolbarHeight}>
       <ElementActions {config} index={selected} {onTrack} {onSelect} />
@@ -387,6 +436,18 @@
       </strong>
       {#if edit?.id === labelled.id && edit.reason}<em>{edit.reason}</em>{/if}
     </div>
+  {/if}
+
+  {#if readoutHandle && readout}
+    <ReadoutCard
+      id={readoutId}
+      at={screenOf(readoutHandle)}
+      canvas={{ width: camera.width, height: Math.max(0, camera.height - bottomCover) }}
+      avoid={readoutAvoid}
+      clearance={READOUT_CLEARANCE_PX}
+      title={readout.title}
+      lines={readout.lines}
+    />
   {/if}
 </div>
 

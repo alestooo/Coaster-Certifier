@@ -74,6 +74,23 @@ async function chooseInPicker(page: Page, name: RegExp) {
   await page.getByRole("dialog", { name: "Trazados y escenarios" }).getByRole("button", { name }).click();
 }
 
+type Rect = { x: number; y: number; width: number; height: number };
+
+/** Dos cajas se tapan (compartir un borde no cuenta). */
+function boxesCross(a: Rect | null, b: Rect | null): boolean {
+  if (!a || !b) throw new Error("caja sin medir");
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+/** Recorre con Tab hasta que el foco (del teclado) llega al elemento. */
+async function tabTo(page: Page, target: Locator) {
+  for (let presses = 0; presses < 80; presses++) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate(element => element === document.activeElement)) return;
+  }
+  throw new Error("Tab no llegó al elemento");
+}
+
 /** Abre «Vista» (arriba a la derecha del lienzo) y devuelve su panel. */
 async function openView(page: Page) {
   await page.getByRole("button", { name: "Vista", exact: true }).click();
@@ -438,13 +455,83 @@ test.describe("Taller de diseño", () => {
     await expect(popover).toHaveCount(0);
   });
 
+  test("pasar el cursor por B muestra su lectura con el nombre del punto", async ({ page }) => {
+    await openWorkshop(page);
+    const b = page.getByRole("button", { name: /^Punto 2:/ });
+
+    await b.hover();
+    const tip = page.getByRole("tooltip");
+
+    await expect(tip).toHaveCount(1);
+    await expect(tip).toContainText("B · Entrada al loop");
+    await expect(tip).toContainText(/v = \d+,\d m\/s · \d+,\d\d g · N = \d+,\d kN/);
+    expect(boxesCross(await tip.boundingBox(), await b.boundingBox())).toBe(false);
+    await expect(b).toHaveAttribute("aria-describedby", (await tip.getAttribute("id")) ?? "sin id");
+    await expect(b).not.toHaveAttribute("title");
+
+    await page.mouse.move(5, 300);
+    await expect(tip).toHaveCount(0);
+  });
+
+  test("con el foco del teclado en C también aparece; mientras cambia el diseño se oculta y vuelve con el nuevo dictamen", async ({ page }) => {
+    await openWorkshop(page);
+    const c = handle(page, /Cima del loop C/);
+    const tip = page.getByRole("tooltip");
+
+    await tabTo(page, c);
+    await expect(tip).toContainText("C · Cima del loop");
+    const before = await tip.textContent();
+    await page.evaluate(() => {
+      const flag = window as unknown as { readoutGone: boolean };
+      flag.readoutGone = false;
+      new MutationObserver(() => {
+        if (!document.querySelector("[role=tooltip]")) flag.readoutGone = true;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.keyboard.press("ArrowUp");
+
+    await expect(verdict(page)).toContainText(/Aprobado|Rechazado/);
+    await expect(tip).toContainText("C · Cima del loop");
+    await expect.poll(() => tip.textContent()).not.toBe(before);
+    expect(await page.evaluate(() => (window as unknown as { readoutGone: boolean }).readoutGone)).toBe(true);
+  });
+
+  test("la lectura no tapa el menú del elemento", async ({ page }) => {
+    await openWorkshop(page);
+    const b = page.getByRole("button", { name: /^Punto 2:/ });
+
+    await b.click();
+    const menu = page.getByRole("toolbar", { name: "Punto 2" });
+    await expect(menu).toBeVisible();
+    await b.hover();
+    const tip = page.getByRole("tooltip");
+
+    await expect(tip).toContainText("B · Entrada al loop");
+    expect(boxesCross(await tip.boundingBox(), await menu.boundingBox())).toBe(false);
+    expect(boxesCross(await tip.boundingBox(), await b.boundingBox())).toBe(false);
+  });
+
+  test("mientras se arrastra no hay lectura", async ({ page }) => {
+    await openWorkshop(page);
+    const e = await center(handle(page, /^Inicio de la zona de frenado E/));
+
+    await page.mouse.move(e.x, e.y);
+    await expect(page.getByRole("tooltip")).toHaveCount(1);
+    await page.mouse.down();
+    await page.mouse.move(e.x + 24, e.y, { steps: 4 });
+
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await expect(page.getByText(/E en x = /)).toBeVisible();
+    await page.mouse.up();
+  });
+
   test("la lectura de la sonda entra completa cerca del borde derecho", async ({ page }) => {
     await openWorkshop(page);
     const f = await center(brakeEnd(page));
 
     await page.mouse.move(f.x - 30, f.y - 1);
 
-    const card = page.locator(".probe .card");
+    const card = page.locator(".probe [role=tooltip]");
     await expect(card).toBeVisible();
     const box = await card.boundingBox();
     const stage = await page.locator(".stage").boundingBox();
@@ -684,7 +771,7 @@ test.describe("Taller de diseño", () => {
 
     await page.mouse.move(e.x - 60, e.y - 1);
 
-    const probe = page.locator(".probe .card");
+    const probe = page.locator(".probe [role=tooltip]");
     await expect(probe).toContainText("Recta");
     await expect(probe).toContainText(/v = \d+,\d m\/s · \d+,\d\d g · N = \d+,\d kN/);
   });
@@ -1877,9 +1964,17 @@ test.describe("Taller de diseño", () => {
   test("cada insignia explica su letra", async ({ page }) => {
     await openWorkshop(page);
 
-    await expect(handle(page, /^Inicio de la zona de frenado E/)).toHaveAttribute("title", /E: Inicio de la zona de frenado/);
-    // B va en la manija del punto del loop; la insignia aparece solo cuando las manijas se ocultan.
-    await expect(page.getByRole("button", { name: /^Punto 2:/ })).toHaveAttribute("title", /^B: Entrada al loop/);
+    // Sin el cursor encima, el nombre del punto (sin los gestos: están en «Atajos de teclado»).
+    await expect(page.getByRole("button", { name: /^Punto 2:/ })).toHaveAttribute("title", "B: Entrada al loop");
+    // Con el cursor encima, la lectura dice la letra y el nombre.
+    await handle(page, /^Inicio de la zona de frenado E/).hover();
+    await expect(page.getByRole("tooltip")).toContainText("E · Inicio del frenado");
+    await page.mouse.move(5, 300);
+    // Durante la reproducción no hay manijas: quedan las insignias, con su nombre.
+    await page.getByRole("button", { name: "Reproducir" }).click();
+    await expect(page.getByRole("img", { name: /^E: / })).toHaveAttribute("title", /^E: Inicio de la zona de frenado/);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await page.getByRole("button", { name: "Pausar" }).click();
 
     let panel = await openView(page);
     let legend = panel.getByRole("list", { name: "Puntos de la pista" });

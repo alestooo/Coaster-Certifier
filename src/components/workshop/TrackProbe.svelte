@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReadoutCard from "./ReadoutCard.svelte";
   import type { Camera } from "../../ui/renderer/camera.js";
 
   interface Props {
@@ -12,29 +13,22 @@
 
   let { camera, x, y, section, lines }: Props = $props();
 
-  /** Espacio que necesita la etiqueta; cerca de los bordes se abre hacia el otro lado (px). */
-  const CARD_ROOM_X = 290;
-  const CARD_ROOM_Y = 90;
+  /** Distancia de la lectura al punto (px): el punto es chico y no tiene manija. */
+  const PROBE_CLEARANCE_PX = 14;
 
-  let flipX = $derived(camera.toX(x) > camera.width - CARD_ROOM_X);
-  let flipY = $derived(camera.toY(y) < CARD_ROOM_Y);
+  let at = $derived({ x: camera.toX(x), y: camera.toY(y) });
 </script>
 
-<div class="probe" style:translate={`${camera.toX(x)}px ${camera.toY(y)}px`} role="status" aria-live="off">
-  <span class="dot" aria-hidden="true"></span>
-  <div class="card" class:flip-x={flipX} class:flip-y={flipY}>
-    {#if section}<strong>{section}</strong>{/if}
-    {#each lines as line}<span>{line}</span>{/each}
-  </div>
+<div class="probe" role="status" aria-live="off">
+  <span class="dot" style:translate={`${at.x}px ${at.y}px`} aria-hidden="true"></span>
+  <ReadoutCard {at} canvas={{ width: camera.width, height: camera.height }} clearance={PROBE_CLEARANCE_PX} title={section} {lines} />
 </div>
 
 <style>
   .probe {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 0;
+    inset: 0;
+    overflow: hidden;
     pointer-events: none;
   }
 
@@ -49,38 +43,5 @@
     background: var(--primary);
     box-shadow: 0 0 0 3px rgb(122 75 198 / 25%);
     box-sizing: border-box;
-  }
-
-  .card {
-    position: absolute;
-    left: 14px;
-    bottom: 14px;
-    display: grid;
-    gap: 1px;
-    width: max-content;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: rgb(45 33 64 / 92%);
-    color: white;
-    font-size: 11.5px;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.4;
-    box-shadow: var(--shadow);
-  }
-
-  .card.flip-x {
-    left: auto;
-    right: 14px;
-  }
-
-  .card.flip-y {
-    bottom: auto;
-    top: 14px;
-  }
-
-  strong {
-    font-size: 11px;
-    font-weight: 900;
-    color: var(--tooltip-muted);
   }
 </style>

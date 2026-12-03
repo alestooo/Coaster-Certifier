@@ -15,6 +15,7 @@
   import ElementLayer from "./ElementLayer.svelte";
   import { elementHandles, insertPoint } from "../../lib/track-edit";
   import { probeAt, probeLines } from "../../lib/probe";
+  import { pointReading, type PointHandle } from "../../lib/point-readout";
   import type { FixSearch } from "../../lib/fix-search.svelte";
   import { renderSimulation, RENDER_DEFAULT_OPTIONS, MIN_ZOOM, MAX_ZOOM, MIN_VIEW_ZOOM, MAX_VIEW_ZOOM, frameViewAbove, fitBounds } from "../../ui/renderer/index.js";
   import { createCamera, type Camera, type CameraView } from "../../ui/renderer/camera.js";
@@ -235,6 +236,17 @@
     const readout = probeAt(result.history, live.track, hover.distance);
     const stopped = stoppedByViolation(result.final.status) && hover.distance > result.final.distance;
     return { ...hover, section: readout?.section ?? "", lines: probeLines(readout, { stoppedByViolation: stopped }) };
+  });
+
+  /**
+   * Lectura de v, g y N sobre las manijas: solo con un dictamen vigente del
+   * diseño que se ve, y no mientras se reproduce, se arrastra o se panea.
+   */
+  let reading = $derived.by(() => {
+    if (!result || !auditCurrent || playback.playing || dragging || panning) return null;
+    const run = result;
+    const track = live.track;
+    return (handle: PointHandle) => pointReading(run, track, handle);
   });
 
   let ghostTrack = $derived.by((): Track | undefined => {
@@ -760,6 +772,8 @@
       {onDragState}
       onPatch={patch => session.patch(patch, { discardInvalid: true })}
       onSelect={area => onSelect(area)}
+      {reading}
+      bottomCover={sheetInset ? coveredBottom() : 0}
     />
 
     <ElementLayer
@@ -772,6 +786,7 @@
       onTrack={(track, step) => session.setTrack(track, { step })}
       onSelect={onSelectElement}
       bottomCover={sheetInset ? coveredBottom() : 0}
+      {reading}
     />
   {/if}
 
