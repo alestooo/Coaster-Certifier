@@ -4,6 +4,8 @@
  * `data-tour="<destino>"`.
  */
 
+import { browserStorage, type KeyValueStorage } from "./browser-storage";
+
 export interface TourStep {
   id: string;
   /** Valor de `data-tour` del elemento que se resalta. */
@@ -59,16 +61,7 @@ export const TOUR_STEPS: readonly TourStep[] = Object.freeze([
 
 export const TOUR_STORAGE_KEY = "coaster-certifier:recorrido-visto";
 
-type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
-
-/** El almacenamiento del navegador, o null si no hay (o está bloqueado). */
-function browserStorage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
+type Storage = KeyValueStorage;
 
 /** Si el recorrido ya se vio; sin almacenamiento, no (se vuelve a mostrar). */
 export function tourSeen(storage: Storage | null = browserStorage()): boolean {

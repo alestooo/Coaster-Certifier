@@ -5,12 +5,13 @@ import { CART, DESIGN_PX_PER_METRE } from "./train.js";
 const GAUGE = Object.freeze({
   radius: 44,
   marginRight: 74,
-  centerY: 86,
+  // Debajo del botón «Vista» del lienzo (arriba a la derecha).
+  centerY: 130,
   ring: 11,
   needle: 0.82,
   panelWidth: 128,
   panelHeight: 100,
-  panelTop: 20,
+  panelTop: 64,
   nearBand: 0.12,
   padding: 1
 });

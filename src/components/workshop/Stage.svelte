@@ -5,7 +5,9 @@
   import PlaybackPill from "./PlaybackPill.svelte";
   import ZoomControls from "./ZoomControls.svelte";
   import HelpMenu from "./HelpMenu.svelte";
-  import LoadLegend from "./LoadLegend.svelte";
+  import ViewMenu from "./ViewMenu.svelte";
+  import { loadViewLayers, saveViewLayers, renderLayerOptions, type ViewLayers } from "../../lib/view-layers";
+  import { browserStorage } from "../../lib/browser-storage";
   import IssuePins from "./IssuePins.svelte";
   import LoadError from "../LoadError.svelte";
   import { workshopParts } from "../../lib/workshop-parts";
@@ -36,7 +38,7 @@
     session: DesignSession;
     passengers: Passenger[];
     report: AuditReport | null;
-    /** Recorrido auditado: alimenta la franja de fuerza g. */
+    /** Recorrido auditado: alimenta la franja de fuerza g y las lecturas. */
     result: AuditResult | null;
     /** Corrección que se previsualiza como pista fantasma. */
     ghost?: SimulationConfig | null;
@@ -208,7 +210,13 @@
       maxHeight: camera.height - top - POPOVER_MARGIN_PX
     };
   });
-  let showRibbon = $state(true);
+  /** Capas del dibujo elegidas en «Vista» (se recuerdan en el navegador). */
+  let layers = $state.raw<ViewLayers>(loadViewLayers(browserStorage()));
+
+  function changeLayers(next: ViewLayers) {
+    layers = next;
+    saveViewLayers(browserStorage(), next);
+  }
   /** El dictamen corresponde al diseño que se ve (no a uno anterior mientras se edita). */
   let auditCurrent = $derived(!!result && JSON.stringify(result.config) === JSON.stringify(live.config));
 
@@ -220,7 +228,7 @@
   let trainState = $derived((auditCurrent ? playback.viewState : null) ?? createInitialState(live.config));
   /** La estela del recorrido auditado hasta el cabezal. */
   let trail = $derived(auditCurrent && result ? trailUntil(result.history, playback.time) : []);
-  let ribbon = $derived(showRibbon && auditCurrent && result ? ribbonRuns(profile, live.track, live.config) : []);
+  let ribbon = $derived(layers.ribbon && auditCurrent && result ? ribbonRuns(profile, live.track, live.config) : []);
   let probe = $derived.by(() => {
     if (!hover || !result || !auditCurrent || playback.playing || dragging || panning) return null;
 
@@ -238,11 +246,11 @@
     }
   });
   // Las letras A–F son elementos DOM (manijas o insignias), no se dibujan en el canvas.
-  let options = { ...RENDER_DEFAULT_OPTIONS, showReadings: false, showMarkers: false };
+  let options = $derived({ ...RENDER_DEFAULT_OPTIONS, ...renderLayerOptions(layers), showReadings: false, showMarkers: false });
   let reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   $effect(() => {
-    void [live, trainState, trail, passengers, issues, focus, view, ribbon, ghostTrack];
+    void [live, trainState, trail, passengers, issues, focus, view, ribbon, ghostTrack, options];
     loop?.invalidate();
   });
 
@@ -820,7 +828,7 @@
   </div>
 
   <div class="overlay top-right">
-    <LoadLegend config={live.config} track={live.track} bind:visible={showRibbon} available={auditCurrent} />
+    <ViewMenu {layers} onChange={changeLayers} config={live.config} track={live.track} current={auditCurrent} />
   </div>
 
   <div class="overlay bottom-left" data-tour="playback">

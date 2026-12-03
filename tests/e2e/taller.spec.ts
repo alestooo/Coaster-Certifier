@@ -74,6 +74,14 @@ async function chooseInPicker(page: Page, name: RegExp) {
   await page.getByRole("dialog", { name: "Trazados y escenarios" }).getByRole("button", { name }).click();
 }
 
+/** Abre «Vista» (arriba a la derecha del lienzo) y devuelve su panel. */
+async function openView(page: Page) {
+  await page.getByRole("button", { name: "Vista", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Vista" });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
 /** Abre el menú (?) del lienzo y elige una opción. */
 async function openHelp(page: Page, item: string) {
   await page.getByRole("button", { name: "Ayuda", exact: true }).click();
@@ -681,24 +689,104 @@ test.describe("Taller de diseño", () => {
     await expect(probe).toContainText(/v = \d+,\d m\/s · \d+,\d\d g · N = \d+,\d kN/);
   });
 
-  test("en pantallas medianas la leyenda se reduce al botón con un punto de color", async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 900 });
+  test("Vista prende y apaga la franja de fuerza g y se acuerda al volver", async ({ page }) => {
     await openWorkshop(page);
+    const panel = await openView(page);
+    const ribbon = panel.getByRole("switch", { name: "Franja de fuerza g" });
+    const colors = panel.getByRole("list", { name: "Colores de la franja de fuerza g" });
 
-    await expect(page.getByRole("list", { name: "Colores de la franja de fuerza g" })).toBeHidden();
-    await expect(page.locator(".legend .swatch")).toBeVisible();
+    await expect(ribbon).toHaveAttribute("aria-checked", "true");
+    await expect(colors.getByRole("listitem")).toHaveCount(4);
+    await ribbon.click();
+    await expect(ribbon).toHaveAttribute("aria-checked", "false");
+    await expect(colors).toHaveCount(0);
+
+    await page.reload();
+    await page.getByRole("button", { name: /Diseñar y certificar/ }).click();
+    await expect(verdict(page)).toContainText(/Aprobado|Rechazado/, { timeout: 15_000 });
+    const again = await openView(page);
+    await expect(again.getByRole("switch", { name: "Franja de fuerza g" })).toHaveAttribute("aria-checked", "false");
   });
 
-  test("la leyenda oculta y muestra la franja de fuerza g", async ({ page }) => {
+  test("Vista lista sus seis capas: franja, tramos, estela y paisaje prendidos; flechas y medidor apagados", async ({ page }) => {
     await openWorkshop(page);
-    const toggle = page.getByRole("button", { name: "Fuerza g", exact: true });
-    const colors = page.getByRole("list", { name: "Colores de la franja de fuerza g" });
+    const panel = await openView(page);
+    const switches = panel.getByRole("switch");
 
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await expect(colors).toBeVisible();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(colors).toHaveCount(0);
+    await expect(switches).toHaveText(["Franja de fuerza g", "Nombres de tramos", "Estela del tren", "Flechas de fuerzas", "Medidor de fuerza g", "Paisaje"]);
+    const checked = await switches.evaluateAll(elements => elements.map(element => element.getAttribute("aria-checked")));
+    expect(checked).toEqual(["true", "true", "true", "false", "false", "true"]);
+  });
+
+  test("Vista se cierra con Esc, con un clic afuera o con su botón", async ({ page }) => {
+    await openWorkshop(page);
+    const trigger = page.getByRole("button", { name: "Vista", exact: true });
+
+    let panel = await openView(page);
+    await panel.getByRole("switch", { name: "Paisaje" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    panel = await openView(page);
+    const canvas = await page.locator("canvas").first().boundingBox();
+    expect(canvas).toBeTruthy();
+    if (!canvas) return;
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + 90);
+    await expect(panel).toBeHidden();
+
+    panel = await openView(page);
+    await trigger.click();
+    await expect(panel).toBeHidden();
+  });
+
+  test("Esc en Vista no cierra el panel lateral abierto", async ({ page }) => {
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /Reglas/ }).click();
+    const rules = page.getByRole("complementary", { name: "Reglas y precisión" });
+    await expect(rules).toBeVisible();
+
+    const panel = await openView(page);
+    await panel.getByRole("switch", { name: "Paisaje" }).focus();
+    await page.keyboard.press("Escape");
+
+    await expect(panel).toBeHidden();
+    await expect(rules).toBeVisible();
+  });
+
+  test("Vista con el teclado", async ({ page }) => {
+    await openWorkshop(page);
+    const trigger = page.getByRole("button", { name: "Vista", exact: true });
+
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.getByRole("dialog", { name: "Vista" });
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Tab");
+    const first = panel.getByRole("switch", { name: "Franja de fuerza g" });
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Space");
+
+    await expect(first).toHaveAttribute("aria-checked", "false");
+    await expect(panel).toBeVisible();
+  });
+
+  test("en el teléfono Vista es solo el ícono y su panel entra", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    const trigger = page.getByRole("button", { name: "Vista", exact: true });
+
+    await expect(trigger.getByText("Vista")).toBeHidden();
+    const panel = await openView(page);
+    await panel.locator("summary", { hasText: "Puntos de la pista" }).click();
+    const box = await panel.boundingBox();
+
+    expect(box).toBeTruthy();
+    if (!box) return;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
   });
 
   test("el panel de pasajeros cambia la cantidad, el peinado y la masa sin salir del taller", async ({ page }) => {
@@ -1779,13 +1867,21 @@ test.describe("Taller de diseño", () => {
     // B va en la manija del punto del loop; la insignia aparece solo cuando las manijas se ocultan.
     await expect(page.getByRole("button", { name: /^Punto 2:/ })).toHaveAttribute("title", /^B: Entrada al loop/);
 
-    await page.getByRole("button", { name: "Puntos de la pista" }).click();
-    const legend = page.getByRole("list", { name: "Puntos de la pista" });
+    let panel = await openView(page);
+    let legend = panel.getByRole("list", { name: "Puntos de la pista" });
+    await expect(legend).toBeHidden();
+    await panel.locator("summary", { hasText: "Puntos de la pista" }).click();
     await expect(legend.getByRole("listitem")).toHaveCount(7);
     await expect(legend).toContainText("este trazado no tiene puntos de paso");
     await expect(legend).toContainText("Inicio de la zona de frenado");
 
+    // Se vuelve a abrir plegado, y dice qué letras tiene el trazado que se ve.
+    await page.keyboard.press("Escape");
     await chooseInPicker(page, /^Bajada simple ¿/);
+    panel = await openView(page);
+    legend = panel.getByRole("list", { name: "Puntos de la pista" });
+    await expect(legend).toBeHidden();
+    await panel.locator("summary", { hasText: "Puntos de la pista" }).click();
     await expect(legend).toContainText("este trazado no tiene loop");
   });
 

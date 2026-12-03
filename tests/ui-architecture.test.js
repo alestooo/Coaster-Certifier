@@ -33,6 +33,15 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
     expect(offenders(/<select\b/)).toEqual([]);
   });
 
+  test("la franja ya no tiene una leyenda horizontal", () => {
+    expect(COMPONENTS.some(file => file.path.endsWith("LoadLegend.svelte"))).toBe(false);
+    expect(offenders(/LoadLegend/)).toEqual([]);
+  });
+
+  test("las capas son interruptores del componente Switch", () => {
+    expect(offenders(/role="switch"/)).toEqual(["src/components/ui/Switch.svelte"]);
+  });
+
   test("solo las piezas comunes usan la API popover", () => {
     const allowed = ["src/components/ui/Popover.svelte", "src/components/ui/Select.svelte"];
     expect(offenders(/\bpopover="/).filter(path => !allowed.includes(path))).toEqual([]);
