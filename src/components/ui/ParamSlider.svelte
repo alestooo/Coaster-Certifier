@@ -2,7 +2,7 @@
   import { Info } from "lucide-svelte";
   import Sym from "./Sym.svelte";
   import NumberField from "./NumberField.svelte";
-  import { valueToSlider, sliderToValue, decimalsFor, stepFrom, SLIDER_STEPS } from "../../lib/ui/slider-scale";
+  import { valueToSlider, sliderToValue, shownDecimals, stepFrom, SLIDER_STEPS } from "../../lib/ui/slider-scale";
   import { formatNumber } from "../../ui/format";
   import RichText from "./RichText.svelte";
   import { rich } from "../../lib/report/rich";
@@ -39,7 +39,7 @@
   let scale = $derived({ min: limits[0], max: limits[1], step, scale: kind });
   let position = $derived(valueToSlider(value, scale));
   let note = $derived(error ? "" : hint);
-  let valueText = $derived(`${formatNumber(value, decimalsFor(step))} ${unit}`.trim());
+  let valueText = $derived(`${formatNumber(value, shownDecimals(value, step))} ${unit}`.trim());
   let showHelp = $state(false);
   let dragging = false;
 

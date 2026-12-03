@@ -1,5 +1,5 @@
 import { describe, test, expect, afterEach } from "vitest";
-import { OptimizerJob, optimizationKey, searchLabel } from "../src/lib/optimizer.svelte.ts";
+import { OptimizerJob, optimizationKey, searchLabel, optimizationLine } from "../src/lib/optimizer.svelte.ts";
 import { designKey } from "../src/lib/design-key.ts";
 import { resolveConfig, findScenario, optimizeDesign } from "../src/physics/index.js";
 
@@ -245,6 +245,25 @@ describe("El botón de búsqueda dice qué hay guardado", () => {
     expect(searchLabel(job.status, job.result)).toBe("Ya buscado con estos valores");
     expect(searchLabel("done", { ...job.result, ok: true })).toBe("Ya optimizado con estos valores");
     job.stop();
+  });
+});
+
+describe("La línea del resultado del optimizador", () => {
+  const shown = value => `${value} m`;
+  const result = { ok: true, before: 30, start: 30, after: 25, improved: true, improvement: -0.2, changes: [{ key: "initialHeight" }] };
+
+  test("con H como objetivo y como cambio, solo el porcentaje: su fila ya dice antes → después", () => {
+    expect(optimizationLine({ ...result, corrected: false }, "height", shown)).toBe("20,0 % mejor");
+  });
+
+  test("si primero se corrigió el diseño, el porcentaje es contra el corregido: la línea dice desde dónde", () => {
+    const line = optimizationLine({ ...result, corrected: true, start: 31.25, improvement: -0.2 }, "height", shown);
+
+    expect(line).toBe("Menor altura H (menos energía): 31.25 m → 25 m · 20,0 % mejor");
+  });
+
+  test("sin resultado aprobado no hay línea", () => {
+    expect(optimizationLine({ ...result, ok: false, corrected: false }, "height", shown)).toBe("");
   });
 });
 

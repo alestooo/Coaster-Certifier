@@ -694,6 +694,18 @@ test.describe("Taller de diseño", () => {
     await expect(pin).toBeFocused();
   });
 
+  test("en el teléfono, donde la barra no muestra la masa, el panel de pasajeros la dice; en el escritorio no la repite", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await page.getByRole("button", { name: /Tren y pasajeros/ }).click();
+    const panel = page.getByRole("complementary", { name: "Tren y pasajeros" });
+
+    await expect(panel.getByText("Masa del tren: 582 kg")).toBeVisible();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(panel.getByText("Masa del tren: 582 kg")).toBeHidden();
+  });
+
   test("en el teléfono, un problema del Dictamen abre la hoja del problema con «‹ Dictamen»", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkshop(page);

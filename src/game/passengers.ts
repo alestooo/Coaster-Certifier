@@ -38,6 +38,8 @@ export const DEFAULT_PASSENGER_MASS = 75;
 
 export const MIN_PASSENGER_MASS = 20;
 export const MAX_PASSENGER_MASS = 150;
+/** Paso de la masa de un pasajero (kg): el campo y el asiento la muestran así. */
+export const PASSENGER_MASS_STEP = 1;
 
 export const SKIN_COLORS = ["#f8dcc2", "#f1c7a3", "#dca577", "#c68a5a", "#a86d48", "#7d4f36", "#5a3826"];
 export const HAIR_COLORS = ["#17151a", "#382921", "#6b4a2b", "#b47c38", "#d9a65a", "#c94f3a", "#8d8d94", "#5f4bb6"];

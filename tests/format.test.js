@@ -1,5 +1,7 @@
 import { describe, test, expect } from "vitest";
-import { parseDecimal, formatSigned, formatSpeed, formatEnergy, symbolParts, formatScientific } from "../src/ui/format.ts";
+import { parseDecimal, formatNumber, formatSigned, formatSpeed, formatEnergy, symbolParts, formatScientific } from "../src/ui/format.ts";
+import { fmt } from "../src/ui/renderer/draw.js";
+import { formatNumber as chartNumber } from "../src/ui/charts/physicsChart.js";
 
 describe("Formato numérico, unidades y símbolos", () => {
   test("parseDecimal acepta coma y punto y rechaza lo ilegible", () => {
@@ -57,5 +59,20 @@ describe("Símbolos con algo después del subíndice", () => {
     expect(symbolParts("C_d·A")).toEqual({ base: "C", sub: "d", rest: "·A" });
     expect(symbolParts("x_máx")).toEqual({ base: "x", sub: "máx" });
     expect(symbolParts("H")).toEqual({ base: "H" });
+  });
+});
+
+describe("Signo menos tipográfico en todos los números (revisión final del bloque 8)", () => {
+  test("formatNumber usa «−», y lo que redondea a cero no lleva signo", () => {
+    expect(formatNumber(-1.234, 2)).toBe("−1,23");
+    expect(formatNumber(-0.001, 2)).toBe("0,00");
+    expect(formatNumber(-0, 1)).toBe("0,0");
+    expect(parseDecimal(formatNumber(-2.5, 1))).toBe(-2.5);
+  });
+
+  test("el lienzo y los ejes de las gráficas también", () => {
+    expect(fmt(-1.5, 1)).toBe("−1,5");
+    expect(fmt(-0.004, 2)).toBe("0,00");
+    expect(chartNumber(-20)).toBe("−20");
   });
 });

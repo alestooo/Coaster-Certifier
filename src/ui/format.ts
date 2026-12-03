@@ -1,5 +1,8 @@
 /** Formato numérico en español de Costa Rica para la interfaz. */
 
+/** Signo menos tipográfico (U+2212), el de los textos de física. */
+const MINUS = "−";
+
 const formatters = new Map<number, Intl.NumberFormat>();
 
 export function formatNumber(value: number | null | undefined, digits = 2): string {
@@ -8,14 +11,16 @@ export function formatNumber(value: number | null | undefined, digits = 2): stri
   let formatter = formatters.get(digits);
 
   if (!formatter) {
+    // «negative»: lo que redondea a cero sale sin signo («0,00», no «-0,00»).
     formatter = new Intl.NumberFormat("es-CR", {
       minimumFractionDigits: digits,
-      maximumFractionDigits: digits
+      maximumFractionDigits: digits,
+      signDisplay: "negative"
     });
     formatters.set(digits, formatter);
   }
 
-  return formatter.format(value);
+  return formatter.format(value).replace("-", MINUS);
 }
 
 export function formatWithUnit(value: number | null | undefined, unit: string, digits = 2): string {
@@ -31,8 +36,6 @@ export function kmh(metersPerSecond: number): number {
   return metersPerSecond * 3.6;
 }
 
-/** Signo menos tipográfico (U+2212), el de los textos de física. */
-const MINUS = "−";
 /** Un número con coma o punto decimal (sin exponente ni separador de miles). */
 const DECIMAL = /^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
 const J_PER_KJ = 1000;
@@ -50,9 +53,9 @@ export function parseDecimal(text: string): number | null {
   return value === 0 ? 0 : value;
 }
 
-/** Como `formatNumber`, pero con el signo menos tipográfico. */
+/** Igual que `formatNumber` (que ya usa el signo menos tipográfico); queda por los llamados que lo nombran. */
 export function formatSigned(value: number, digits = 2): string {
-  return formatNumber(value, digits).replace("-", MINUS);
+  return formatNumber(value, digits);
 }
 
 /** Rapidez: m/s como dato principal (unidad del modelo) y km/h como referencia. */

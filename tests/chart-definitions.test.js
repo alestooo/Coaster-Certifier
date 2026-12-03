@@ -26,14 +26,15 @@ describe("Gráficas dentro del sistema de diseño", () => {
     const load = chartDefinition("load");
 
     expect(load.references(strict).map(line => line.value)).toEqual([strict.maxLoad, 0]);
-    expect(load.references(strict).map(line => line.label)).toEqual(["+5 g", "0 g"]);
+    expect(load.references(strict).map(line => line.label)).toEqual(["+5,0 g", "0 g"]);
+    expect(load.references({ ...strict, maxLoad: 4.5 }).map(line => line.label)[0]).toBe("+4,5 g");
     expect(load.band(strict)).toEqual({ from: 0, to: strict.maxLoad });
   });
 
   test("con ruedas anti-levantamiento el límite inferior es n_mín, con signo menos tipográfico", () => {
     const wheels = resolveConfig({ contactModel: "safety-wheels" });
 
-    expect(chartDefinition("load").references(wheels).map(line => line.label)).toEqual(["+5 g", "−1 g"]);
+    expect(chartDefinition("load").references(wheels).map(line => line.label)).toEqual(["+5,0 g", "−1,0 g"]);
     expect(chartDefinition("load").band(wheels)).toEqual({ from: wheels.minLoad, to: wheels.maxLoad });
   });
 

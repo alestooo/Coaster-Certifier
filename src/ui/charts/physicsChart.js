@@ -92,7 +92,8 @@ const MAX_DECIMALS = 2;
 export function formatNumber(value) {
   if (!Number.isFinite(value)) return "—";
 
-  return value.toLocaleString("es-CR", { maximumFractionDigits: MAX_DECIMALS });
+  // Signo «−» y sin «-0», como el resto de la interfaz.
+  return value.toLocaleString("es-CR", { maximumFractionDigits: MAX_DECIMALS, signDisplay: "negative" }).replace("-", "−");
 }
 
 /**

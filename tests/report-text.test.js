@@ -57,7 +57,7 @@ describe("Resultado del informe en español", () => {
 
     const [line] = resultLines(run.verdict, run.history.at(-1).distance, config);
 
-    expect(line).toContain(`en Subida (${carLabel(run.verdict.violations[0].car)}), s = -`);
+    expect(line).toContain(`en Subida (${carLabel(run.verdict.violations[0].car)}), s = −`);
     expect(carLabel(5)).toBe("carro 6");
   });
 });
@@ -72,7 +72,7 @@ describe("Tabla de elementos del informe", () => {
 
     // Assert
     expect(rows.map(row => row.type)).toEqual(["Inicio A", "Punto", "Colina", "Final"]);
-    expect(rows[1]).toMatchObject({ x: "80,0 m", height: "0,0 m", detail: "loop de 21,5 m · radio en la cima 5 m" });
+    expect(rows[1]).toMatchObject({ x: "80,0 m", height: "0,0 m", detail: "loop de 21,5 m · radio en la cima 5,00 m" });
     expect(rows[2]).toMatchObject({ height: "10,0 m", detail: "radio de la cresta 55 m" });
     expect(rows.every(row => !/_/.test(row.detail))).toBe(true);
     expect(rows[3].x).toBe(`${formatNumber(config.trackWidth, 1)} m`);

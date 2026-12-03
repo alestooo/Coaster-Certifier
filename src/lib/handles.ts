@@ -9,7 +9,7 @@
 import { buildTrack, resolveConfig, geometryAt, hillHalfWidth, APPROACH_LENGTH, ConfigError, mergeConfigPatch } from "../physics/index.js";
 import { fieldByKey, fieldLimits, friendlyConfigMessage, MIN_TOP_RADIUS_FRACTION, type NumericKey } from "./field-definitions";
 import { formatNumber } from "../ui/format";
-import { decimalsFor } from "./ui/slider-scale";
+import { decimalsFor, shownDecimals } from "./ui/slider-scale";
 import type { AreaId } from "./audit";
 import type { SimulationConfig, Track } from "./types";
 
@@ -233,7 +233,7 @@ export function handleText(handle: Handle, value: number, config: SimulationConf
 
   if (!field) return { label: formatNumber(value), symbol: "", value: formatNumber(value), detail: "" };
 
-  const shown = `${formatNumber(value, decimalsFor(field.step))}${field.unit ? ` ${field.unit}` : ""}`;
+  const shown = `${formatNumber(value, shownDecimals(value, field.step))}${field.unit ? ` ${field.unit}` : ""}`;
   const detail = field.hint ? field.hint({ ...config, [handle.key]: value }) : "";
 
   return { label: `${field.label}: ${shown}`, symbol: field.symbol, value: shown, detail };

@@ -174,12 +174,14 @@ export function fmt(value, digits = 2) {
   let formatter = FORMATTERS.get(digits);
 
   if (!formatter) {
+    // Signo «−» y sin «-0,00», como `formatNumber` de la interfaz.
     formatter = new Intl.NumberFormat("es-CR", {
       minimumFractionDigits: digits,
-      maximumFractionDigits: digits
+      maximumFractionDigits: digits,
+      signDisplay: "negative"
     });
     FORMATTERS.set(digits, formatter);
   }
 
-  return formatter.format(value);
+  return formatter.format(value).replace("-", "−");
 }

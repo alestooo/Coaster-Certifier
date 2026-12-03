@@ -7,10 +7,12 @@ import { formatEnergy, formatNumber, formatScientific, formatSeconds, kmh } from
 import { MAX_POSE_DRIFT_M } from "../../physics/index.js";
 import { resultLines, elementRows, liftText, energyRows } from "../report-text";
 import { designCheckText } from "../design-checks-text";
-import { formatValue, valueDecimals } from "../value-format";
+import { formatValue, valueDecimals, measuredDecimals } from "../value-format";
+import { violationLimitText } from "../audit";
+import { shownDecimals } from "../ui/slider-scale";
 import { visibleGroups, type FieldDefinition } from "../field-definitions";
 import type { AuditResult } from "../live-audit.svelte";
-import type { Passenger } from "../../game/passengers";
+import { PASSENGER_MASS_STEP, type Passenger } from "../../game/passengers";
 import type { SimulationConfig } from "../types";
 import { rich, symbol, literal, type RichText } from "./rich";
 import type { Block, Cell, Column, Section } from "./types";
@@ -36,11 +38,11 @@ export function resultSection({ verdict, report, final, config }: AuditResult): 
       columns: [left("Condición"), right("Instante"), left("Tramo"), right("Posición s"), right("Valor"), right("Límite")],
       rows: verdict.violations.map(violation => [
         { text: rich(violation.condition), tone: "bad" },
-        text(formatSeconds(violation.time)),
+        text(`${formatNumber(violation.time, measuredDecimals("s"))} s`),
         text(violation.section),
-        text(`${formatNumber(violation.position)} m`),
-        text(`${formatNumber(violation.value, 3)} ${violation.unit}`),
-        text(`${violation.comparison} ${formatNumber(violation.limit, 3)} ${violation.unit}`)
+        text(`${formatNumber(violation.position, measuredDecimals("m"))} m`),
+        text(`${formatNumber(violation.value, measuredDecimals(violation.unit))} ${violation.unit}`.trim()),
+        text(`${violation.comparison} ${violationLimitText(violation)}`)
       ])
     });
   }
@@ -113,7 +115,7 @@ export function brakingSection({ verdict, config }: AuditResult): Draft | null {
     entry("Fuerza de frenado", `${formatNumber(braking.brakeForce, 0)} N`),
     entry(rich("Impulso (m·v_E)"), `${formatNumber(braking.impulse, 0)} N·s`),
     entry(rich("Energía por disipar (½·m·v_E^2)"), formatEnergy(braking.energyToDissipate)),
-    ...(config.brakeMode === "spring" ? [entry("Compresión máxima", `${formatNumber(braking.maxCompression, valueDecimals("maxCompression"))} m de ${formatValue("maxCompression", config.maxCompression)}`)] : [])
+    ...(config.brakeMode === "spring" ? [entry("Compresión máxima", `${formatNumber(braking.maxCompression, valueDecimals("maxCompression", config.maxCompression))} m de ${formatValue("maxCompression", config.maxCompression)}`)] : [])
   ];
 
   const system = config.brakeMode === "station" ? "Frenos en la recta final, de E a F." : "Resorte de tope al final de la vía.";
@@ -162,7 +164,7 @@ export function energySection({ report }: AuditResult): Draft {
 }
 
 function fieldItem(field: FieldDefinition, config: SimulationConfig) {
-  const value = `${formatNumber(config[field.key], valueDecimals(field.key))} ${field.unit}`.trim();
+  const value = formatValue(field.key, config[field.key]);
   return { term: [{ text: `${field.label} ` }, { text: "(" }, ...symbol(field.symbol), { text: ")" }] as RichText, value: literal(value) };
 }
 
@@ -170,7 +172,7 @@ const plainItem = (term: string, value: string) => ({ term: literal(term), value
 
 function passengerList(passengers: readonly Passenger[]): string {
   if (!passengers.length) return "sin pasajeros";
-  return passengers.map(passenger => `${passenger.name} (${formatNumber(passenger.mass, 0)} kg)`).join(", ");
+  return passengers.map(passenger => `${passenger.name} (${formatNumber(passenger.mass, shownDecimals(passenger.mass, PASSENGER_MASS_STEP))} kg)`).join(", ");
 }
 
 export function parametersSection({ config }: AuditResult, passengers: readonly Passenger[]): Draft {

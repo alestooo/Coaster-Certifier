@@ -7,7 +7,8 @@
  * (diseño, objetivo, valores y rangos). Lo que se muestra (`status`,
  * `progress`, `result`, `error`) es siempre lo de las entradas elegidas.
  */
-import { optimizeDesign } from "../physics/index.js";
+import { optimizeDesign, OBJECTIVES } from "../physics/index.js";
+import { formatNumber } from "../ui/format";
 import { startGeneratorJob, type RunningJob } from "./generator-job";
 import { designKey } from "./design-key";
 import { ResultCache } from "./result-cache";
@@ -79,6 +80,25 @@ interface Search {
   key: string;
   job: RunningJob;
   progress: OptimizationProgress | null;
+}
+
+/**
+ * «Menor fuerza g máxima: 4,87 → 4,52 g · 7,2 % mejor». Si el objetivo es H y
+ * H es uno de los cambios, su fila ya dice antes → después: solo «25,6 % mejor».
+ * Pero si primero se corrigió el diseño, el porcentaje es contra el corregido
+ * (no contra el H de la fila): la línea dice desde dónde.
+ */
+export function optimizationLine(
+  outcome: Pick<OptimizationResult, "ok" | "corrected" | "start" | "before" | "after" | "improved" | "improvement" | "changes"> | null,
+  objective: ObjectiveId,
+  shown: (value: number | undefined) => string
+): string {
+  if (!outcome?.ok) return "";
+  const from = outcome.corrected ? outcome.start : outcome.before;
+  const better = outcome.improved && outcome.improvement !== undefined ? `${formatNumber(Math.abs(outcome.improvement) * 100, 1)} % mejor` : "";
+  const heightRow = objective === "height" && !outcome.corrected && (outcome.changes ?? []).some(change => change.key === "initialHeight");
+  if (heightRow) return better;
+  return `${OBJECTIVES[objective].label}: ${shown(from)} → ${shown(outcome.after)}${better ? ` · ${better}` : ""}`;
 }
 
 /**

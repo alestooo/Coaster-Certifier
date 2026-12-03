@@ -4,8 +4,9 @@
  * La librería arma frases propias con punto decimal para el script headless;
  * acá se escriben a partir de los mismos datos con `formatNumber`.
  */
-import { formatNumber } from "../ui/format";
-import { formatValue } from "./value-format";
+import { formatEnergy, formatNumber } from "../ui/format";
+import { formatValue, formatStepped } from "./value-format";
+import { LENGTH, POWER, ACCELERATION, DAMPING } from "./element-values";
 import { liftMetrics, resolveConfig, SCENARIOS } from "../physics/index.js";
 import { mapName, mapTemplate } from "../game/maps";
 import type { SimulationConfig, Verdict } from "./types";
@@ -53,11 +54,9 @@ export interface ElementRow {
   detail: string;
 }
 
-/** Número compacto: sin decimales si es entero, si no con 1 o 2. */
-function compact(value: number): string {
-  const digits = Number.isInteger(value) ? 0 : Number.isInteger(Math.round(value * 1e6) / 1e5) ? 1 : 2;
-  return formatNumber(value, digits);
-}
+
+/** La potencia del lanzador se edita en kW (la física la usa en W). */
+const W_PER_KW = 1000;
 
 const metres = (value: number) => `${formatNumber(value, 1)} m`;
 
@@ -72,10 +71,10 @@ export function elementRows(config: SimulationConfig): ElementRow[] {
           type: "Punto",
           x: metres(element.x),
           height: metres(element.y),
-          detail: element.loop ? `loop de ${compact(element.loop.height)} m · radio en la cima ${compact(element.loop.topRadius)} m` : ""
+          detail: element.loop ? `loop de ${formatValue("loopHeight", element.loop.height)} · radio en la cima ${formatValue("loopTopRadius", element.loop.topRadius)}` : ""
         };
       case "hill":
-        return { type: "Colina", x: metres(element.x), height: metres(element.height), detail: `radio de la cresta ${compact(element.crestRadius)} m` };
+        return { type: "Colina", x: metres(element.x), height: metres(element.height), detail: `radio de la cresta ${formatValue("hillCrestRadius", element.crestRadius)}` };
       case "end":
         return { type: "Final", x: metres(element.x), height: metres(0), detail: "" };
       case "booster":
@@ -83,10 +82,10 @@ export function elementRows(config: SimulationConfig): ElementRow[] {
           type: "Lanzador",
           x: metres(element.x),
           height: metres(element.y),
-          detail: `${compact(element.length)} m de largo · ${compact(element.power / 1000)} kW · hasta ${compact(element.maxAcceleration)} m/s²`
+          detail: `${formatStepped(element.length, LENGTH)} de largo · ${formatStepped(element.power / W_PER_KW, POWER)} · hasta ${formatStepped(element.maxAcceleration, ACCELERATION)}`
         };
       case "trim":
-        return { type: "Frenos de ajuste", x: metres(element.x), height: metres(element.y), detail: `${compact(element.length)} m de largo · c = ${compact(element.damping)} N·s/m` };
+        return { type: "Frenos de ajuste", x: metres(element.x), height: metres(element.y), detail: `${formatStepped(element.length, LENGTH)} de largo · c = ${formatStepped(element.damping, DAMPING)}` };
     }
   });
 }
@@ -142,12 +141,12 @@ export function energyRows(summary: Verdict["summary"], trainCars = 1): EnergyRo
   return [
     {
       label: "Energía inicial",
-      value: `${formatNumber(summary.initialEnergy, 0)} J`,
+      value: formatEnergy(summary.initialEnergy),
       detail: trainCars > 1 ? "m·g·h_{cm} + ½·m·v₀² (h_{cm}: altura del centro de masa al salir)" : "m·g·H + ½·m·v₀²"
     },
-    ...(input > 0 ? [{ label: "Energía de entrada (lanzadores)", value: `${formatNumber(input, 0)} J`, detail: "W_entrada = ∫F_lanzador·v dt" }] : []),
-    ...(chain !== 0 ? [{ label: "Trabajo de la cadena (carros en la subida)", value: `${formatNumber(chain, 0)} J`, detail: "la cadena sostiene al tren a v_c mientras tiene carros" }] : []),
-    { label: "Energía disipada", value: `${formatNumber(summary.dissipatedEnergy, 0)} J`, detail: `${formatNumber(share(summary.dissipatedEnergy), 1)} % ${base}` }
+    ...(input > 0 ? [{ label: "Energía de entrada (lanzadores)", value: formatEnergy(input), detail: "W_entrada = ∫F_lanzador·v dt" }] : []),
+    ...(chain !== 0 ? [{ label: "Trabajo de la cadena (carros en la subida)", value: formatEnergy(chain), detail: "la cadena sostiene al tren a v_c mientras tiene carros" }] : []),
+    { label: "Energía disipada", value: formatEnergy(summary.dissipatedEnergy), detail: `${formatNumber(share(summary.dissipatedEnergy), 1)} % ${base}` }
   ];
 }
 

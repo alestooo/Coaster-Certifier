@@ -8,7 +8,7 @@
  */
 import type { SimulationConfig, Verdict } from "./types";
 import { formatNumber } from "../ui/format";
-import { formatValue, valueDecimals } from "./value-format";
+import { formatValue, valueDecimals, measuredDecimals, stopDecimals } from "./value-format";
 import { carFitCheck } from "../physics/index.js";
 
 export type Tone = "ok" | "warn" | "bad" | "info";
@@ -99,6 +99,24 @@ export function areaForSection(section: string, code?: string): AreaId {
 /** Decimales del límite de los frenos de ajuste (1 g, como n_máx). */
 const TRIM_LIMIT_DECIMALS = 1;
 
+/** Campo de la regla que fija el límite de cada incumplimiento. */
+const LIMIT_FIELDS: Readonly<Record<string, string>> = Object.freeze({
+  "max-load": "maxLoad",
+  launch: "maxLaunchAcceleration",
+  "min-load": "minLoad",
+  compression: "maxCompression",
+  "min-speed": "minSpeed",
+  timeout: "maxTime",
+  unfinished: "maxTime"
+});
+
+/** Límite de un incumplimiento con su unidad: con los decimales de su campo («5,0 g»), o con la precisión de lo medido. */
+export function violationLimitText(violation: Violation): string {
+  const key = LIMIT_FIELDS[violation.code];
+  const digits = key ? valueDecimals(key, violation.limit) : violation.code === "trim" ? TRIM_LIMIT_DECIMALS : measuredDecimals(violation.unit);
+  return `${formatNumber(violation.limit, digits)} ${violation.unit}`.trim();
+}
+
 /** Un tren detenido a menos de esto de A no llegó a arrancar (m). */
 const NOT_STARTED_M = 0.5;
 
@@ -141,7 +159,7 @@ function issueText(violation: Violation, config: SimulationConfig): { title: str
     case "compression":
       return {
         title: "El resorte se comprime de más",
-        detail: `El resorte se comprime ${formatNumber(value, valueDecimals("maxCompression"))} m y lo permitido es ${formatValue("maxCompression", limit)}.`
+        detail: `El resorte pasa de los ${formatValue("maxCompression", limit)} de compresión permitidos sin detener al tren.`
       };
     case "overrun":
       return {
@@ -280,7 +298,7 @@ function brakingInsight(verdict: Verdict, config: SimulationConfig): BrakingInsi
       requiredDistance,
       available,
       tone: usage > BRAKE_USAGE_WARNING ? "warn" : "ok",
-      text: `${entry} y se detiene en ${formatNumber(braking.stoppingDistance, 1)} m de ${formatValue("brakingLength", available)}.`
+      text: `${entry} y se detiene en ${formatNumber(braking.stoppingDistance, stopDecimals(available))} m de ${formatValue("brakingLength", available)}.`
     };
   }
 

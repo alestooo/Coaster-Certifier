@@ -25,6 +25,7 @@
     MOODS,
     resizePassengers,
     createPassenger,
+    PASSENGER_MASS_STEP,
     randomizePassenger,
     type Passenger
   } from "../../game/passengers";
@@ -68,6 +69,8 @@
   let neededCars = $derived(Math.max(1, Math.ceil(passengers.length / SEATS_PER_CART)));
   /** Asientos del tren: los de todos sus carros. */
   let seats = $derived(trainCars * SEATS_PER_CART);
+  /** Masa del tren: carros vacíos más pasajeros (la de la física). */
+  let trainMass = $derived(trainCars * cartMass + passengers.reduce((sum, person) => sum + person.mass, 0));
   /** Asientos de cada carro, por número de pasajero (los que no tienen pasajero están libres). */
   let cars = $derived(Array.from({ length: trainCars }, (_, car) => Array.from({ length: SEATS_PER_CART }, (_, place) => car * SEATS_PER_CART + place)));
 
@@ -90,8 +93,8 @@
 
   /** Error de masa del panel; lo anuncia el campo que lo causa. */
   const MASS_ERROR_ID = "passenger-mass-error";
-  /** Paso de las masas (kg): el del campo y el del asiento, que se leen igual. */
-  const MASS_STEP = 1;
+  /** Paso de las masas (kg): el del campo, el del asiento y el del informe, que se leen igual. */
+  const MASS_STEP = PASSENGER_MASS_STEP;
 
   function massOutOfRange(mass: number): boolean {
     return mass < MIN_PASSENGER_MASS || mass > MAX_PASSENGER_MASS;
@@ -115,6 +118,8 @@
     <span class="cars-label"><TramFront size={14} aria-hidden="true" /> Carros del tren</span>
     <Segmented label="Carros del tren" size="sm" block value={String(trainCars)} options={CAR_OPTIONS} onChange={value => onTrainCars(Number(value))} />
     {#if neededCars > 1}<small>Con {passengers.length} pasajeros, al menos {neededCars} carros.</small>{/if}
+    <!-- En pantallas angostas la barra muestra solo el ícono del botón: la masa del tren se lee acá. -->
+    <p class="train-mass" role="status">Masa del tren: {formatNumber(trainMass, shownDecimals(trainMass, MASS_STEP))} kg</p>
   </div>
 
   <div class="row">
@@ -254,6 +259,21 @@
   .cars {
     display: grid;
     gap: 6px;
+  }
+
+  .train-mass {
+    display: none;
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: var(--weight-bold);
+    color: var(--text-soft);
+  }
+
+  /* El mismo corte en que WorkshopBar esconde el texto del botón de pasajeros. */
+  @media (max-width: 860px) {
+    .train-mass {
+      display: block;
+    }
   }
 
   .cars-label {

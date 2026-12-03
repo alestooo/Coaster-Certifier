@@ -20,6 +20,8 @@ const section = (doc, title) => doc.sections.find(item => item.title === title);
 const subheadings = item => item.blocks.filter(block => block.kind === "subheading").map(block => block.text);
 
 const allText = allReportText;
+/** El texto plano de una sola sección del documento. */
+const sectionText = (doc, title) => allText({ ...doc, sections: [section(doc, title)] }).join(" ");
 
 /** @param {string} id @param {Record<string, unknown>} [overrides] */
 async function docFor(id, overrides = {}, design = "Trazado del anexo") {
@@ -97,6 +99,30 @@ describe("modelo del informe", () => {
     expect(table.columns.map(column => plain(column.label))).toEqual(["Condición", "Instante", "Tramo", "Posición s", "Valor", "Límite"]);
     expect(table.rows).toHaveLength(rejected.verdict.violations.length);
     for (const row of table.rows) expect(row).toHaveLength(6);
+  });
+
+  test("rechazado: la tabla de incumplimientos sigue la regla (límite con su paso, medidas con su precisión)", () => {
+    const table = section(rejectedDoc, "Resultado").blocks.find(block => block.kind === "table");
+    const [, time, , position, measured, limit] = table.rows[0].map(cell => plain(cell.text));
+
+    expect(time).toMatch(/^\d+,\d s$/);
+    expect(position).toMatch(/^\d+,\d m$/);
+    expect(measured).toMatch(/^\d+,\d\d g$/);
+    expect(limit).toBe("≤ 5,0 g");
+  });
+
+  test("extremos: las energías van en kJ, como en Tramos y Frenado", () => {
+    const text = sectionText(anexoDoc, "Extremos del recorrido");
+
+    expect(text).toMatch(/Energía inicial[^]*?\d+,\d kJ/);
+    expect(text).not.toMatch(/\d J\b/);
+  });
+
+  test("la masa de un pasajero fuera del paso se lee como en su asiento", async () => {
+    const passengers = [{ ...createPassenger(1), name: "Ana", mass: 72.5 }];
+    const doc = buildReport({ result: anexo, passengers, design: "Trazado del anexo", issuedAt: ISSUED });
+
+    expect(sectionText(doc, "Parámetros")).toContain("Ana (72,5 kg)");
   });
 
   test("tablas sin filas desparejas", () => {

@@ -8,7 +8,7 @@
   import ChangeCard from "./ChangeCard.svelte";
   import { fixTitle } from "../../lib/fix-text";
   import { optimizationVariables, defaultVariables, OBJECTIVES, OPTIMIZATION_BUDGET } from "../../physics/index.js";
-  import { searchLabel, type OptimizerJob, type ObjectiveId } from "../../lib/optimizer.svelte";
+  import { searchLabel, optimizationLine, type OptimizerJob, type ObjectiveId } from "../../lib/optimizer.svelte";
   import { formatNumber } from "../../ui/format";
   import { valueDecimals } from "../../lib/value-format";
   import { designKey } from "../../lib/design-key";
@@ -134,21 +134,10 @@
     }
   }
 
-  /**
-   * «Menor fuerza g máxima: 4,87 → 4,52 g · 7,2 % mejor». Si el objetivo es H
-   * y H es uno de los cambios, su fila ya dice antes → después: solo «25,6 % mejor».
-   */
-  let resultLine = $derived.by(() => {
-    if (!outcome?.ok) return "";
-    const from = outcome.corrected ? outcome.start : outcome.before;
-    const better = outcome.improved && outcome.improvement !== undefined ? `${formatNumber(Math.abs(outcome.improvement) * 100, 1)} % mejor` : "";
-    const heightRow = objective === "height" && (outcome.changes ?? []).some(change => change.key === "initialHeight");
-    if (heightRow) return better;
-    return `${OBJECTIVES[objective].label}: ${shown(from)} → ${shown(outcome.after)}${better ? ` · ${better}` : ""}`;
-  });
-
   /** Valor del objetivo con su unidad. */
   const shown = (value: number | undefined) => (value === undefined ? "—" : `${formatNumber(value, unit === "g" ? 2 : 1)} ${unit}`);
+
+  let resultLine = $derived(optimizationLine(outcome, objective, shown));
 </script>
 
 {#if !result}

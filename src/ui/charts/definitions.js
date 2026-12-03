@@ -8,6 +8,7 @@
  */
 
 import { magnitude } from "./magnitudes.js";
+import { formatValue } from "../../lib/value-format.ts";
 
 /**
  * @typedef {import("../../physics/integration/step.js").SimulationState} SimulationState
@@ -100,13 +101,16 @@ const ENERGY_SERIES = Object.freeze([
   { key: "mechanical", label: "Mecánica total", short: "Mecánica", color: CHART_PALETTE.mechanical, read: energyKj("mechanical") }
 ]);
 
-/** Signo menos tipográfico, como en el resto de la interfaz. */
-const MINUS = "−";
-
-/** Etiqueta de un límite de fuerza g: «+5 g», «0 g», «−1 g». @param {number} value */
-function loadLabel(value) {
-  const sign = value > 0 ? "+" : value < 0 ? MINUS : "";
-  return `${sign}${Math.abs(value)} g`;
+/**
+ * Etiqueta de un límite de fuerza g con los decimales de su campo, como en
+ * Reglas: «+5,0 g», «−1,0 g»; el 0 g de «siempre apoyado» es una regla fija.
+ * @param {number} value
+ * @param {"maxLoad" | "minLoad"} key
+ */
+function loadLabel(value, key) {
+  if (value === 0) return "0 g";
+  const text = formatValue(key, value);
+  return value > 0 ? `+${text}` : text;
 }
 
 /**
@@ -196,8 +200,8 @@ const DEFINITIONS = Object.freeze([
       { key: "load", label: "Fuerza g (n)", color: CHART_PALETTE.load, read: state => state.load }
     ],
     references: config => [
-      { value: config.maxLoad, label: loadLabel(config.maxLoad), color: CHART_PALETTE.limit },
-      { value: lowerLoadLimit(config), label: loadLabel(lowerLoadLimit(config)), color: CHART_PALETTE.limit }
+      { value: config.maxLoad, label: loadLabel(config.maxLoad, "maxLoad"), color: CHART_PALETTE.limit },
+      { value: lowerLoadLimit(config), label: loadLabel(lowerLoadLimit(config), "minLoad"), color: CHART_PALETTE.limit }
     ],
     band: config => ({ from: lowerLoadLimit(config), to: config.maxLoad }),
     brakeMarker: false

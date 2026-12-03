@@ -194,3 +194,22 @@ describe("Auditoría en lenguaje claro", () => {
     expect(audit.areas).not.toHaveProperty("layout");
   });
 });
+
+describe("Textos de la auditoría (revisión final del bloque 8)", () => {
+  test("un largo de frenado fuera del paso se lee igual a los dos lados de la comparación", () => {
+    const config = resolveConfig({ ...findScenario("certification").config, brakingLength: 43.48 });
+    const audit = buildAudit(runSimulation(config).verdict, config);
+
+    expect(audit.braking.outcome).toBe("stopped");
+    expect(audit.braking.text).toMatch(/se detiene en \d+,\d\d m de 43,48 m\./);
+  });
+
+  test("el resorte que pasa de su compresión no se lee como si cumpliera", () => {
+    const config = resolveConfig({ mapId: "reference", brakeMode: "spring", springConstant: 2000, maxCompression: 1.5 });
+    const audit = buildAudit(runSimulation(config).verdict, config);
+    const detail = audit.issues.find(issue => /resorte/i.test(issue.detail))?.detail ?? "";
+
+    expect(detail).toMatch(/pasa de los 1,5 m/);
+    expect(detail).not.toMatch(/se comprime 1,5 m y lo permitido es 1,5 m/);
+  });
+});
