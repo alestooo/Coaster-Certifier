@@ -75,6 +75,8 @@
 
   let layer: HTMLDivElement;
   let active = $state<string | null>(null);
+  /** Corrimiento de la manija de la cima respecto de la cima al apretarla (ver `loopHandleLayout`). */
+  let heldGap = $state(0);
   let edit = $state.raw<(TrackEdit & { id: string; index: number }) | null>(null);
   let toolbarWidth = $state(0);
   let toolbarHeight = $state(0);
@@ -107,7 +109,7 @@
       const radius = element?.type === "point" ? (element.loop?.topRadius ?? 0) : 0;
       if (!base) continue;
       const at = (point: { x: number; y: number }) => ({ x: camera.toX(point.x), y: camera.toY(point.y) });
-      layouts.set(top.index, loopHandleLayout(at(base), at(top), radius * camera.scale, active === top.id));
+      layouts.set(top.index, loopHandleLayout(at(base), at(top), radius * camera.scale, active === top.id ? heldGap : undefined));
     }
 
     return layouts;
@@ -220,6 +222,8 @@
     event.stopPropagation();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     (event.currentTarget as HTMLElement).focus();
+    const shownTop = handle.kind === "loopTop" ? loopLayouts.get(handle.index)?.top : undefined;
+    heldGap = shownTop ? shownTop.y - camera.toY(handle.y) : 0;
     active = handle.id;
     dragStart = { handle, point: world(event) };
     edit = null;

@@ -257,6 +257,14 @@
     gap: 6px;
   }
 
+  /* Con el dedo, el agarre del borde (24 px, ver ResizeHandle) entra 12 px en la cabecera:
+     sus controles quedan por encima, y el agarre sigue en el resto del borde. */
+  .toggle,
+  .chart-tools {
+    position: relative;
+    z-index: 6;
+  }
+
   /* El alto que eligió la persona: la grilla lo llena y, si sus filas no entran, se desplaza adentro. */
   .body {
     box-sizing: border-box;

@@ -2,7 +2,7 @@ import { CONFIG_LIMITS } from "../config.js";
 import { ZONE_LIMITS, withElement } from "../track/elements.js";
 import { stretchTrack } from "../recommendations/element-patches.js";
 import { RECOMMENDATION_FIELDS } from "../recommendations/fields.js";
-import { FIELD_STEPS, ELEMENT_STEPS, toFieldStep, snapTrack } from "../field-steps.js";
+import { FIELD_STEPS, ELEMENT_STEPS, toFieldStep, snapTrack, gridRange } from "../field-steps.js";
 
 /**
  * Valores de diseño que el optimizador puede cambiar. Un id es la clave del
@@ -75,7 +75,7 @@ const stepOf = key => VARIABLE_STEPS[/** @type {keyof typeof VARIABLE_STEPS} */ 
 
 /** @param {number} value @param {string} key */
 function rounded(value, key) {
-  return toFieldStep(value, stepOf(key));
+  return toFieldStep(value, stepOf(key), undefined, limitsFor(key));
 }
 
 /**
@@ -184,14 +184,15 @@ export function writeVariable(config, id, value) {
 /**
  * Intersección del rango de la configuración con el del anexo (si se pide),
  * extendida hasta el valor actual: un valor que ya está afuera no se fuerza.
+ * Los bordes van al paso de adentro (los valores se guardan en la grilla).
  * @param {readonly [number, number]} limits
  * @param {readonly [number, number] | undefined} annex
  * @param {number} current
+ * @param {number} step
  * @returns {{range: [number, number], base: [number, number], annex: boolean}}
  */
-function domain(limits, annex, current) {
-  const lo = annex ? Math.max(limits[0], annex[0]) : limits[0];
-  const hi = annex ? Math.min(limits[1], annex[1]) : limits[1];
+function domain(limits, annex, current, step) {
+  const [lo, hi] = gridRange([annex ? Math.max(limits[0], annex[0]) : limits[0], annex ? Math.min(limits[1], annex[1]) : limits[1]], step);
   const usable = lo <= hi;
   /** @type {[number, number]} */
   const base = usable ? [lo, hi] : [limits[0], limits[1]];
@@ -222,7 +223,7 @@ function variable(config, annexRanges, key, element, ordinal = "") {
     symbol: SYMBOLS[/** @type {keyof typeof SYMBOLS} */ (key)],
     unit,
     scale: key === "boosterPower" ? 1000 : 1,
-    ...domain(limits, annex, current)
+    ...domain(limits, annex, current, stepOf(key))
   };
 }
 

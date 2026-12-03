@@ -456,8 +456,10 @@
 
 <ShortcutsDialog bind:this={shortcuts} />
 
-<!-- Durante el recorrido, el taller queda inerte: ni clics, ni foco, ni lector de pantalla fuera de la tarjeta. -->
-<main class="workshop" class:with-panel={!!panel} inert={tour.touring}>
+<!-- Durante el recorrido, el taller queda inerte: ni clics, ni foco, ni lector de pantalla fuera de la tarjeta.
+     Salvo en el paso «Vista»: la Vista fija es parte del taller (inert también alcanza a su capa superior)
+     y ese paso invita a prender y apagar capas; los clics fuera de ella los sigue frenando el escudo. -->
+<main class="workshop" class:with-panel={!!panel} inert={tour.touring && !viewHeld}>
   <div class="bar-area">
     <WorkshopBar
       mapId={session.draft.mapId}

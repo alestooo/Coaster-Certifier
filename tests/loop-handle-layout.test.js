@@ -25,18 +25,23 @@ describe("Manijas de un loop en pantalla", () => {
     expect(distance(layout.radius, base)).toBeGreaterThan(18);
   });
 
-  test("mientras se arrastra la cima, su manija va donde está la cima: sigue al dedo (pendiente 90)", () => {
-    // Arrange: un loop chico, con la cima a 10 px de la base
+  test("mientras se arrastra la cima, su manija no salta al apretar y sigue al dedo en los dos sentidos (pendiente 90)", () => {
+    // Arrange: un loop chico, con la cima a 10 px de la base; la manija se ve 36 px arriba de la base
     const base = { x: 120, y: 430 };
     const top = { x: 121, y: 420 };
-
-    // Act
     const resting = loopHandleLayout(base, top, 4);
-    const held = loopHandleLayout(base, top, 4, true);
+    const gapAtPress = resting.top.y - top.y;
+
+    // Act: al apretar, y con el dedo 10 px más arriba y 10 px más abajo
+    const pressed = loopHandleLayout(base, top, 4, gapAtPress);
+    const up = loopHandleLayout(base, { ...top, y: top.y - 10 }, 4, gapAtPress);
+    const down = loopHandleLayout(base, { ...top, y: top.y + 10 }, 4, gapAtPress);
 
     // Assert
     expect(resting.top.y).toBe(base.y - MIN_TOP_GAP_PX);
-    expect(held.top).toEqual(top);
-    expect(held.radius.x - held.top.x).toBeGreaterThanOrEqual(MIN_RADIUS_OFFSET_PX);
+    expect(pressed.top).toEqual(resting.top);
+    expect(up.top.y).toBe(resting.top.y - 10);
+    expect(down.top.y).toBe(resting.top.y + 10);
+    expect(down.radius.x - down.top.x).toBeGreaterThanOrEqual(MIN_RADIUS_OFFSET_PX);
   });
 });

@@ -1,5 +1,5 @@
 import { mergeConfigPatch } from "../track/elements.js";
-import { resolveConfig, CONFIG_LIMITS } from "../config.js";
+import { resolveConfig } from "../config.js";
 import { buildTrack } from "../track/builder.js";
 import { changesBetween } from "./fields.js";
 import { snapPatch, snapTrack } from "../field-steps.js";
@@ -54,12 +54,7 @@ export function candidateList(original, targeted = []) {
       return;
     }
 
-    for (const [key, [min, max]] of Object.entries(CONFIG_LIMITS)) {
-      const value = /** @type {number} */ (candidate[/** @type {keyof typeof candidate} */ (key)]);
-
-      if (typeof value === "number" && (value < min || value > max)) return;
-    }
-
+    // resolveConfig ya rechazó lo que sale de CONFIG_LIMITS; falta que la pista se pueda armar.
     try {
       buildTrack(candidate);
     } catch {

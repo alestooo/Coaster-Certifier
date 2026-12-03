@@ -2108,6 +2108,28 @@ test.describe("Taller de diseño", () => {
     });
   }
 
+  test("Personalizado (teléfono): al apretar la cima de un loop chico, su manija no salta y sigue al puntero (pendiente 90)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorkshop(page);
+    await chooseInPicker(page, /^Personalizado Hasta/);
+    await page.getByRole("button", { name: /^Punto 3:/ }).click();
+    await page.getByRole("button", { name: "Agregar loop" }).click();
+    const top = handle(page, /Cima del loop/);
+    await expect(top).toBeVisible();
+    await page.waitForTimeout(300);
+    const before = await center(top);
+
+    await page.mouse.move(before.x, before.y);
+    await page.mouse.down();
+    const pressed = await center(top);
+    await page.mouse.move(before.x, before.y - 10, { steps: 5 });
+    const moved = await center(top);
+    await page.mouse.up();
+
+    expect(Math.abs(pressed.y - before.y), `antes ${before.y} · al apretar ${pressed.y}`).toBeLessThan(2);
+    expect(Math.abs(moved.y - (before.y - 10)), `antes ${before.y} · movido ${moved.y}`).toBeLessThan(3);
+  });
+
   for (const [device, width, height] of [["escritorio", 1440, 900], ["teléfono", 390, 844]] as const) {
     test(`el menú del punto es vertical y no tapa las manijas de los demás puntos (${device})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -2518,6 +2540,20 @@ test.describe("Taller de diseño", () => {
         return !!help && !!ring && ring.x <= help.x && ring.y <= help.y && ring.x + ring.width >= help.x + help.width && ring.y + ring.height >= help.y + help.height;
       })
       .toBe(true);
+  });
+
+  test("en el paso «Vista» del recorrido, las capas se prenden y apagan con el puntero", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await openHelp(page, "Recorrido guiado");
+    for (let step = 0; step < 3; step++) await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".tour").getByRole("dialog", { name: "Vista" })).toBeVisible();
+    const ribbon = page.locator('[data-tour="view"]').getByRole("switch", { name: "Franja de fuerza g" });
+    const before = await ribbon.getAttribute("aria-checked");
+
+    await ribbon.click();
+
+    await expect(ribbon).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
   });
 
   test("con un problema abierto, el recorrido empieza con la escena limpia", async ({ page }) => {
@@ -3481,6 +3517,34 @@ test.describe("Pantalla táctil", () => {
 
     expect(edge?.height).toBe(24);
   });
+
+  for (const [device, width, height] of [["teléfono", 390, 844], ["tableta", 768, 1024]] as const) {
+    test(`con el dedo (${device}), el agarre del borde no tapa los controles de la cabecera de las gráficas`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openWorkshop(page);
+      await openCharts(page);
+      const edge = await page.getByRole("separator", { name: "Alto de las gráficas" }).boundingBox();
+      if (!edge) throw new Error("Sin borde");
+      const controls = page.locator(".telemetry header").locator('button, [role="radio"]');
+
+      const covered = await controls.evaluateAll(
+        (nodes, bottom) =>
+          nodes
+            .filter(node => {
+              const box = node.getBoundingClientRect();
+              return box.width > 0 && box.top < bottom;
+            })
+            .flatMap(node => {
+              const box = node.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.left + box.width / 2, box.top + 2);
+              return hit && node.contains(hit) ? [] : [node.getAttribute("aria-label") ?? node.textContent?.trim() ?? "?"];
+            }),
+        edge.y + edge.height
+      );
+
+      expect(covered).toEqual([]);
+    });
+  }
 
   test("en el teléfono, el problema del Dictamen y su vista previa quedan a la vista por encima de la hoja", async ({ page }) => {
     // Un teléfono bajo: la hoja del problema tapa la mitad de abajo del lienzo, donde está el loop.
