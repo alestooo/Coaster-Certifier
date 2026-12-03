@@ -54,6 +54,11 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
     expect(offenders(/^\s*\.(option|item)\s*\{/m)).toEqual([]);
   });
 
+  test("el ícono de un Button va en su prop icon", () => {
+    const iconAsChild = /<Button\b(?:=>|[^>])*>\s*<[A-Z]/;
+    expect(offenders(iconAsChild).filter(path => !path.endsWith("FixPopover.svelte"))).toEqual([]);
+  });
+
   test("no hay glifos de texto donde corresponde un ícono", () => {
     expect(offenders(/[✔✘⚠⤓🖨✕]/u)).toEqual([]);
   });

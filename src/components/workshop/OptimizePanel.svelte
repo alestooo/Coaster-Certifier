@@ -149,11 +149,11 @@
       </p>
       <Meter label="Simulaciones de la optimización" value={progress?.tested ?? 0} min={0} max={OPTIMIZATION_BUDGET} tone="ok" />
       <div class="actions">
-        <Button variant="secondary" onclick={() => job.stop()}><Square size={13} /> Detener</Button>
+        <Button variant="secondary" onclick={() => job.stop()} icon={Square}>Detener</Button>
       </div>
     {:else}
       <div class="actions">
-        <Button variant="primary" onclick={search} disabled={chosen.length === 0} aria-label="Buscar una mejora"><Sparkles size={15} /> Buscar una mejora</Button>
+        <Button variant="primary" onclick={search} disabled={chosen.length === 0} aria-label="Buscar una mejora" icon={Sparkles}>Buscar una mejora</Button>
       </div>
       {#if chosen.length === 0}<p class="note">Elegí al menos un valor para cambiar.</p>{/if}
       {#if applied && !outcome}<p class="note" role="status">Aplicado. Ctrl+Z lo deshace.</p>{/if}
@@ -192,8 +192,8 @@
         <p class="note">Verificado con la simulación completa (dt 0,01 s) · {outcome.tested} simulaciones.</p>
         {#if outcome.applicable}
           <div class="actions">
-            <Button variant="primary" onclick={apply}><Check size={15} /> Aplicar</Button>
-            <Button variant="ghost" onclick={discard}><X size={14} /> Descartar</Button>
+            <Button variant="primary" onclick={apply} icon={Check}>Aplicar</Button>
+            <Button variant="ghost" onclick={discard} icon={X}>Descartar</Button>
           </div>
         {/if}
       {/if}

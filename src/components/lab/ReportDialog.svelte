@@ -96,7 +96,7 @@
     onClose={closed}
   >
     {#snippet actions()}
-      <Button size="sm" variant="primary" onclick={() => run("pdf")}><FileDown size={15} /> Descargar PDF</Button>
+      <Button size="sm" variant="primary" onclick={() => run("pdf")} icon={FileDown}>Descargar PDF</Button>
       <ActionMenu label="Descargar" icon={Download} items={downloads} />
     {/snippet}
 

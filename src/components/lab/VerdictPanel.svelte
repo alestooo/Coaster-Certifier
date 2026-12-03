@@ -128,7 +128,7 @@
     {/if}
 
     <div class="tools">
-      <Button variant="secondary" onclick={onOptimize} aria-label="Optimizar el diseño"><Sparkles size={14} /> Optimizar</Button>
+      <Button variant="secondary" onclick={onOptimize} aria-label="Optimizar el diseño" icon={Sparkles}>Optimizar</Button>
     </div>
 
     <div class="checks">
@@ -146,7 +146,7 @@
     </div>
 
     <div class="exports">
-      <Button variant="primary" onclick={onOpenReport}><FileText size={15} /> Ver informe de certificación</Button>
+      <Button variant="primary" onclick={onOpenReport} icon={FileText}>Ver informe de certificación</Button>
       <ActionMenu label="Descargar" icon={Download} items={menu} />
     </div>
   {:else}

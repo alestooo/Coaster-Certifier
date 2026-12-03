@@ -1954,6 +1954,42 @@ test.describe("Taller de diseño", () => {
     expect(await rowStyle(item)).toEqual(selectRow);
   });
 
+  test("el título del panel queda centrado con la X, con subtítulo y sin él", async ({ page }) => {
+    await openWorkshop(page);
+    const centered = async (name: string) => {
+      const panel = page.getByRole("complementary", { name });
+      await expect(panel).toBeVisible();
+      const title = await panel.locator("header h2").locator("..").boundingBox();
+      const close = await panel.getByRole("button", { name: "Cerrar panel" }).boundingBox();
+      if (!title || !close) throw new Error("Sin caja");
+      expect(Math.abs(title.y + title.height / 2 - (close.y + close.height / 2))).toBeLessThanOrEqual(1);
+    };
+
+    await verdict(page).click();
+    await centered("Dictamen");
+    await page.getByRole("button", { name: /Reglas/ }).click();
+    await centered("Reglas y precisión");
+  });
+
+  test("un botón angosto corta el texto con «…» y el ícono no se achica", async ({ page }) => {
+    await openWorkshop(page);
+    await verdict(page).click();
+    const button = page.getByRole("complementary", { name: "Dictamen" }).getByRole("button", { name: "Ver informe de certificación" });
+    await button.evaluate(element => (element.style.width = "120px"));
+
+    const measured = await button.evaluate(element => {
+      const label = element.querySelector(".button-label");
+      const icon = element.querySelector("svg");
+      if (!label || !icon) return null;
+      return {
+        icon: icon.getBoundingClientRect().width,
+        overflow: getComputedStyle(label).textOverflow,
+        cut: label.scrollWidth > label.clientWidth
+      };
+    });
+    expect(measured).toEqual({ icon: 15, overflow: "ellipsis", cut: true });
+  });
+
   test("el selector de magnitud, abajo de la pantalla, abre hacia arriba y dentro de la ventana", async ({ page }) => {
     await openWorkshop(page);
     const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });

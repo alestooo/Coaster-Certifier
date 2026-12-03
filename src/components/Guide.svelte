@@ -42,7 +42,7 @@
           onclick={() => {
             dialog.close();
             onTour?.();
-          }}><Route size={14} /> Ver el recorrido guiado</Button
+          }} icon={Route}>Ver el recorrido guiado</Button
         >
       </div>
     {/if}

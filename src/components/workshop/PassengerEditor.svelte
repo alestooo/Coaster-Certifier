@@ -103,7 +103,7 @@
       <NumberField value={passengers.length} step={1} min={1} max={MAX_PASSENGERS} label="Cantidad de pasajeros" onCommit={changeCount} />
       <IconButton label="Agregar un pasajero" icon={Plus} variant="secondary" size="sm" disabled={passengers.length >= MAX_PASSENGERS} onclick={() => changeCount(passengers.length + 1)} />
       {#if passengers.length < seats}
-        <Button size="sm" onclick={() => changeCount(seats)}><Users size={14} aria-hidden="true" /> Llenar los {seats} asientos</Button>
+        <Button size="sm" onclick={() => changeCount(seats)} icon={Users}>Llenar los {seats} asientos</Button>
       {/if}
     </div>
   </div>
@@ -237,8 +237,8 @@
       </Tabs>
 
       <div class="actions">
-        <Button size="sm" variant="secondary" onclick={() => update(randomizePassenger(passenger, Date.now() + index))}><Shuffle size={14} /> Sorprendeme</Button>
-        <Button size="sm" variant="secondary" onclick={() => update({ ...createPassenger(passenger.id), mass: passenger.mass })}><RotateCcw size={14} /> Restablecer aspecto</Button>
+        <Button size="sm" variant="secondary" onclick={() => update(randomizePassenger(passenger, Date.now() + index))} icon={Shuffle}>Sorprendeme</Button>
+        <Button size="sm" variant="secondary" onclick={() => update({ ...createPassenger(passenger.id), mass: passenger.mass })} icon={RotateCcw}>Restablecer aspecto</Button>
       </div>
     </section>
   {/if}

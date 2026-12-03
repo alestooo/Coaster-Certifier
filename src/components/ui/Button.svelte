@@ -1,18 +1,29 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
+  import type { IconComponent } from "../../lib/ui/icon";
 
-  /** Botón de la app: una sola familia de estilos (primario, secundario, fantasma, peligro) y tres tamaños. */
+  /**
+   * Botón de la app: una sola familia de estilos (primario, secundario,
+   * fantasma, peligro) y tres tamaños. El ícono va por prop: nunca se
+   * encoge, y en un lugar angosto el texto se corta con «…».
+   */
   interface Props extends HTMLButtonAttributes {
     variant?: "primary" | "secondary" | "ghost" | "danger";
     size?: "sm" | "md" | "lg";
+    icon?: IconComponent;
     children: Snippet;
   }
 
-  let { variant = "secondary", size = "md", type = "button", class: className = "", children, ...rest }: Props = $props();
+  const ICON_SIZE = { sm: 14, md: 15, lg: 16 } as const;
+
+  let { variant = "secondary", size = "md", icon: Icon, type = "button", class: className = "", children, ...rest }: Props = $props();
 </script>
 
-<button {type} class="button {variant} {size} {className}" {...rest}>{@render children()}</button>
+<button {type} class="button {variant} {size} {className}" {...rest}>
+  {#if Icon}<span class="button-icon" aria-hidden="true"><Icon size={ICON_SIZE[size]} /></span>{/if}
+  <span class="button-label">{@render children()}</span>
+</button>
 
 <style>
   .button {
@@ -27,8 +38,24 @@
     font-weight: var(--weight-bold);
     line-height: 1;
     white-space: nowrap;
+    min-width: 0;
+    max-width: 100%;
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+
+  .button-icon {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .button-label {
+    min-width: 0;
+    /* El botón usa line-height 1; sin un poco más, el recorte taparía los descendentes. */
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .sm {

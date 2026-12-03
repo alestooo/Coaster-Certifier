@@ -1,18 +1,20 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
-  import { X } from "lucide-svelte";
+  import { X, ChevronLeft } from "lucide-svelte";
   import IconButton from "../ui/IconButton.svelte";
 
   interface Props {
     title: string;
     subtitle?: string;
+    /** Vuelve al panel de donde se llegó («‹ Dictamen»). */
+    back?: { label: string; onBack: () => void };
     onClose: () => void;
     /** Alto (px) con el que la hoja del teléfono tapa el lienzo; 0 como panel lateral. */
     onSheet?: (height: number) => void;
     children: Snippet;
   }
 
-  let { title, subtitle = "", onClose, onSheet, children }: Props = $props();
+  let { title, subtitle = "", back, onClose, onSheet, children }: Props = $props();
 
   let element: HTMLElement;
   let height = $state(0);
@@ -28,7 +30,12 @@
 
 <aside class="side" aria-label={title} bind:this={element} bind:offsetHeight={height}>
   <header>
-    <div>
+    <div class="heading">
+      {#if back}
+        <button type="button" class="back" aria-label={`Volver al ${back.label}`} onclick={back.onBack}>
+          <ChevronLeft size={15} aria-hidden="true" />{back.label}
+        </button>
+      {/if}
       <h2>{title}</h2>
       {#if subtitle}<p>{subtitle}</p>{/if}
     </div>
@@ -52,11 +59,40 @@
 
   header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 10px;
     padding: 14px 14px 10px 16px;
     border-bottom: 1px solid var(--border);
+  }
+
+  .heading {
+    min-width: 0;
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0 0 4px -4px;
+    padding: 2px 6px 2px 2px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--primary-strong);
+    font: inherit;
+    font-size: var(--text-12);
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+  }
+
+  .back:hover {
+    background: var(--surface-muted);
+  }
+
+  .back:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
 
   h2 {
