@@ -33,6 +33,7 @@
   import type { AuditReport, AreaId } from "../../lib/audit";
   import type { Passenger } from "../../game/passengers";
   import { designKey } from "../../lib/design-key";
+  import { isDrag } from "../../lib/drag-intent";
 
   interface Props {
     session: DesignSession;
@@ -80,8 +81,6 @@
 
   /** Radio de captura de la vía para seleccionar con un clic (px). */
   const HIT_RADIUS_PX = 14;
-  /** Movimiento mínimo para que un arrastre del fondo sea paneo y no clic (px). */
-  const PAN_THRESHOLD_PX = 4;
   const BUTTON_ZOOM_STEP = 1.4;
   const FOLLOW_ZOOM = 1.6;
   const CAMERA_ANIMATION_MS = 320;
@@ -122,6 +121,8 @@
   let pinch: PinchStart | null = null;
   let press: { x: number; y: number; centerX: number; centerY: number; scale: number; fitScale: number; moved: boolean } | null = null;
   let viewBeforeDrag: CameraView = FIT_VIEW;
+  /** El encuadre conservado antes del gesto: un clic en una manija (sin moverla) lo deja como estaba. */
+  let keptBeforeDrag = false;
   /** El encuadre actual viene de enfocar una selección: al deseleccionar se vuelve al ajuste. */
   let zoomedForSelection = false;
   /**
@@ -624,7 +625,7 @@
     const dx = point.x - press.x;
     const dy = point.y - press.y;
 
-    if (!press.moved && Math.hypot(dx, dy) < PAN_THRESHOLD_PX) return;
+    if (!press.moved && !isDrag(press, point)) return;
 
     press.moved = true;
     panning = true;
@@ -680,12 +681,13 @@
     }
   }
 
-  function onDragState(active: boolean) {
+  function onDragState(active: boolean, moved = true) {
     if (!camera) return;
 
     if (active) {
       // Si la cámara venía animándose, al soltar se vuelve a su destino y no a la pose intermedia.
       viewBeforeDrag = animation ? animation.target : view;
+      keptBeforeDrag = keptFromFit;
       keptFromFit = false;
       cancelAnimation();
       session.beginGesture();
@@ -698,6 +700,13 @@
     dragging = false;
     session.endGesture();
     const before = viewBeforeDrag;
+
+    // Un clic en una manija no movió nada: la vista queda como antes de apretar.
+    if (!moved) {
+      view = before;
+      keptFromFit = keptBeforeDrag;
+      return;
+    }
 
     if (before.mode === "follow") {
       animateTo(before);

@@ -179,6 +179,8 @@ test.describe("Taller de diseño", () => {
 
   test("arrastrar F a la izquierda rechaza por frenado y un Ctrl+Z lo recupera", async ({ page }) => {
     await openWorkshop(page);
+    // Soltar un arrastre no abre el panel (retoques): F se elige con un clic y después se arrastra.
+    await brakeEnd(page).click();
 
     await dragBrakeEndTowardsEntry(page);
 
@@ -342,7 +344,8 @@ test.describe("Taller de diseño", () => {
     await page.mouse.down();
     await page.mouse.move(viewport.width - 4, from.y, { steps: 10 });
     await page.mouse.up();
-    await expect(page.getByRole("complementary", { name: "Recta final" })).toBeVisible();
+    // Soltar el arrastre no abre el panel (retoques): el lienzo conserva su ancho.
+    await expect(page.getByRole("complementary")).toHaveCount(0);
     await page.waitForTimeout(900);
 
     const stage = await page.locator(".stage canvas").boundingBox();
@@ -378,6 +381,9 @@ test.describe("Taller de diseño", () => {
     await page.mouse.down();
     await page.mouse.move(from.x - 320, from.y, { steps: 10 });
     await page.mouse.up();
+    // Soltar no abre el panel (retoques); un clic en E lo abre, como antes lo hacía soltar.
+    await e.click();
+    await expect(page.getByRole("complementary", { name: "Recta final" })).toBeVisible();
     await page.waitForTimeout(900);
     // El trazado más corto sigue entrando con el panel abierto: la vista quedó conservada, no reencuadrada.
 
@@ -1904,6 +1910,58 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("complementary", { name: /Punto/ })).toHaveCount(0);
   });
 
+  /** Arrastra el centro de `target` (dx, dy) px con el mouse y lo suelta. */
+  async function dragBy(page: Page, target: Locator, dx: number, dy: number) {
+    const from = await center(target);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 8 });
+    await page.mouse.up();
+  }
+
+  test("Personalizado: arrastrar un punto no abre su menú ni su panel; un clic sí (retoques)", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /^Personalizado Hasta/);
+    const point = page.getByRole("button", { name: /^Punto 3:/ });
+
+    await dragBy(page, point, 0, -40);
+
+    await expect(page.getByRole("toolbar", { name: /^Punto/ })).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: /Punto/ })).toHaveCount(0);
+    await point.click();
+    await expect(page.getByRole("toolbar", { name: "Punto 3" })).toBeVisible();
+  });
+
+  test("arrastrar la cima A no abre el panel de la salida; un clic sí (retoques)", async ({ page }) => {
+    await openWorkshop(page);
+    const top = handle(page, /^Cima de la subida A/);
+    const before = Number(await top.getAttribute("aria-valuenow"));
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+
+    await dragBy(page, top, 0, -30);
+
+    await expect(top).not.toHaveAttribute("aria-valuenow", String(before));
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+    await top.click();
+    await expect(page.getByRole("complementary")).toHaveCount(1);
+  });
+
+  test("Personalizado: arrastrar el punto ya elegido no vuelve a abrir su menú; el panel sigue (retoques)", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /^Personalizado Hasta/);
+    const point = page.getByRole("button", { name: /^Punto 3:/ });
+    await point.click();
+    await expect(page.getByRole("toolbar", { name: "Punto 3" })).toBeVisible();
+
+    await dragBy(page, point, 0, -40);
+
+    await page.waitForTimeout(200);
+    await expect(page.getByRole("toolbar", { name: /^Punto/ })).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Punto 3" })).toBeVisible();
+    await point.click();
+    await expect(page.getByRole("toolbar", { name: "Punto 3" })).toBeVisible();
+  });
+
   test("Personalizado: un clic en el cielo suelta el punto elegido", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /^Personalizado Hasta/);
@@ -2043,7 +2101,7 @@ test.describe("Taller de diseño", () => {
     await expect(page.getByRole("button", { name: /^Punto 5: x 14\d/ })).toBeVisible();
   });
 
-  test("Personalizado: el motivo de un recorte no tapa la mini barra y se borra al elegir otro punto", async ({ page }) => {
+  test("Personalizado: el motivo de un recorte queda junto al punto al soltar y se va con lo próximo que se haga (retoques)", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /^Personalizado Hasta/);
     await page.getByRole("button", { name: /^Punto 2:/ }).click();
@@ -2059,9 +2117,29 @@ test.describe("Taller de diseño", () => {
 
     const reason = page.locator(".elements").getByText(/necesita más espacio/i);
     await expect(reason).toBeVisible();
+    await expect(page.getByRole("toolbar", { name: /^Punto/ })).toHaveCount(0);
+
+    await page.keyboard.press("Shift");
+    await expect(reason).toHaveCount(0);
+  });
+
+  test("Personalizado: el motivo de un recorte no tapa la mini barra y se borra al elegir otro punto", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /^Personalizado Hasta/);
+    await page.getByRole("button", { name: /^Punto 2:/ }).click();
+    await page.getByRole("button", { name: "Agregar loop" }).click();
+
+    // Con el teclado (el menú queda a la vista), el punto 3 se lleva contra el loop del punto 2: se detiene y explica por qué.
+    const point = page.getByRole("button", { name: /^Punto 3:/ });
+    await point.focus();
+    for (let index = 0; index < 8; index++) await page.keyboard.press("Shift+ArrowLeft");
+
+    const reason = page.getByRole("toolbar", { name: /^Punto 3/ }).locator("..").getByText(/necesita más espacio/i);
+    await expect(reason).toBeVisible();
     const message = await reason.boundingBox();
     for (const name of [/loop$/, "Borrar punto"]) {
       const button = await page.getByRole("toolbar", { name: /^Punto 3/ }).getByRole("button", { name }).boundingBox();
+      expect(button, `sin «${name}»`).not.toBeNull();
       const overlap = !!button && !!message &&
         message.x < button.x + button.width && button.x < message.x + message.width &&
         message.y < button.y + button.height && button.y < message.y + message.height;
@@ -2822,9 +2900,8 @@ test.describe("Taller de diseño", () => {
     await page.mouse.down();
     await page.mouse.move(first.x - 40, first.y, { steps: 4 });
     await page.mouse.up();
-    // Al soltar se abre el panel y la cámara se reencuadra (≈ 0,3 s). Se toma F apenas queda quieta: leer su
+    // Al soltar, la cámara puede reencuadrarse (≈ 0,3 s). Se toma F apenas queda quieta: leer su
     // posición y hacer clic son dos acciones separadas, y con la cámara en movimiento el clic puede no caer en F.
-    await expect(page.getByRole("complementary", { name: "Frenado" })).toBeVisible();
     await expect.poll(async () => {
       const a = await center(f);
       await page.waitForTimeout(50);

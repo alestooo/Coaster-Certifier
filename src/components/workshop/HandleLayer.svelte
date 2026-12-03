@@ -7,6 +7,7 @@
   import Sym from "../ui/Sym.svelte";
   import { letterName } from "../../lib/point-legend";
   import { onPointerRelease } from "../../lib/pointer-release";
+  import { isDrag } from "../../lib/drag-intent";
   import { proposeDrag, proposeValue, handleText, type Handle, type HandleId, type DragProposal, type DragStart } from "../../lib/handles";
   import { fieldByKey, fieldLimits, limitsOf } from "../../lib/field-definitions";
   import type { Camera } from "../../ui/renderer/camera.js";
@@ -29,7 +30,8 @@
     /** Durante la reproducción solo quedan las letras, sin manijas. */
     hidden: boolean;
     config: SimulationConfig;
-    onDragState: (dragging: boolean) => void;
+    /** Empieza o termina el gesto; al terminar, `moved` dice si fue un arrastre o un clic. */
+    onDragState: (dragging: boolean, moved?: boolean) => void;
     onPatch: (patch: Partial<SimulationConfig>) => void;
     onSelect: (area: AreaId) => void;
     /** Lectura de v, g y N de una manija; null cuando no hay dictamen vigente o se está editando. */
@@ -55,6 +57,9 @@
   let active = $state<HandleId | null>(null);
   /** Manija y puntero al empezar el arrastre (referencia de las manijas relativas, como R). */
   let dragStart: DragStart | null = null;
+  /** Dónde se apretó (pantalla) y si el gesto ya pasó a ser un arrastre (ver `isDrag`). */
+  let pressAt: { x: number; y: number } | null = null;
+  let dragged = false;
   let focused = $state<HandleId | null>(null);
   let editing = $state<HandleId | null>(null);
   /** Última propuesta, con la manija a la que pertenece: su motivo se muestra hasta la próxima interacción. */
@@ -136,6 +141,8 @@
     (event.currentTarget as HTMLElement).focus();
     active = handle.id;
     dragStart = { handle, point: pointerWorld(event) };
+    pressAt = { x: event.clientX, y: event.clientY };
+    dragged = false;
     proposal = null;
     // Si la manija desaparece en pleno gesto, soltar en cualquier lado lo termina igual.
     stopRelease = onPointerRelease(window, () => end(handle.id));
@@ -144,6 +151,9 @@
 
   function move(event: PointerEvent, id: HandleId) {
     if (active !== id) return;
+    // Hasta pasar el umbral es un clic: el temblor no mueve la manija.
+    if (!dragged && pressAt && !isDrag(pressAt, { x: event.clientX, y: event.clientY })) return;
+    dragged = true;
 
     const handle = fresh(id);
     if (handle) apply(id, proposeDrag(handle, pointerWorld(event), config, dragStart ?? undefined));
@@ -157,8 +167,11 @@
     stopRelease = null;
     active = null;
     dragStart = null;
-    onDragState(false);
-    if (handle) onSelect(handle.area);
+    pressAt = null;
+    onDragState(false, dragged);
+    // Soltar un arrastre no abre el panel: eso es de un clic.
+    if (handle && !dragged) onSelect(handle.area);
+    dragged = false;
   }
 
   function key(event: KeyboardEvent, handle: Handle) {

@@ -16,6 +16,7 @@
   import { loopHandleLayout, type ScreenPoint } from "../../lib/loop-handle-layout";
   import { menuPlacement, type Box } from "../../lib/toolbar-placement";
   import { onPointerRelease } from "../../lib/pointer-release";
+  import { isDrag } from "../../lib/drag-intent";
   import { formatStepped, formatValue } from "../../lib/value-format";
   import { POSITION, HEIGHT, LENGTH, END } from "../../lib/element-values";
   import { letterName } from "../../lib/point-legend";
@@ -39,7 +40,8 @@
     config: SimulationConfig;
     selected: number | null;
     hidden: boolean;
-    onDragState: (dragging: boolean) => void;
+    /** Empieza o termina el gesto; al terminar, `moved` dice si fue un arrastre o un clic. */
+    onDragState: (dragging: boolean, moved?: boolean) => void;
     /** `step`: una acción discreta (agregar, borrar, loop) que es un paso de deshacer propio. */
     onTrack: (track: TrackElement[], step?: boolean) => void;
     onSelect: (index: number | null) => void;
@@ -96,7 +98,12 @@
       null
   );
   let selectedLoop = $derived(selectedElement?.type === "point" ? (selectedElement.loop ?? null) : null);
-  let labelled = $derived(handles.find(handle => handle.id === active) ?? null);
+  /**
+   * La manija recién soltada después de un arrastre recortado: sin menú (ver
+   * `menuHeld`), el motivo del recorte queda junto a ella hasta el próximo gesto.
+   */
+  let released = $state<string | null>(null);
+  let labelled = $derived(handles.find(handle => handle.id === (active ?? released)) ?? null);
   /** El motivo de un recorte solo se muestra para el elemento al que corresponde. */
   let reason = $derived(edit && edit.index === selected ? edit.reason : null);
   /** Dónde se dibujan la cima y el radio de cada loop (apartados de su base si el loop se ve chico). */
@@ -153,7 +160,12 @@
   /** Mientras se arrastra, la lectura no aparece. */
   let readoutHandle = $derived(reading && !active ? (shown.find(handle => handle.id === pointed) ?? null) : null);
   let readout = $derived(readoutHandle && reading ? reading(readoutHandle) : null);
-  let toolbarShown = $derived(!!(selectedElement && anchor && toolbarAt && !active && selected !== null));
+  /**
+   * Después de arrastrar una manija, el menú no aparece solo: vuelve con el
+   * próximo clic (o Enter) en una manija, o cuando cambia el elemento elegido.
+   */
+  let menuHeld = $state(false);
+  let toolbarShown = $derived(!!(selectedElement && anchor && toolbarAt && !active && !menuHeld && selected !== null));
   /** El menú del elemento, si se ve: la lectura no lo tapa. */
   let readoutAvoid = $derived(
     toolbarShown && toolbarAt ? [{ left: toolbarAt.x, top: toolbarAt.y, right: toolbarAt.x + toolbarWidth, bottom: toolbarAt.y + toolbarHeight }] : []
@@ -213,6 +225,9 @@
 
   /** Manija y puntero al empezar el arrastre (referencia de los radios). */
   let dragStart: ElementDragStart | null = null;
+  /** Dónde se apretó (pantalla) y si el gesto ya pasó a ser un arrastre (ver `isDrag`). */
+  let pressAt: { x: number; y: number } | null = null;
+  let dragged = false;
   /** Deja de escuchar en la ventana el fin del gesto (ver `onPointerRelease`). */
   let stopRelease: (() => void) | null = null;
 
@@ -226,6 +241,9 @@
     heldGap = shownTop ? shownTop.y - camera.toY(handle.y) : 0;
     active = handle.id;
     dragStart = { handle, point: world(event) };
+    pressAt = { x: event.clientX, y: event.clientY };
+    dragged = false;
+    released = null;
     edit = null;
     // Si la manija desaparece en pleno gesto (deshacer, reproducir), soltar en cualquier lado lo termina igual.
     stopRelease = onPointerRelease(window, () => end(handle.id));
@@ -234,6 +252,9 @@
 
   function move(event: PointerEvent, id: string) {
     if (active !== id) return;
+    // Hasta pasar el umbral es un clic: el temblor no mueve el elemento.
+    if (!dragged && pressAt && !isDrag(pressAt, { x: event.clientX, y: event.clientY })) return;
+    dragged = true;
     const handle = handles.find(candidate => candidate.id === id);
     if (handle) apply(id, handle.index, proposeElementHandle(config, handle, world(event), dragStart ?? undefined));
   }
@@ -245,9 +266,42 @@
     stopRelease = null;
     active = null;
     dragStart = null;
-    onDragState(false);
-    if (handle) onSelect(handle.index);
+    pressAt = null;
+    onDragState(false, dragged);
+    // Soltar un arrastre no elige ni abre el menú: eso es de un clic.
+    if (dragged) {
+      menuHeld = true;
+      released = edit?.id === id && edit.reason ? id : null;
+    } else if (handle) choose(handle.index);
+    dragged = false;
   }
+
+  /** Elegir con un clic o con el teclado muestra el menú del elemento. */
+  function choose(index: number) {
+    menuHeld = false;
+    onSelect(index);
+  }
+
+  // Otro elemento elegido (o ninguno): el menú vuelve a mostrarse.
+  $effect(() => {
+    void selected;
+    untrack(() => {
+      menuHeld = false;
+      released = null;
+    });
+  });
+
+  // El motivo de un arrastre recortado se va con lo próximo que se haga (un clic, una tecla).
+  $effect(() => {
+    if (released === null) return;
+    const clear = () => (released = null);
+    window.addEventListener("pointerdown", clear, true);
+    window.addEventListener("keydown", clear, true);
+    return () => {
+      window.removeEventListener("pointerdown", clear, true);
+      window.removeEventListener("keydown", clear, true);
+    };
+  });
 
   async function refocus(id: string) {
     await tick();
@@ -258,7 +312,7 @@
   function freeKey(event: KeyboardEvent, handle: ElementHandle) {
     if (event.key === "Enter") {
       event.preventDefault();
-      onSelect(handle.index);
+      choose(handle.index);
       return;
     }
 
