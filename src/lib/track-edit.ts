@@ -21,7 +21,8 @@ import {
   MAX_TRACK_ELEMENTS
 } from "../physics/index.js";
 import { explainConfigError } from "./handles";
-import { MIN_TOP_RADIUS_FRACTION } from "./field-definitions";
+import { MIN_TOP_RADIUS_FRACTION, fieldByKey } from "./field-definitions";
+import { POSITION, HEIGHT } from "./element-values";
 import { formatNumber } from "../ui/format";
 import type { SimulationConfig, Track, TrackElement, PointElement, HillElement, ZoneElement } from "./types";
 
@@ -85,6 +86,12 @@ const DEFAULT_TRIM = { length: 20, damping: 100 } as const;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number, decimals = POSITION_DECIMALS) => Number(value.toFixed(decimals));
+/** Lo que se agrega cae en el paso de su campo, como lo que se arrastra: el campo lo lee con sus decimales. */
+const toStep = (value: number, step: number) => round(Math.round(value / step) * step);
+/** Hacia abajo, al paso: una colina achicada para entrar no se pasa del hueco. */
+const floorToStep = (value: number, step: number) => round(Math.floor(value / step + EPSILON) * step);
+const HILL_HEIGHT_STEP = fieldByKey("hillHeight")?.step ?? HEIGHT.step;
+const HILL_RADIUS_STEP = fieldByKey("hillCrestRadius")?.step ?? 1;
 const copy = (track: readonly TrackElement[]): TrackElement[] => track.map(copyElement);
 
 /**
@@ -399,7 +406,7 @@ export function insertPoint(config: SimulationConfig, x: number, y: number): { t
 
   if (track.length >= MAX_TRACK_ELEMENTS) return { error: `El trazado ya tiene ${MAX_TRACK_ELEMENTS} elementos: es el máximo.` };
 
-  const at = round(x);
+  const at = toStep(x, POSITION.step);
   const index = track.findIndex((element, position) => position > 0 && extent(element)[0] > at);
 
   if (index <= 0) return { error: "Agregá los puntos entre el inicio y el final del trazado." };
@@ -407,7 +414,7 @@ export function insertPoint(config: SimulationConfig, x: number, y: number): { t
     return { error: "Está demasiado cerca de otro elemento." };
   }
 
-  const next = withoutLines([...track.slice(0, index), { type: "point", x: at, y: round(clamp(y, 0, MAX_POINT_HEIGHT)) }, ...track.slice(index)]);
+  const next = withoutLines([...track.slice(0, index), { type: "point", x: at, y: toStep(clamp(y, 0, MAX_POINT_HEIGHT), HEIGHT.step) }, ...track.slice(index)]);
   const error = buildError(config, next);
 
   return error ? { error: explainConfigError(error) } : { track: next, index };
@@ -420,12 +427,11 @@ export function insertPoint(config: SimulationConfig, x: number, y: number): { t
 function hillThatFits(height: number, room: number): { height: number; crestRadius: number } | null {
   if (hillHalfWidth(height, DEFAULT_HILL_CREST_RADIUS) <= room) return { height, crestRadius: DEFAULT_HILL_CREST_RADIUS };
 
-  // Media anchura √(6·h·ρ_c) = room, redondeando hacia abajo para no pasarse.
-  const floorTo = (value: number) => Math.floor(value * 10) / 10;
-  const crestRadius = floorTo((room * room) / (6 * height));
+  // Media anchura √(6·h·ρ_c) = room, redondeando hacia abajo (al paso de cada campo) para no pasarse.
+  const crestRadius = floorToStep((room * room) / (6 * height), HILL_RADIUS_STEP);
   if (crestRadius >= MIN_INSERT_CREST_RADIUS) return { height, crestRadius };
 
-  const lower = floorTo((room * room) / (6 * MIN_INSERT_CREST_RADIUS));
+  const lower = floorToStep((room * room) / (6 * MIN_INSERT_CREST_RADIUS), HILL_HEIGHT_STEP);
   return lower >= MIN_INSERT_HILL_HEIGHT ? { height: Math.min(height, lower), crestRadius: MIN_INSERT_CREST_RADIUS } : null;
 }
 
@@ -435,18 +441,19 @@ function insertHill(config: SimulationConfig, x: number): { track: TrackElement[
 
   if (track.length >= MAX_TRACK_ELEMENTS) return { error: `El trazado ya tiene ${MAX_TRACK_ELEMENTS} elementos: es el máximo.` };
 
-  const index = track.findIndex((element, position) => position > 0 && extent(element)[0] > x);
+  const at = toStep(x, POSITION.step);
+  const index = track.findIndex((element, position) => position > 0 && extent(element)[0] > at);
 
   if (index <= 0) return { error: "Agregá la colina entre el inicio y el final del trazado." };
 
-  const room = Math.min(x - extent(track[index - 1])[1], extent(track[index])[0] - x) - EDIT_MIN_GAP_M;
-  const shape = hillThatFits(Math.min(DEFAULT_HILL_MAX_HEIGHT, round(config.initialHeight / 2, 1)), room);
+  const room = Math.min(at - extent(track[index - 1])[1], extent(track[index])[0] - at) - EDIT_MIN_GAP_M;
+  const shape = hillThatFits(floorToStep(Math.min(DEFAULT_HILL_MAX_HEIGHT, config.initialHeight / 2), HILL_HEIGHT_STEP), room);
   if (!shape) {
     const smallest = 2 * hillHalfWidth(MIN_INSERT_HILL_HEIGHT, MIN_INSERT_CREST_RADIUS);
     return { error: `No hay lugar para una colina junto a este elemento: la más chica mide ${meters(smallest)} m de ancho.` };
   }
 
-  const hill: HillElement = { type: "hill", x: round(x), ...shape };
+  const hill: HillElement = { type: "hill", x: at, ...shape };
   const next = withoutLines([...track.slice(0, index), hill, ...track.slice(index)]);
   const error = buildError(config, next);
 

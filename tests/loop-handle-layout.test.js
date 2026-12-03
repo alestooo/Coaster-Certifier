@@ -24,4 +24,19 @@ describe("Manijas de un loop en pantalla", () => {
     expect(distance(layout.radius, layout.top)).toBeGreaterThan(18);
     expect(distance(layout.radius, base)).toBeGreaterThan(18);
   });
+
+  test("mientras se arrastra la cima, su manija va donde está la cima: sigue al dedo (pendiente 90)", () => {
+    // Arrange: un loop chico, con la cima a 10 px de la base
+    const base = { x: 120, y: 430 };
+    const top = { x: 121, y: 420 };
+
+    // Act
+    const resting = loopHandleLayout(base, top, 4);
+    const held = loopHandleLayout(base, top, 4, true);
+
+    // Assert
+    expect(resting.top.y).toBe(base.y - MIN_TOP_GAP_PX);
+    expect(held.top).toEqual(top);
+    expect(held.radius.x - held.top.x).toBeGreaterThanOrEqual(MIN_RADIUS_OFFSET_PX);
+  });
 });

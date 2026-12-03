@@ -353,6 +353,47 @@ test.describe("Taller de diseño", () => {
     expect(f.x).toBeLessThan(stage.x + stage.width);
   });
 
+  test("al terminar un recorrido rechazado, el pin sube para no tapar al tren detenido; al principio queda en su lugar", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    const pin = page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ });
+    const halo = page.locator(".marker .halo").first();
+    const timeline = page.getByRole("slider", { name: "Línea de tiempo del recorrido" });
+    const rise = async () => (await center(halo)).y - (await center(pin)).y;
+
+    await timeline.focus();
+    await page.keyboard.press("Home");
+    await expect.poll(rise).toBeLessThan(25);
+
+    await page.keyboard.press("End");
+    await expect.poll(rise).toBeGreaterThan(40);
+  });
+
+  test("después del recorrido guiado, la vista conservada al soltar una manija se reencuadra si el lienzo se angosta", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    const e = brakeEntry(page);
+    const from = await center(e);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 320, from.y, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(900);
+    // El trazado más corto sigue entrando con el panel abierto: la vista quedó conservada, no reencuadrada.
+
+    await openHelp(page, "Recorrido guiado");
+    await page.getByRole("dialog", { name: "La pista" }).getByRole("button", { name: "Cerrar el recorrido" }).click();
+    await expect(page.getByRole("dialog", { name: "La pista" })).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.waitForTimeout(900);
+
+    const stage = await page.locator(".stage canvas").boundingBox();
+    if (!stage) throw new Error("Lienzo sin caja");
+    const f = await center(brakeEnd(page));
+    expect(f.x).toBeLessThan(stage.x + stage.width);
+  });
+
   test("cambiar de recorrido con una parte encuadrada llega al encuadre nuevo sin un salto final", async ({ page }) => {
     await openWorkshop(page);
     // Las áreas (salida y frenado) se encuadran con zoom; los elementos no.
@@ -2685,6 +2726,38 @@ test.describe("Taller de diseño", () => {
 
     await expect(f).toBeFocused();
     await expect(page.locator(".handles .label em")).toBeVisible();
+  });
+
+  test("Enter con el mismo valor (o uno ilegible) cierra la edición escrita de una manija y devuelve el foco", async ({ page }) => {
+    await openWorkshop(page);
+    const f = brakeEnd(page);
+    const input = page.getByRole("textbox", { name: /Fin de la zona de frenado.*escribí el valor/ });
+
+    await f.focus();
+    await page.keyboard.press("Enter");
+    await input.press("Enter");
+    await expect(input).toHaveCount(0);
+    await expect(f).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await input.fill("abc");
+    await input.press("Enter");
+    await expect(input).toHaveCount(0);
+    await expect(f).toBeFocused();
+  });
+
+  test("un clic en un campo del panel con la edición escrita abierta deja el foco en ese campo", async ({ page }) => {
+    await openWorkshop(page);
+    await selectBraking(page);
+    const f = brakeEnd(page);
+    const field = page.locator("#field-brakingLength");
+
+    await f.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("textbox", { name: /Fin de la zona de frenado.*escribí el valor/ })).toBeVisible();
+    await field.click();
+
+    await expect(field).toBeFocused();
   });
 
   test("el campo del panel tiene un slider: arrastrarlo cambia el valor y un Ctrl+Z lo deshace en un paso", async ({ page }) => {

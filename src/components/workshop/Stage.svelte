@@ -23,7 +23,8 @@
   import { handlesFor } from "../../lib/handles";
   import { nearestTrackPoint, areaAtDistance, areaBounds, elementAtDistance } from "../../lib/track-hit";
   import { focusRanges, elementRanges } from "../../lib/track-focus";
-  import { needsReframe, previewBounds, REFRAME_MARGIN_PX, type ViewSnapshot } from "../../lib/view-fit";
+  import { trainScreenPoints } from "../../lib/issue-pins";
+  import { needsReframe, previewBounds, refocusesOnSheet, REFRAME_MARGIN_PX, type ViewSnapshot } from "../../lib/view-fit";
   import { geometryAt, buildTrack, createInitialState } from "../../physics/index.js";
   import { loadProfile, ribbonRuns } from "../../lib/load-profile";
   import type { AuditResult } from "../../lib/live-audit.svelte";
@@ -172,6 +173,8 @@
   let profile = $derived(result ? loadProfile(result.history, buildTrack(result.config)) : []);
   /** El tren en el cabezal si el recorrido auditado es el que se ve; si no, parado en A. */
   let trainState = $derived((auditCurrent ? playback.viewState : null) ?? createInitialState(live.config));
+  /** El tren en pantalla (cabeza a cola): un pin de incumplimiento que lo tapa sube. */
+  let trainPoints = $derived(camera ? trainScreenPoints(live.track, trainState.distance, live.config, point => ({ x: camera!.toX(point.x), y: camera!.toY(point.y) })) : []);
   /** La estela del recorrido auditado hasta el cabezal. */
   let trail = $derived(auditCurrent && result ? trailUntil(result.history, playback.time) : []);
   let ribbon = $derived(layers.ribbon && auditCurrent && result ? ribbonRuns(profile, live.track, live.config) : []);
@@ -359,7 +362,7 @@
   $effect(() => {
     void sheetInset;
     untrack(() => {
-      if (zoomedForSelection && selectedArea) focusArea(selectedArea);
+      if (selectedArea && refocusesOnSheet({ zoomedForSelection, hasSelection: true, dragging })) focusArea(selectedArea);
     });
   });
 
@@ -775,7 +778,7 @@
 
   {#if camera}
     <div class="pins">
-      <IssuePins {camera} issues={auditCurrent ? issues : []} hidden={playback.playing || dragging} {openIssue} {ping} onOpen={onOpenIssue} />
+      <IssuePins {camera} issues={auditCurrent ? issues : []} hidden={playback.playing || dragging} {openIssue} {ping} onOpen={onOpenIssue} train={trainPoints} />
     </div>
   {/if}
 

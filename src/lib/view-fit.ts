@@ -60,3 +60,12 @@ export function previewBounds(live: Track, ghost: Track | null, area: AreaId | n
   if (!ghost) return null;
   return union(fitBounds(live, liftPath(live)), fitBounds(ghost, liftPath(ghost)));
 }
+
+/**
+ * Si la hoja del teléfono aparece o cambia de alto, una selección enfocada se
+ * vuelve a encuadrar por encima de ella; nunca en pleno arrastre de una
+ * manija (la animación correría la pista bajo el dedo).
+ */
+export function refocusesOnSheet(state: { zoomedForSelection: boolean; hasSelection: boolean; dragging: boolean }): boolean {
+  return state.zoomedForSelection && state.hasSelection && !state.dragging;
+}

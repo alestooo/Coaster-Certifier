@@ -2,6 +2,7 @@
   import { CircleAlert } from "lucide-svelte";
   import type { Camera } from "../../ui/renderer/camera.js";
   import type { PlainIssue } from "../../lib/audit";
+  import { pinClearance, pinLift, type ScreenPoint } from "../../lib/issue-pins";
 
   interface Props {
     camera: Camera;
@@ -11,16 +12,27 @@
     /** Animación de aviso cuando la reproducción terminó en un incumplimiento. */
     ping: boolean;
     onOpen: (index: number | null) => void;
+    /** Puntos del tren en pantalla: si el tren está debajo de un pin, el pin sube. */
+    train?: ScreenPoint[];
   }
 
-  let { camera, issues, hidden, openIssue, ping, onOpen }: Props = $props();
+  let { camera, issues, hidden, openIssue, ping, onOpen, train = [] }: Props = $props();
+
+  let clearance = $derived(pinClearance(camera.scale));
 </script>
 
 {#if !hidden}
   {#each issues as issue, index (`${issue.code}-${index}`)}
-    <div class="marker" style:translate={`${camera.toX(issue.x)}px ${camera.toY(issue.y)}px`}>
+    {@const at = { x: camera.toX(issue.x), y: camera.toY(issue.y) }}
+    {@const lift = pinLift(at, train, clearance)}
+    <div class="marker" style:translate={`${at.x}px ${at.y}px`}>
       <span class="halo" aria-hidden="true"></span>
+      {#if lift > 0}
+        <!-- El pin subió para no tapar al tren: un trazo lo une con el punto exacto. -->
+        <span class="stem" aria-hidden="true" style:height={`${lift}px`} style:top={`${-lift}px`}></span>
+      {/if}
       <button
+        style:translate={`0 ${-lift}px`}
         type="button"
         class="pin"
         class:open={openIssue === index}
@@ -55,6 +67,15 @@
     border-radius: 50%;
     background: rgb(217 70 90 / 40%);
     animation: pulse 1.8s ease-out infinite;
+    pointer-events: none;
+  }
+
+  .stem {
+    position: absolute;
+    left: -1px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--danger);
     pointer-events: none;
   }
 

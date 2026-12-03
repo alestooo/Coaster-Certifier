@@ -106,7 +106,8 @@
       const element = config.track[top.index];
       const radius = element?.type === "point" ? (element.loop?.topRadius ?? 0) : 0;
       if (!base) continue;
-      layouts.set(top.index, loopHandleLayout({ x: camera.toX(base.x), y: camera.toY(base.y) }, { x: camera.toX(top.x), y: camera.toY(top.y) }, radius * camera.scale));
+      const at = (point: { x: number; y: number }) => ({ x: camera.toX(point.x), y: camera.toY(point.y) });
+      layouts.set(top.index, loopHandleLayout(at(base), at(top), radius * camera.scale, active === top.id));
     }
 
     return layouts;

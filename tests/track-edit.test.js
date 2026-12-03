@@ -127,8 +127,38 @@ describe("Edición de elementos", () => {
     const after = insertAfter(config, 2, "point");
     const before = insertAfter(config, 1, "point");
 
-    expect("track" in after && after.track[3].x).toBeCloseTo((62.5 + 300) / 2, 6);
+    // A mitad de camino, en el paso de 0,5 m de x: (62,5 + 300) / 2 = 181,25 → 181,5
+    expect("track" in after && after.track[3].x).toBe(181.5);
     expect("track" in before && before.track[1].x).toBeCloseTo(30, 6);
+  });
+
+  test("un punto nuevo cae en el paso de 0,5 m de x y de y, también con un doble clic (pendiente del bloque 8)", () => {
+    const config = withTrack([start, point(60, 0), point(180, 6.5), end(300)]);
+
+    const between = insertAfter(config, 1, "point");
+    const clicked = insertPoint(config, 120.37, 4.81);
+
+    expect("track" in between && between.track[2]).toEqual({ type: "point", x: 120, y: 3.5 });
+    expect("track" in clicked && clicked.track[2]).toEqual({ type: "point", x: 120.5, y: 5 });
+  });
+
+  test("una colina nueva cae en el paso de cada campo: x y altura cada 0,5 m, radio de la cresta cada 1 m (pendiente del bloque 8)", () => {
+    // Arrange: el anexo (la colina se achica para entrar) y un hueco amplio con un centro fuera del paso
+    const roomy = withTrack([start, point(60, 0), point(194.45, 0), end(400)]);
+    const onStep = (value, step) => Math.abs(value / step - Math.round(value / step)) < 1e-9;
+
+    for (const config of [annex(), roomy]) {
+      // Act
+      const added = insertAfter(config, 1, "hill");
+
+      // Assert
+      expect(added).not.toHaveProperty("error");
+      const hill = added.track[added.index];
+      expect(onStep(hill.x, 0.5), `x ${hill.x}`).toBe(true);
+      expect(onStep(hill.height, 0.5), `h ${hill.height}`).toBe(true);
+      expect(onStep(hill.crestRadius, 1), `ρ ${hill.crestRadius}`).toBe(true);
+      expect(() => builds(config, added.track)).not.toThrow();
+    }
   });
 
   test("insertAfter con «hill» agrega una colina construible, y avisa si no hay lugar", () => {
@@ -385,5 +415,21 @@ describe("Edición de elementos", () => {
     const handles = elementHandles(buildTrack(withTrack(added.track, { initialHeight: 1.5 })), withTrack(added.track, { initialHeight: 1.5 }));
     expect(handles.some(handle => handle.kind === "zoneStart")).toBe(false);
     expect(handles.some(handle => handle.kind === "zoneEnd")).toBe(true);
+  });
+});
+
+describe("La posición de E en el anexo (pendiente 110: ya no hay slider de W)", () => {
+  test("todo valor del rango de x_E, cada 0,5 m, arma un trazado construible y sin mensajes crudos", () => {
+    // Arrange
+    const config = annex();
+    const index = config.track.length - 1;
+    const [min, max] = elementLimits(config, index, "x");
+
+    // Act + Assert
+    for (let x = Math.ceil(min * 2) / 2; x <= max; x += 0.5) {
+      const edit = moveElement(config, index, x);
+      expect(edit.reason ?? "", `x_E = ${x}`).not.toMatch(/\d\.\d|ConfigError/);
+      expect(() => builds(config, edit.track), `x_E = ${x}`).not.toThrow();
+    }
   });
 });

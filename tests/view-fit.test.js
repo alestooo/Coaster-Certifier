@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { needsReframe, previewBounds } from "../src/lib/view-fit.ts";
+import { needsReframe, previewBounds, refocusesOnSheet } from "../src/lib/view-fit.ts";
 import { areaBounds } from "../src/lib/track-hit.ts";
 import { buildTrack, resolveConfig } from "../src/physics/index.js";
 import { fitBounds } from "../src/ui/renderer/camera.js";
@@ -61,5 +61,17 @@ describe("Encuadre de la vista previa", () => {
     expect(contains(both, fitBounds(ghost, liftPath(ghost)))).toBe(true);
 
     expect(previewBounds(live, null, null)).toBeNull();
+  });
+});
+
+describe("Encuadre por la hoja del teléfono (pendiente 89)", () => {
+  test("si la hoja cambia de alto en pleno arrastre de una manija, no se vuelve a encuadrar la selección", () => {
+    expect(refocusesOnSheet({ zoomedForSelection: true, hasSelection: true, dragging: true })).toBe(false);
+  });
+
+  test("sin arrastre, una selección enfocada se vuelve a encuadrar por encima de la hoja", () => {
+    expect(refocusesOnSheet({ zoomedForSelection: true, hasSelection: true, dragging: false })).toBe(true);
+    expect(refocusesOnSheet({ zoomedForSelection: false, hasSelection: true, dragging: false })).toBe(false);
+    expect(refocusesOnSheet({ zoomedForSelection: true, hasSelection: false, dragging: false })).toBe(false);
   });
 });

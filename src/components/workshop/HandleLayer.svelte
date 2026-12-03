@@ -180,13 +180,22 @@
   function commitTyped(id: HandleId, value: number) {
     const handle = fresh(id);
     if (handle) apply(id, proposeValue(handle, value, config));
-    closeTyped(id);
+    closeTyped(id, true);
   }
 
-  function closeTyped(id: HandleId) {
+  /** Cierra la edición escrita; el foco vuelve a la manija solo si no se fue a otro lado. */
+  function closeTyped(id: HandleId, returnFocus: boolean) {
     if (editing !== id) return;
     editing = null;
-    refocus(id);
+    if (returnFocus) refocus(id);
+  }
+
+  /**
+   * Enter y Esc siempre cierran, aunque no haya nada que confirmar (el mismo
+   * valor o uno ilegible). Esc se toma al bajar: el campo no lo deja subir.
+   */
+  function typedKeydown(event: KeyboardEvent, id: HandleId) {
+    if (event.key === "Enter" || event.key === "Escape") closeTyped(id, true);
   }
 
   /** Guía de la flecha de v₀ cuando la salida está elegida (px). Las del loop y la colina están en ElementLayer. */
@@ -261,8 +270,14 @@
     </button>
 
     {#if editing === handle.id}
-      <!-- Al salir (Enter, Esc o clic afuera) se cierra y el foco vuelve a la manija. -->
-      <div class="typed" style:transform={at(handle.x, handle.y)} onfocusout={() => closeTyped(handle.id)}>
+      <!-- Al salir se cierra: con Enter o Esc el foco vuelve a la manija; con un clic en otro campo, queda ahí. -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="typed"
+        style:transform={at(handle.x, handle.y)}
+        onfocusout={event => closeTyped(handle.id, event.relatedTarget === null)}
+        onkeydowncapture={event => typedKeydown(event, handle.id)}
+      >
         <NumberField
           value={handle.value}
           step={fieldByKey(handle.key)?.step ?? 0.1}

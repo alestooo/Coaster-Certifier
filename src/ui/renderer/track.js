@@ -9,7 +9,12 @@ import { formatNumber } from "../format.ts";
  */
 
 const RAIL_OFFSET_M = 0.34;
-const SPINE_OFFSET_M = 0.75;
+/**
+ * Larguero (el tubo grueso de abajo): pegado a los rieles, para que de cerca
+ * el tren se vea apoyado en la vía y no flotando sobre una línea oscura lejana.
+ */
+const SPINE_OFFSET_M = 0.55;
+const SPINE_WIDTH_M = 0.26;
 const TIE_SPACING_M = 1.5;
 const SUPPORT_SPACING_M = 10;
 const SUPPORT_MIN_HEIGHT_M = 1.6;
@@ -29,7 +34,7 @@ const MARKER_LIFT_M = 2.6;
 const SPRING_COILS = 22;
 const EVENT_CROSS_PX = 8;
 /** Franja de fuerza g: por debajo del larguero, con grosor fijo en pantalla. */
-const RIBBON_OFFSET_M = -1.25;
+const RIBBON_OFFSET_M = -(SPINE_OFFSET_M + 0.5);
 const RIBBON_WIDTH_PX = 5;
 /** En vistas lejanas (teléfono) la franja se adelgaza hasta este ancho para no tapar el loop. */
 const RIBBON_MIN_WIDTH_PX = 2;
@@ -253,7 +258,7 @@ export function drawRails(ctx, camera, points, colors = {}) {
   ctx.lineCap = "round";
 
   ctx.strokeStyle = colors.spine ?? PALETTE.spine;
-  ctx.lineWidth = Math.max(TRACK_HAIRLINE_PX, m(0.32));
+  ctx.lineWidth = Math.max(TRACK_HAIRLINE_PX, m(SPINE_WIDTH_M));
   tracePolyline(ctx, points.map(point => offsetPoint(camera, point, -SPINE_OFFSET_M)));
   ctx.stroke();
 
