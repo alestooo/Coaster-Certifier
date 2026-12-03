@@ -2,6 +2,7 @@ import { runSimulation } from "../physics/index.js";
 import { buildAudit, type AuditReport } from "./audit";
 import { sampleHistory } from "./sampling";
 import { designKey } from "./design-key";
+import { ResultCache } from "./result-cache";
 import type { SimulationConfig, SimulationState, Verdict } from "./types";
 
 export type AuditStatus = "idle" | "working" | "ready" | "error";
@@ -33,6 +34,9 @@ interface WorkerReply {
 /** Tiempo máximo para auditar un diseño antes de abandonar la simulación (ms). */
 const AUDIT_TIMEOUT_MS = 15_000;
 
+/** Diseños auditados que se recuerdan: deshacer, rehacer y volver a uno de ellos no simula. */
+export const AUDIT_CACHE_SIZE = 12;
+
 const TIMEOUT_MESSAGE =
   "La simulación tardó demasiado. Reducí el tiempo máximo simulado o aumentá los pasos en «Precisión numérica».";
 
@@ -41,6 +45,11 @@ const TIMEOUT_MESSAGE =
  * un Web Worker. Solo hay una simulación en curso; si llegan cambios
  * mientras tanto, se audita únicamente el último (los intermedios se
  * descartan). Sin Worker disponible, simula en el hilo principal.
+ *
+ * Los últimos dictámenes quedan en una caché por la clave del diseño: pedir
+ * uno de ellos lo muestra al instante. Solo se muestra el último diseño
+ * pedido; una auditoría que termina después para otro diseño se guarda, pero
+ * no lo pisa.
  */
 export class LiveAudit {
   result = $state.raw<AuditResult | null>(null);
@@ -52,6 +61,9 @@ export class LiveAudit {
   #pending: Omit<AuditRequest, "id"> | null = null;
   #watchdog: ReturnType<typeof setTimeout> | null = null;
   #nextId = 1;
+  /** La clave del último diseño pedido: el único que se muestra. */
+  #wanted = "";
+  readonly #cache = new ResultCache<string, AuditResult>(AUDIT_CACHE_SIZE);
 
   constructor() {
     this.#worker = this.#createWorker();
@@ -60,15 +72,22 @@ export class LiveAudit {
   /** Pide auditar una configuración ya validada. */
   request(config: SimulationConfig): void {
     const key = designKey(config);
+    this.#wanted = key;
+
+    const known = this.#cache.get(key) ?? (this.result?.key === key ? this.result : undefined);
+    if (known) {
+      // Ya auditado: se muestra sin simular y lo que esperaba turno ya no hace falta.
+      this.#pending = null;
+      this.result = known;
+      this.status = "ready";
+      this.error = "";
+      return;
+    }
 
     if (this.#inFlight) {
       // Lo que ya se está simulando no se vuelve a encolar.
       this.#pending = key === this.#inFlight.key ? null : { key, config };
-      return;
-    }
-
-    if (this.result?.key === key) {
-      this.status = "ready";
+      this.status = "working";
       this.error = "";
       return;
     }
@@ -124,8 +143,10 @@ export class LiveAudit {
     this.#clearWatchdog();
     this.#inFlight = null;
 
+    const shown = request.key === this.#wanted;
+
     if (reply.ok && reply.verdict && reply.final && reply.history) {
-      this.result = {
+      const result: AuditResult = {
         key: request.key,
         config: request.config,
         verdict: reply.verdict,
@@ -133,9 +154,13 @@ export class LiveAudit {
         history: reply.history,
         report: buildAudit(reply.verdict, request.config)
       };
-      this.status = "ready";
-      this.error = "";
-    } else {
+      this.#cache.set(request.key, result);
+      if (shown) {
+        this.result = result;
+        this.status = "ready";
+        this.error = "";
+      }
+    } else if (shown) {
       // Nunca se muestra el dictamen de otro diseño como si fuera el actual.
       this.result = null;
       this.status = "error";
