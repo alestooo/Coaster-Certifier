@@ -6,6 +6,9 @@
     label: string;
     run: () => void;
   }
+
+  /** Avisos creados hasta ahora: el número de cada uno dice cuál es más nuevo. */
+  let created = 0;
 </script>
 
 <script lang="ts">
@@ -41,6 +44,8 @@
   let { tone, title, detail = [], action, onDismiss, duration, announce = true }: Props = $props();
 
   const ICONS = { success: CircleCheck, error: CircleAlert } as const;
+  /** Cuándo se creó este aviso: si se apilan en el mismo lugar (teléfono), el más nuevo queda arriba. */
+  const order = ++created;
   let role = $derived(announce ? (tone === "error" ? "alert" : "status") : undefined);
 
   let element: HTMLDivElement;
@@ -93,6 +98,7 @@
   bind:this={element}
   class="toast {tone}"
   data-tone={tone}
+  style:--order={order}
   {role}
   onpointerenter={hold}
   onpointerleave={release}
@@ -130,6 +136,7 @@
     --tone-soft: var(--primary-soft);
 
     position: relative;
+    z-index: var(--order);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -146,6 +153,11 @@
     color: var(--text);
     font-size: var(--text-13);
     animation: enter 160ms ease-out;
+  }
+
+  /* Con el foco adentro (con el teclado), sube sobre los demás: lo enfocado siempre se ve. */
+  .toast:focus-within {
+    z-index: calc(var(--order) + 1000000);
   }
 
   .success {

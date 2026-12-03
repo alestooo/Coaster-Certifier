@@ -226,7 +226,7 @@
   /** Manija y puntero al empezar el arrastre (referencia de los radios). */
   let dragStart: ElementDragStart | null = null;
   /** Dónde se apretó (pantalla) y si el gesto ya pasó a ser un arrastre (ver `isDrag`). */
-  let pressAt: { x: number; y: number } | null = null;
+  let pressAt: { x: number; y: number; pointerType: string } | null = null;
   let dragged = false;
   /** Deja de escuchar en la ventana el fin del gesto (ver `onPointerRelease`). */
   let stopRelease: (() => void) | null = null;
@@ -241,7 +241,7 @@
     heldGap = shownTop ? shownTop.y - camera.toY(handle.y) : 0;
     active = handle.id;
     dragStart = { handle, point: world(event) };
-    pressAt = { x: event.clientX, y: event.clientY };
+    pressAt = { x: event.clientX, y: event.clientY, pointerType: event.pointerType };
     dragged = false;
     released = null;
     edit = null;

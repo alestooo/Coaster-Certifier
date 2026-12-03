@@ -800,6 +800,54 @@ test.describe("Taller de diseño", () => {
     expect(toast.y + toast.height).toBeLessThanOrEqual(stage.y + TRACK_TOP_MARGIN_PX);
   });
 
+  test("la región viva del dictamen no anuncia «Auditando…»: un dictamen que no cambia no se vuelve a decir (revisión final)", async ({ page }) => {
+    await openWorkshop(page);
+    const live = page.locator('.bar [role="status"]');
+    await expect(live).toHaveText("Aprobado");
+    await live.evaluate(element => {
+      const said: string[] = [];
+      Object.assign(window, { said });
+      new MutationObserver(() => said.push(element.textContent ?? "")).observe(element, { childList: true, characterData: true, subtree: true });
+    });
+
+    // «Auditando…» dura un instante: lo registra el observador aunque la prueba no alcance a verlo.
+    for (let press = 0; press < 3; press++) {
+      await handle(page, /Cima de la subida A/).press("ArrowUp");
+      await page.waitForTimeout(600);
+      await expect(verdict(page)).toContainText("Aprobado");
+    }
+
+    expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([]);
+  });
+
+  test("en el teléfono, el aviso más nuevo queda arriba: un error viejo no tapa el rechazo ni «Deshacer» (revisión final)", async ({ page }) => {
+    /** El aviso se ve encima de los demás: lo que hay en su centro es suyo. */
+    const onTop = (locator: Locator) =>
+      locator.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return !!hit && element.contains(hit);
+      });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route(/(pdfmake|vfs_fonts)[^/]*\.js/, route => route.abort());
+    await openWorkshop(page);
+    await verdict(page).click();
+    await page.getByRole("button", { name: "Descargar", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Informe (PDF)" }).click();
+    await expect(toneNotice(page, "error", "No se pudo")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await chooseInPicker(page, /Loop circular/);
+    const rejected = toneNotice(page, "error", "Rechazado: fuerza g demasiado alta");
+    await expect(rejected).toBeVisible();
+    expect(await onTop(rejected)).toBe(true);
+
+    await applyFirstCorrection(page);
+    const undo = notice(page, "Corrección aplicada").getByRole("button", { name: "Deshacer" });
+    await expect(undo).toBeVisible();
+    expect(await onTop(undo)).toBe(true);
+  });
+
   test("el aviso de deshacer se va si el diseño cambia por otra vía, y solo a los 8 s si no se lo toca", async ({ page }) => {
     await page.clock.install();
     await openWorkshop(page);

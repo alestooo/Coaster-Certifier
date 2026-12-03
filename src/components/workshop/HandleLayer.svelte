@@ -58,7 +58,7 @@
   /** Manija y puntero al empezar el arrastre (referencia de las manijas relativas, como R). */
   let dragStart: DragStart | null = null;
   /** Dónde se apretó (pantalla) y si el gesto ya pasó a ser un arrastre (ver `isDrag`). */
-  let pressAt: { x: number; y: number } | null = null;
+  let pressAt: { x: number; y: number; pointerType: string } | null = null;
   let dragged = false;
   let focused = $state<HandleId | null>(null);
   let editing = $state<HandleId | null>(null);
@@ -141,7 +141,7 @@
     (event.currentTarget as HTMLElement).focus();
     active = handle.id;
     dragStart = { handle, point: pointerWorld(event) };
-    pressAt = { x: event.clientX, y: event.clientY };
+    pressAt = { x: event.clientX, y: event.clientY, pointerType: event.pointerType };
     dragged = false;
     proposal = null;
     // Si la manija desaparece en pleno gesto, soltar en cualquier lado lo termina igual.

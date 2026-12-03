@@ -110,7 +110,7 @@
   /** Punteros activos sobre el lienzo, para el zoom con dos dedos. */
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: PinchStart | null = null;
-  let press: { x: number; y: number; centerX: number; centerY: number; scale: number; fitScale: number; moved: boolean } | null = null;
+  let press: { x: number; y: number; pointerType: string; centerX: number; centerY: number; scale: number; fitScale: number; moved: boolean } | null = null;
   let viewBeforeDrag: CameraView = FIT_VIEW;
   /** El encuadre conservado antes del gesto: un clic en una manija (sin moverla) lo deja como estaba. */
   let keptBeforeDrag = false;
@@ -506,6 +506,7 @@
     press = {
       x: point.x,
       y: point.y,
+      pointerType: event.pointerType,
       centerX: camera.fromX(camera.width / 2),
       centerY: camera.fromY(camera.height / 2),
       scale: camera.scale,

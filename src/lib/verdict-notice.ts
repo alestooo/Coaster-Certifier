@@ -25,3 +25,12 @@ export function verdictChange(previous: string | null | undefined, next: string 
   if (next !== null) return next === previous ? null : "rejected";
   return typeof previous === "string" ? "approved" : null;
 }
+
+/**
+ * Lo que dice la región viva del dictamen: mientras se audita, lo último que
+ * dijo. Así un dictamen que no cambia no toca el texto y no se vuelve a
+ * anunciar (con el teclado, cada valor nuevo pasa por «Auditando…»).
+ */
+export function settledVerdictText(previous: string, verdict: { kind: string; text: string }): string {
+  return verdict.kind === "idle" ? previous : verdict.text;
+}

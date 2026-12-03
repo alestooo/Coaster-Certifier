@@ -10,7 +10,7 @@ import {
   REST_SPEED_EPSILON,
   REST_ACCELERATION_EPSILON,
   SPRING_REST_SPEED,
-  SPRING_REST_ACCELERATION,
+  SPRING_REST_EXCURSION,
   TURNING_POINT_ITERATIONS
 } from "../constants.js";
 
@@ -193,7 +193,7 @@ function settledOnSpring(distance, velocity, acceleration, config, track) {
     config.brakeMode === "spring" &&
     distance >= track.brakeStart &&
     Math.abs(velocity) < SPRING_REST_SPEED &&
-    Math.abs(acceleration) < SPRING_REST_ACCELERATION
+    (Math.abs(acceleration) * config.mass) / config.springConstant < SPRING_REST_EXCURSION
   );
 }
 

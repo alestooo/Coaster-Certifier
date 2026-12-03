@@ -31,18 +31,20 @@ export const REST_SPEED_EPSILON = 1e-10;
 export const REST_ACCELERATION_EPSILON = 1e-9;
 
 /**
- * Frenado con resorte y amortiguador: rapidez (m/s) y aceleración (m/s²) por
- * debajo de las cuales el tren se da por detenido dentro de la zona de
- * frenado. Con un amortiguador fuerte la cola es sobreamortiguada (τ ≈ c/k):
+ * Frenado con resorte y amortiguador: el tren se da por detenido dentro de la
+ * zona de frenado con rapidez menor que SPRING_REST_SPEED (m/s) y con lo que
+ * la fuerza neta todavía podría llevarlo, |a|·m/k, menor que
+ * SPRING_REST_EXCURSION (m). Con un amortiguador fuerte la cola es
+ * sobreamortiguada (τ ≈ c/k): el resorte y el amortiguador casi se equilibran,
  * el tren se acerca a su equilibrio cada vez más lento y, con la fricción de
  * Coulomb del modelo (μ_s = μ_k), no llega a detenerse nunca. A 1 cm/s avanza
- * menos de 0,2 mm por cuadro (1/60 s); con |a| < 0,05 m/s² tampoco va a
- * volver a moverse a la vista. Una oscilación de verdad no se corta: en los
- * extremos v = 0 pero |a| = (k/m)·amplitud, y se detiene recién con
- * amplitudes de milímetros.
+ * menos de 0,2 mm por cuadro (1/60 s). En el extremo de una oscilación, en
+ * cambio, |a|·m/k es la compresión que le falta devolver: por eso la escala
+ * es la del resorte y no una aceleración fija (con un resorte blando y un
+ * tren pesado, |a| es chica aunque falten metros).
  */
 export const SPRING_REST_SPEED = 0.01;
-export const SPRING_REST_ACCELERATION = 0.05;
+export const SPRING_REST_EXCURSION = 0.005;
 
 /** Iteraciones de bisección para localizar un punto de retorno (v = 0). */
 export const TURNING_POINT_ITERATIONS = 35;

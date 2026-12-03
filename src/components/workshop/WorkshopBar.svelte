@@ -8,6 +8,7 @@
   import type { ScenarioId } from "../../game/scenarios";
   import type { PanelMode } from "../../lib/panel";
   import { MOD, modifierKey, shortcutText } from "../../lib/shortcuts";
+  import { settledVerdictText } from "../../lib/verdict-notice";
 
   interface Props {
     mapId: MapId;
@@ -39,6 +40,11 @@
       ? { kind: "ok", icon: ShieldCheck, short: "Aprobado", text: "Aprobado" }
       : { kind: "bad", icon: ShieldAlert, short: "Rechazado", text: report.title };
   });
+
+  /** Lo último que dijo la región viva (se recuerda mientras se audita). */
+  let lastSpoken = "";
+  /** Lo que anuncia la región viva: solo dictámenes, no «Auditando…». */
+  let spoken = $derived((lastSpoken = settledVerdictText(lastSpoken, verdict)));
 </script>
 
 <header class="bar">
@@ -90,7 +96,7 @@
     <span class="visually-hidden">{verdict.text}</span>
   </button>
   <!-- Fuera del botón (lo de adentro de un botón no se anuncia): cada cambio de dictamen se lee una vez. -->
-  <span class="visually-hidden" role="status" aria-live="polite">{verdict.text}</span>
+  <span class="visually-hidden" role="status" aria-live="polite">{spoken}</span>
 </header>
 
 <style>

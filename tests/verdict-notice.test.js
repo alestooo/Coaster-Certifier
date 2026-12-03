@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { verdictNoticeKey, verdictChange } from "../src/lib/verdict-notice.ts";
+import { verdictNoticeKey, verdictChange, settledVerdictText } from "../src/lib/verdict-notice.ts";
 import { changeLines } from "../src/lib/fix-text.ts";
 
 const approved = { approved: true, title: "Aprobado" };
@@ -60,5 +60,20 @@ describe("Avisos de descarga: título y detalle", () => {
       detail: ["Revisá la conexión y volvé a intentar."]
     });
     expect(noticeParts("No se pudo descargar la gráfica «Rapidez».")).toEqual({ title: "No se pudo descargar la gráfica «Rapidez».", detail: [] });
+  });
+});
+
+describe("Lo que dice la región viva del dictamen (revisión final)", () => {
+  test("mientras se audita, sigue diciendo el último dictamen: si no cambia, no se vuelve a anunciar", () => {
+    expect(settledVerdictText("Aprobado", { kind: "idle", text: "Auditando…" })).toBe("Aprobado");
+  });
+
+  test("un dictamen nuevo, o un valor inválido, reemplaza lo dicho", () => {
+    expect(settledVerdictText("Aprobado", { kind: "bad", text: "Rechazado: fuerza g demasiado alta" })).toBe("Rechazado: fuerza g demasiado alta");
+    expect(settledVerdictText("Aprobado", { kind: "warn", text: "Valor fuera de rango" })).toBe("Valor fuera de rango");
+  });
+
+  test("antes del primer dictamen no dice nada", () => {
+    expect(settledVerdictText("", { kind: "idle", text: "Auditando…" })).toBe("");
   });
 });

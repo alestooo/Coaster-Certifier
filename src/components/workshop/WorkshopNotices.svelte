@@ -135,13 +135,15 @@
       {/key}
     {/if}
     {#if refused}
-      <Toast
-        tone="error"
-        title={refused.title}
-        detail={[refused.reason]}
-        action={refused.mass ? { label: "Ver pasajeros", run: onShowPassengers } : undefined}
-        onDismiss={() => (refused = null)}
-      />
+      {#key refused}
+        <Toast
+          tone="error"
+          title={refused.title}
+          detail={[refused.reason]}
+          action={refused.mass ? { label: "Ver pasajeros", run: onShowPassengers } : undefined}
+          onDismiss={() => (refused = null)}
+        />
+      {/key}
     {/if}
     {#if verdictNote}
       {#key verdictNote}
