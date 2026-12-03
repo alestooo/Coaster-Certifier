@@ -54,3 +54,13 @@ describe("«Modelo» de la Guía en tarjetas", () => {
     expect(card("validation").text).toMatch(/equivalencia con el modelo anterior/);
   });
 });
+
+describe("La física que salió de los paneles está en la Guía", () => {
+  test("«El tren» dice qué suman los asientos vacíos y qué cuenta de un pasajero", () => {
+    const train = MODEL_CARDS.find(card => card.id === "train");
+
+    expect(train.text).toMatch(/asientos vacíos/);
+    expect(train.text).toMatch(/solo cuenta (su|la) masa/);
+  });
+});
+

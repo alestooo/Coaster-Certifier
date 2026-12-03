@@ -147,7 +147,7 @@
       {...DAMPING}
       value={zone.damping}
       limits={elementLimits(config, index, "damping")}
-      hint={`c por carro: sin fricción ni pendiente le quitan Δv = N·c·L/m = ${formatNumber((config.trainCars * zone.damping * zone.length) / config.mass, 1)} m/s`}
+      hint={`Le quita ≈ ${formatNumber((config.trainCars * zone.damping * zone.length) / config.mass, 1)} m/s en su largo`}
       onInput={value => commit(elementLimits(config, index, "damping"), value, damping => setZone(config, index, { damping }))}
       {onGesture}
     />

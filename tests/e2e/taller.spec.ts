@@ -1467,7 +1467,7 @@ test.describe("Taller de diseño", () => {
     await panel.getByRole("radio", { name: "5 carros" }).click();
     // 5 × 425 kg más 75 + 82 kg.
     await expect(page.getByRole("button", { name: /2 pasajeros, 2\s?282 kg/ })).toBeVisible();
-    await expect(panel).toContainText(/5 carritos/);
+    await expect(panel.getByRole("radio", { name: "5 carros" })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(verdict(page)).toContainText(/Aprobado|Rechazado/);
 
@@ -1540,6 +1540,26 @@ test.describe("Taller de diseño", () => {
     const cut = await trigger.locator(".value").evaluate(value => value.scrollWidth > value.clientWidth);
     if (cut) await expect(trigger).toHaveAttribute("title", /^Eje Y: /);
     else expect(await trigger.getAttribute("title")).toBeNull();
+  });
+
+  test("la física de frenos, contacto y pasajeros va en tooltips y en la Guía, no en notas fijas", async ({ page }) => {
+    await openWorkshop(page);
+
+    await selectBraking(page);
+    const braking = page.getByRole("complementary", { name: "Frenado" });
+    await expect(braking.locator(".explain")).toHaveCount(0);
+    await expect(braking.getByRole("radio", { name: "Frenos en la recta final" })).toHaveAttribute("title", /ritmo constante/);
+
+    await page.getByRole("button", { name: "Reglas", exact: true }).click();
+    const contact = page.getByRole("complementary", { name: "Reglas y precisión" }).getByRole("radiogroup", { name: "Contacto con la vía" });
+    const wheels = contact.getByRole("radio", { name: "Con ruedas anti-levantamiento" });
+    await expect(wheels).toHaveAttribute("title", /fuerza g mínima/);
+    expect(await wheels.getAttribute("title")).not.toContain("_");
+
+    await page.getByRole("button", { name: /Tren y pasajeros/ }).click();
+    const passengers = page.getByRole("complementary", { name: "Tren y pasajeros" });
+    await expect(passengers).not.toContainText("Solo la masa");
+    await expect(passengers).not.toContainText("propia fuerza g");
   });
 
   test("el dictamen muestra el instante del incumplimiento con un decimal, como la reproducción", async ({ page }) => {

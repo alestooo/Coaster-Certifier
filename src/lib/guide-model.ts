@@ -15,7 +15,7 @@ export const MODEL_CARDS: readonly ModelCard[] = Object.freeze([
   {
     id: "train",
     title: "El tren",
-    text: "Una partícula, como en el anexo, o con más de un carro, un tren articulado: carros rígidos sobre la vía, cada uno con su peso, su normal y su fuerza g. Los criterios miran el peor carro.",
+    text: "Una partícula, como en el anexo, o con más de un carro, un tren articulado: carros rígidos sobre la vía, cada uno con su peso, su normal y su fuerza g. Los criterios miran el peor carro; los asientos vacíos suman la masa del carro, y de cada pasajero solo cuenta su masa (el aspecto no cambia la física).",
     formula: "s_i = s − i·d    m_i = m/N_{carros}"
   },
   {

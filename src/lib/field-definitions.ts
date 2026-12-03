@@ -69,7 +69,7 @@ export const CONTACT_OPTIONS: ChoiceOption<SimulationConfig["contactModel"]>[] =
   {
     value: "safety-wheels",
     title: "Con ruedas anti-levantamiento",
-    description: "Puede flotar sobre las crestas sin bajar de n_mín; en el loop se sigue exigiendo N > 0."
+    description: "Puede flotar sobre las crestas sin bajar de la fuerza g mínima; en el loop se sigue exigiendo N > 0."
   }
 ];
 

@@ -114,9 +114,7 @@
   <div class="cars">
     <span class="cars-label"><TramFront size={14} aria-hidden="true" /> Carros del tren</span>
     <Segmented label="Carros del tren" size="sm" block value={String(trainCars)} options={CAR_OPTIONS} onChange={value => onTrainCars(Number(value))} />
-    <small>
-      {neededCars > 1 ? `Con ${passengers.length}, al menos ${neededCars} carros. ` : ""}Los asientos vacíos suman la masa del carro; con más carros, cada uno siente su propia fuerza g.
-    </small>
+    {#if neededCars > 1}<small>Con {passengers.length} pasajeros, al menos {neededCars} carros.</small>{/if}
   </div>
 
   <div class="row">
@@ -245,8 +243,6 @@
       </div>
     </section>
   {/if}
-
-  <p class="note">Solo la masa entra en la física; el resto cambia cómo reaccionan en el recorrido.</p>
 </div>
 
 <style>
@@ -496,12 +492,5 @@
   .actions {
     display: flex;
     gap: 6px;
-  }
-
-  .note {
-    margin: 0;
-    font-size: 11.5px;
-    line-height: 1.45;
-    color: var(--muted);
   }
 </style>

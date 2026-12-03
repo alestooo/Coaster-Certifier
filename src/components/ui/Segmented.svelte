@@ -9,6 +9,8 @@
     icon?: IconComponent;
     /** Nombre accesible cuando la opción es solo un ícono o un dibujo. */
     ariaLabel?: string;
+    /** Qué significa la opción: va en el tooltip (la física no va en notas fijas). */
+    hint?: string;
   }
 
   interface Props {
@@ -43,6 +45,7 @@
       role="radio"
       aria-checked={option.value === value}
       aria-label={option.ariaLabel}
+      title={option.hint}
       tabindex={option.value === value ? 0 : -1}
       onclick={() => onChange(option.value)}
       onkeydown={event => key(event, index)}
@@ -69,6 +72,11 @@
 
   .block button {
     flex-basis: 0;
+    /* Opciones de igual ancho: un nombre largo se parte en dos líneas en vez de salirse. */
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.15;
   }
 
   button {
@@ -96,6 +104,18 @@
   .md button {
     height: calc(var(--control-md) - 6px);
     font-size: var(--text-13);
+  }
+
+  .block.sm button {
+    height: auto;
+    min-height: calc(var(--control-sm) - 6px);
+    padding-block: 3px;
+  }
+
+  .block.md button {
+    height: auto;
+    min-height: calc(var(--control-md) - 6px);
+    padding-block: 4px;
   }
 
   button[aria-checked="true"] {

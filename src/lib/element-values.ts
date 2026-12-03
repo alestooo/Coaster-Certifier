@@ -42,7 +42,7 @@ export const DAMPING: ElementValue = {
   unit: "N·s/m",
   step: 5,
   scale: "log",
-  help: "Frenos por corrientes parásitas: F = −c·v. Frenan más cuanto más rápido va el tren, sin rozamiento ni desgaste."
+  help: "Frenos por corrientes parásitas: F = −c·v. Frenan más cuanto más rápido va el tren, sin rozamiento ni desgaste. Con varios carros, c es por carro: sin fricción ni pendiente le quitan Δv = N·c·L/m."
 };
 
 export const END: ElementValue = {

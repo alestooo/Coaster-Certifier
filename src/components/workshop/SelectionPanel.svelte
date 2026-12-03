@@ -19,8 +19,7 @@
   let { area, draft, report, errorField, errorMessage, onPatch, onGesture = () => {} }: Props = $props();
 
   let group = $derived(visibleGroups(draft).find(candidate => candidate.id === area) ?? null);
-  let brake = $derived(BRAKE_OPTIONS.find(option => option.value === draft.brakeMode));
-  const BRAKE_SEGMENTS = BRAKE_OPTIONS.map(option => ({ value: option.value, label: option.title }));
+  const BRAKE_SEGMENTS = BRAKE_OPTIONS.map(option => ({ value: option.value, label: option.title, hint: option.description }));
 </script>
 
 <AreaStatus insight={report?.areas[area]} />
@@ -29,7 +28,6 @@
   <div class="mode">
     <Segmented label="Sistema de frenado" block value={draft.brakeMode} options={BRAKE_SEGMENTS} onChange={value => onPatch({ brakeMode: value })} />
   </div>
-  {#if brake}<p class="explain">{brake.description}</p>{/if}
 {/if}
 
 {#if group}
@@ -41,12 +39,5 @@
 <style>
   .mode {
     margin-top: var(--space-2);
-  }
-
-  .explain {
-    margin: 6px 2px 2px;
-    font-size: 11.5px;
-    line-height: 1.4;
-    color: var(--muted);
   }
 </style>
