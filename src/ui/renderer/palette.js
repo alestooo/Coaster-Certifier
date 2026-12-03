@@ -124,10 +124,16 @@ export const PALETTE = Object.freeze({
   /** Pista corregida que se previsualiza antes de aplicar una corrección. */
   ghost: "#1f8a64",
 
+  /** Flechas de fuerzas (y su leyenda en «Vista»): un color distinto por fuerza. */
   weight: "#d9465a",
   normal: "#3a7bd5",
   friction: "#f2a93b",
+  air: "#1597a8",
+  booster: "#3c9a3c",
+  brakeForce: "#9b3fa6",
   springForce: "#b17e53",
+  /** Halo claro detrás de las etiquetas de las flechas. */
+  labelHalo: "rgba(255, 255, 255, 0.85)",
 
   personSkin: Object.freeze(["#f1c7a3", "#dca577", "#a86d48"]),
   personShirt: Object.freeze(["#3a7bd5", "#2f9d78", "#e5533d", "#f2a93b"]),

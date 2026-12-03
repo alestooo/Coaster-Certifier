@@ -38,7 +38,7 @@ import { getWorldLayer, blitWorldLayer } from "./layers.js";
  * @typedef {Object} RenderOptions
  * @property {boolean} showMarkers Insignias A–F sobre los puntos críticos.
  * @property {boolean} showTrail Estela coloreada por rapidez.
- * @property {boolean} showForces Flechas de fuerzas sobre el tren.
+ * @property {boolean} showForces Flechas de fuerzas sobre el carro delantero.
  * @property {boolean} showSections Resplandor y nombres de los tramos.
  * @property {boolean} showGauge Indicador semicircular de carga dentro del lienzo.
  * @property {boolean} showScenery Utilería del parque (árboles, cerca, feria).
@@ -139,11 +139,11 @@ export function renderSimulation(canvas, scene) {
   if (options.showTrail) drawTrail(frame);
   if (scene.config.brakeMode === "spring") drawSpring(frame);
 
-  drawTrain(frame);
+  const carts = drawTrain(frame);
   // Encima del tren: el tren se detiene justo sobre el incumplimiento y lo taparía.
   drawEventMarker(frame);
 
-  if (options.showForces) drawForces(frame);
+  if (options.showForces) drawForces(frame, carts[0]);
   if (options.showGauge) drawGauge(frame);
   if (options.showReadings) drawReadings(frame);
 

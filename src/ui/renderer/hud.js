@@ -1,6 +1,8 @@
 import { PALETTE } from "./palette.js";
 import { panel, arrow, clamp, fmt, FONT_FAMILY } from "./draw.js";
 import { CART, DESIGN_PX_PER_METRE } from "./train.js";
+import { forceArrows } from "./forces.js";
+import { symbolParts } from "../format.ts";
 
 const GAUGE = Object.freeze({
   radius: 44,
@@ -20,7 +22,12 @@ const HUD_PANEL = Object.freeze({ left: 14, top: 14, width: 212, height: 86, lin
 
 /** Píxeles de flecha por cada peso (m·g) de fuerza. */
 const ARROW_PX_PER_WEIGHT = 42;
-const MAX_ARROW_WEIGHTS = 6;
+/** Separación entre las flechas tangenciales paralelas (px): una línea de etiqueta. */
+const TANGENT_ROW_PX = 12;
+/** Distancia de la punta de la flecha a su etiqueta (px). */
+const FORCE_LABEL_GAP_PX = 10;
+/** Cuánto baja el subíndice respecto de la letra (px). */
+const SUBSCRIPT_DROP_PX = 4;
 const MPS_TO_KMH = 3.6;
 
 /**
@@ -137,50 +144,79 @@ export function drawReadings({ ctx, scene }) {
 }
 
 /**
- * Flechas de las fuerzas sobre el tren: peso (P), normal (N) y
- * fricción/frenos (f); resorte (F_r) cuando está comprimido.
+ * Flechas de las fuerzas sobre el carro delantero (`forces.js`). Nacen en
+ * el centro de su carrocería: P hacia abajo, N perpendicular a la cuerda
+ * del carro (hacia arriba del riel) y las tangenciales a lo largo de ella,
+ * positivas en el sentido de la vía. Las tangenciales van en filas
+ * paralelas para que sus etiquetas no se encimen.
  * @param {import("./index.js").Frame} frame
+ * @param {import("./train.js").CartPose | undefined} lead
  */
-export function drawForces({ ctx, camera, scene }) {
-  const { state, config } = scene;
-  const weight = config.mass * config.gravity;
-  const unit = ARROW_PX_PER_WEIGHT;
-  const cos = Math.cos(state.angle);
-  const sin = Math.sin(state.angle);
-  const bodyCentre = (-(CART.bodyTop + CART.bodyBottom) / 2 / DESIGN_PX_PER_METRE) * camera.scale;
+export function drawForces({ ctx, camera, scene }, lead) {
+  if (!lead) return;
 
-  const originX = camera.toX(state.position.x) - sin * bodyCentre;
-  const originY = camera.toY(state.position.y) - cos * bodyCentre;
+  const cos = Math.cos(lead.rotation);
+  const sin = Math.sin(lead.rotation);
+  const bodyCentre = ((CART.bodyTop + CART.bodyBottom) / 2 / DESIGN_PX_PER_METRE) * camera.scale;
+  const originX = lead.x - sin * bodyCentre;
+  const originY = lead.y + cos * bodyCentre;
+  /** Direcciones en pantalla (y hacia abajo). */
+  const directions = { down: [0, 1], normal: [sin, -cos], tangent: [cos, sin] };
+  const arrows = forceArrows(scene.state, scene.config);
+  const tangential = arrows.filter(force => force.axis === "tangent");
 
-  /**
-   * @param {number} force
-   * @param {[number, number]} direction Dirección mundo (x, y hacia arriba).
-   * @param {string} color
-   * @param {string} name
-   */
-  const draw = (force, direction, color, name) => {
-    const weights = clamp(force / weight, -MAX_ARROW_WEIGHTS, MAX_ARROW_WEIGHTS);
+  for (const force of arrows) {
+    const [dx, dy] = directions[force.axis];
+    const row = force.axis === "tangent" ? (tangential.indexOf(force) - (tangential.length - 1) / 2) * TANGENT_ROW_PX : 0;
+    const fromX = originX + directions.normal[0] * row;
+    const fromY = originY + directions.normal[1] * row;
+    const length = force.weights * ARROW_PX_PER_WEIGHT;
+    const toX = fromX + dx * length;
+    const toY = fromY + dy * length;
+    const outward = Math.sign(force.weights) || 1;
 
-    if (Math.abs(weights) < 0.02) return;
-
-    const length = weights * unit;
-    const toX = originX + direction[0] * length;
-    const toY = originY - direction[1] * length;
-
-    arrow(ctx, originX, originY, toX, toY, color, 2.5);
-
-    ctx.font = `800 11px ${FONT_FAMILY}`;
-    ctx.fillStyle = color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(name, toX + direction[0] * 9, toY - direction[1] * 9 - 4);
-  };
-
-  draw(weight, [0, -1], PALETTE.weight, "P");
-  draw(state.forces.normal, [-sin, cos], PALETTE.normal, "N");
-  draw(state.forces.friction + state.forces.brake, [cos, sin], PALETTE.friction, "f");
-
-  if (state.forces.spring !== 0 || state.forces.damper !== 0) {
-    draw(state.forces.spring + state.forces.damper, [cos, sin], PALETTE.springForce, "Fᵣ");
+    arrow(ctx, fromX, fromY, toX, toY, force.color, 2.5);
+    drawForceSymbol(ctx, force.symbol, force.color, toX + dx * outward * FORCE_LABEL_GAP_PX, toY + dy * outward * FORCE_LABEL_GAP_PX);
   }
+}
+
+/**
+ * Etiqueta de una flecha: la letra y, si tiene, el subíndice más chico y
+ * más abajo (F_aire → F con «aire»), con un halo claro para leerse sobre la vía.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} symbol
+ * @param {string} color
+ * @param {number} x Centro de la etiqueta.
+ * @param {number} y
+ */
+function drawForceSymbol(ctx, symbol, color, x, y) {
+  const { base, sub } = symbolParts(symbol);
+  const baseFont = `800 11px ${FONT_FAMILY}`;
+  const subFont = `700 8px ${FONT_FAMILY}`;
+
+  ctx.save();
+  ctx.font = baseFont;
+  const baseWidth = ctx.measureText(base).width;
+  ctx.font = subFont;
+  const subWidth = sub ? ctx.measureText(sub).width : 0;
+  const left = x - (baseWidth + subWidth) / 2;
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = PALETTE.labelHalo;
+  ctx.fillStyle = color;
+
+  ctx.font = baseFont;
+  ctx.strokeText(base, left, y);
+  ctx.fillText(base, left, y);
+
+  if (sub) {
+    ctx.font = subFont;
+    ctx.strokeText(sub, left + baseWidth, y + SUBSCRIPT_DROP_PX);
+    ctx.fillText(sub, left + baseWidth, y + SUBSCRIPT_DROP_PX);
+  }
+
+  ctx.restore();
 }

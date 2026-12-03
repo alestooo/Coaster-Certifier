@@ -718,6 +718,20 @@ test.describe("Taller de diseño", () => {
     expect(checked).toEqual(["true", "true", "true", "false", "false", "true"]);
   });
 
+  test("con las flechas prendidas, Vista muestra sus siete fuerzas", async ({ page }) => {
+    await openWorkshop(page);
+    const panel = await openView(page);
+    const legend = panel.getByRole("list", { name: "Fuerzas sobre el carro delantero" });
+
+    await expect(legend).toHaveCount(0);
+    await panel.getByRole("switch", { name: "Flechas de fuerzas" }).click();
+
+    await expect(legend.getByRole("listitem")).toHaveCount(7);
+    await expect(legend).toContainText("Peso");
+    await expect(legend).toContainText("Arrastre del aire");
+    await expect(legend).toContainText("Frenos (estación y de ajuste)");
+  });
+
   test("Vista se cierra con Esc, con un clic afuera o con su botón", async ({ page }) => {
     await openWorkshop(page);
     const trigger = page.getByRole("button", { name: "Vista", exact: true });

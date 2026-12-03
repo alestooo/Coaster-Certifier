@@ -272,9 +272,13 @@ function drawTrainMarker(ctx, lead) {
   ctx.restore();
 }
 
+/** @typedef {ReturnType<typeof cartPoses>[number]} CartPose */
+
 /**
  * Tren completo: sombras, enganches y carritos de atrás hacia adelante.
+ * Devuelve las poses que dibujó (la primera es el carro delantero).
  * @param {import("./index.js").Frame} frame
+ * @returns {CartPose[]}
  */
 export function drawTrain({ ctx, camera, scene }) {
   const passengers = scene.passengers ?? [];
@@ -335,4 +339,6 @@ export function drawTrain({ ctx, camera, scene }) {
   }
 
   if (CART_LENGTH_M * count * camera.scale < MIN_VISIBLE_TRAIN_PX && carts[0]) drawTrainMarker(ctx, carts[0]);
+
+  return carts;
 }

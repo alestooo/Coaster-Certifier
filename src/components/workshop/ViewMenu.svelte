@@ -4,6 +4,8 @@
   import Switch from "../ui/Switch.svelte";
   import Disclosure from "../ui/Disclosure.svelte";
   import PointLegend from "./PointLegend.svelte";
+  import Sym from "../ui/Sym.svelte";
+  import { FORCE_KINDS } from "../../ui/renderer/forces.js";
   import { legendItems } from "../../lib/load-profile";
   import { VIEW_LAYER_ROWS, type ViewLayers } from "../../lib/view-layers";
   import type { SimulationConfig, Track } from "../../lib/types";
@@ -53,6 +55,16 @@
           <ul class="tones" class:stale={!current} aria-label="Colores de la franja de fuerza g">
             {#each tones as tone (tone.tone)}
               <li><i class="dot {tone.tone}" aria-hidden="true"></i><span>{tone.text}</span><span class="detail">{tone.detail}</span></li>
+            {/each}
+          </ul>
+        {/if}
+      </Switch>
+    {:else if row.key === "forces"}
+      <Switch checked={layers.forces} label={row.label} onChange={checked => onChange({ ...layers, forces: checked })}>
+        {#if layers.forces}
+          <ul class="tones" aria-label="Fuerzas sobre el carro delantero">
+            {#each FORCE_KINDS as kind (kind.id)}
+              <li><i class="arrow" style:background={kind.color} aria-hidden="true"></i><span class="symbol"><Sym symbol={kind.symbol} /></span><span>{kind.name}</span></li>
             {/each}
           </ul>
         {/if}
@@ -149,6 +161,20 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
+  }
+
+  /* Muestra de la flecha: el mismo color con que se dibuja sobre el carro. */
+  .arrow {
+    flex: none;
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .symbol {
+    min-width: 4.5em;
+    font-weight: var(--weight-bold);
+    color: var(--text);
   }
 
   .comfort {
