@@ -126,6 +126,11 @@ const chartsToggle = (page: Page) => page.getByRole("button", { name: "Gráficas
 const chartCards = (page: Page) => page.locator(".telemetry [data-chart]");
 const chartCard = (page: Page, name: string) => page.locator(".telemetry").getByRole("group", { name, exact: true });
 
+/** Alto del cuerpo del panel de gráficas (px). */
+async function chartsHeight(page: Page) {
+  return (await page.locator("#telemetry-body").boundingBox())?.height ?? 0;
+}
+
 async function openCharts(page: Page) {
   if ((await chartsToggle(page).getAttribute("aria-expanded")) !== "true") await chartsToggle(page).click();
   await expect(chartCards(page)).toHaveCount(8);
@@ -2958,5 +2963,67 @@ test.describe("Panel de gráficas", () => {
     expect(names).toHaveLength(8);
     expect(names.some(name => name.startsWith("grafica-personalizada-height-vs-time-"))).toBe(true);
     expect(pngSize(Buffer.from(files[names[0]]))).toEqual({ width: 1600, height: 900 });
+  });
+
+  test("arrastrar el borde de las gráficas cambia su alto, se recuerda al volver y el doble clic lo restablece", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    const edge = page.getByRole("separator", { name: "Alto de las gráficas" });
+    const before = await chartsHeight(page);
+
+    const at = await center(edge);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y - 100, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs((await chartsHeight(page)) - (before + 100))).toBeLessThanOrEqual(2);
+
+    await page.reload();
+    await openWorkshop(page);
+    await openCharts(page);
+    await expect.poll(async () => Math.abs((await chartsHeight(page)) - (before + 100))).toBeLessThanOrEqual(2);
+
+    await edge.dblclick();
+    await expect.poll(async () => Math.abs((await chartsHeight(page)) - (360))).toBeLessThanOrEqual(2);
+  });
+
+  test("con el teclado, ↑ agranda 16 px y Enter lo restablece", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    const edge = page.getByRole("separator", { name: "Alto de las gráficas" });
+
+    await edge.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(edge).toHaveAttribute("aria-valuenow", "376");
+    await expect.poll(async () => Math.abs((await chartsHeight(page)) - (376))).toBeLessThanOrEqual(2);
+
+    await page.keyboard.press("Enter");
+    await expect(edge).toHaveAttribute("aria-valuenow", "360");
+    await expect.poll(async () => Math.abs((await chartsHeight(page)) - (360))).toBeLessThanOrEqual(2);
+  });
+
+  test("el alto no pasa del 65 % de la ventana ni baja del mínimo, aunque lo guardado sea mayor", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWorkshop(page);
+    await page.evaluate(() => localStorage.setItem("coaster-certifier:graficas-alto", "2000"));
+    await page.reload();
+    await openWorkshop(page);
+    await openCharts(page);
+
+    expect(await chartsHeight(page)).toBeLessThanOrEqual(585 + 1);
+
+    const at = await center(page.getByRole("separator", { name: "Alto de las gráficas" }));
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y + 1000, { steps: 5 });
+    await page.mouse.up();
+    expect(await chartsHeight(page)).toBeGreaterThanOrEqual(200 - 1);
+  });
+
+  test("el borde no desplaza la página con el dedo", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+
+    await expect(page.getByRole("separator", { name: "Alto de las gráficas" })).toHaveCSS("touch-action", "none");
   });
 });

@@ -3,10 +3,13 @@
   import { ChartLine, Download } from "lucide-svelte";
   import LoadError from "../LoadError.svelte";
   import Button from "../ui/Button.svelte";
+  import ResizeHandle from "../ui/ResizeHandle.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import ChartBoard from "./ChartBoard.svelte";
   import { workshopParts } from "../../lib/workshop-parts";
-  import { TELEMETRY_HEIGHT_PX } from "../../lib/chart-layout";
+  import { TELEMETRY_HEIGHT_PX, telemetryHeightLimits, loadTelemetryHeight, saveTelemetryHeight } from "../../lib/chart-layout";
+  import { clampSize } from "../../lib/ui/resize";
+  import { browserStorage } from "../../lib/browser-storage";
   // Solo las especificaciones: Chart.js viaja con ChartCard, que se precarga en reposo o al abrir las gráficas.
   import { chartSpecs, type ChartView } from "../../ui/charts/chart-spec.js";
   import type { Playback } from "../../lib/playback.svelte";
@@ -40,6 +43,17 @@
     { value: "distance" as const, label: "Posición" }
   ];
 
+  /** Alto que eligió la persona (se recuerda); el que se ve nunca sale de los límites de la ventana. */
+  let chosenHeight = $state(loadTelemetryHeight(browserStorage()) ?? TELEMETRY_HEIGHT_PX.default);
+  let windowHeight = $state(typeof window === "undefined" ? 0 : window.innerHeight);
+  let heightLimits = $derived(telemetryHeightLimits(windowHeight));
+  let bodyHeight = $derived(clampSize(chosenHeight, heightLimits));
+
+  function resetHeight() {
+    chosenHeight = TELEMETRY_HEIGHT_PX.default;
+    saveTelemetryHeight(browserStorage(), chosenHeight);
+  }
+
   let specs = $derived(chartSpecs(chartView));
   let initial = $derived(createInitialState(config));
   let history = $derived(result?.history ?? [initial]);
@@ -72,7 +86,21 @@
   });
 </script>
 
+<svelte:window bind:innerHeight={windowHeight} />
+
 <section class="telemetry" aria-label="Gráficas y lecturas">
+  {#if open}
+    <ResizeHandle
+      label="Alto de las gráficas"
+      value={bodyHeight}
+      min={heightLimits.min}
+      max={heightLimits.max}
+      onChange={height => (chosenHeight = height)}
+      onCommit={height => saveTelemetryHeight(browserStorage(), height)}
+      onReset={resetHeight}
+    />
+  {/if}
+
   <header>
     <button type="button" class="toggle toggle-button" aria-label="Gráficas" aria-expanded={open} aria-controls="telemetry-body" onclick={() => (open = !open)}>
       <ChartLine size={15} aria-hidden="true" />
@@ -96,7 +124,7 @@
   </header>
 
   {#if open}
-    <div class="body" id="telemetry-body" style:height={`${TELEMETRY_HEIGHT_PX.default}px`}>
+    <div class="body" id="telemetry-body" style:height={`${bodyHeight}px`}>
       {#await charts.promise}
         <p class="loading">Cargando gráficas…</p>
       {:then module}
@@ -129,6 +157,7 @@
   }
 
   .telemetry {
+    position: relative;
     min-width: 0;
     border-top: 1px solid var(--border);
     background: var(--surface);
@@ -210,7 +239,7 @@
     gap: 6px;
   }
 
-  /* Alto fijo: la grilla lo llena y, si sus filas no entran, se desplaza adentro. */
+  /* El alto que eligió la persona: la grilla lo llena y, si sus filas no entran, se desplaza adentro. */
   .body {
     box-sizing: border-box;
     padding: var(--space-1) 12px 10px;
