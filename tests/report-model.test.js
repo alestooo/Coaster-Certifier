@@ -147,4 +147,14 @@ describe("modelo del informe", () => {
     expect(text(sixCarsDoc)).toContain("hasta 10,7 cm");
     expect(text(anexoDoc)).not.toContain("barras de largo fijo");
   });
+
+  test("si un carro no cabe en una curva, «Método y supuestos» no promete la cota del dibujo", async () => {
+    const { doc } = await docFor("certification", { trainCars: 6, loopTopRadius: 2.9 });
+    const text = section(doc, "Método y supuestos").blocks[0].items.map(plain).join(" ");
+
+    expect(text).toContain("barras de largo fijo");
+    expect(text).not.toContain("hasta 10,7 cm");
+    expect(text).toContain("Loop 1");
+    expect(text).toContain("más cerrada que el carro");
+  });
 });

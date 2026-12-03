@@ -446,6 +446,38 @@ test.describe("Taller de diseño", () => {
     await expect(popover).toBeVisible();
   });
 
+  test("Espacio reproduce y pausa, también con la línea de tiempo enfocada", async ({ page }) => {
+    await openWorkshop(page);
+    await expect(page.getByRole("button", { name: "Reproducir" })).toBeEnabled();
+    const time = page.locator(".pill .time");
+
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: "Pausar" })).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: "Reproducir" })).toBeVisible();
+
+    await page.getByRole("slider", { name: "Línea de tiempo del recorrido" }).focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: "Pausar" })).toBeVisible();
+    const before = playbackSeconds((await time.textContent()) ?? "");
+    await expect.poll(async () => playbackSeconds((await time.textContent()) ?? "")).toBeGreaterThan(before);
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: "Reproducir" })).toBeVisible();
+  });
+
+  test("«Saltar al final» con el teclado no pierde el foco", async ({ page }) => {
+    await openWorkshop(page);
+    const end = page.getByRole("button", { name: "Saltar al final" });
+    await expect(end).toBeEnabled();
+
+    await end.focus();
+    await page.keyboard.press("Enter");
+
+    await expect(page.locator(".pill .time")).toHaveText(/^t = ([\d,]+) \/ \1 s$/);
+    await expect(end).toBeFocused();
+  });
+
   test("después de «Saltar al final», el play repite desde A", async ({ page }) => {
     await openWorkshop(page);
     const time = page.locator(".pill .time");

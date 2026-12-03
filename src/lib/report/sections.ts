@@ -220,12 +220,29 @@ export function parametersSection({ config }: AuditResult, passengers: readonly 
   return { id: "parameters", title: "Parámetros", blocks };
 }
 
-export function methodSection({ config }: AuditResult): Draft {
+/**
+ * Cómo se dibuja el tren articulado y cuánto se aparta el dibujo del modelo.
+ * La cota medida vale solo si cada carro cabe en todas las curvas.
+ */
+function trainDrawing(report: AuditResult["report"]): string {
+  const drawing = "En el dibujo, cada carro se apoya en sus dos ejes y los carros se unen con barras de largo fijo; ";
+  const tight = report.designChecks.find(check => check.id === "car-radius" && !check.ok);
+  if (!tight) {
+    return drawing + `esa pose rígida se aparta de la del modelo en pocos centímetros (hasta ${formatNumber(MAX_POSE_DRIFT_M * 100, 1)} cm en el último de 6 carros en la cima del loop del anexo).`;
+  }
+
+  return (
+    drawing +
+    `en ${tight.where}, una curva más cerrada que el carro (R = ${formatNumber(tight.actual, 2)} m frente a ${formatNumber(tight.limit, 2)} m mínimos), ` +
+    "no hay pose rígida y se dibuja la más próxima, que allí puede apartarse más de la del modelo."
+  );
+}
+
+export function methodSection({ config, report }: AuditResult): Draft {
   const train =
     config.trainCars > 1
       ? `Tren articulado de ${config.trainCars} carros unidos por enganches rígidos: cada carro es una masa puntual sobre la vía y los criterios se evalúan sobre el carro más exigido. ` +
-        `En el dibujo, cada carro se apoya en sus dos ejes y los carros se unen con barras de largo fijo; esa pose rígida se aparta de la del modelo en pocos centímetros ` +
-        `(hasta ${formatNumber(MAX_POSE_DRIFT_M * 100, 1)} cm en el último de 6 carros en la cima del loop del anexo).`
+        trainDrawing(report)
       : "El tren es una masa puntual m que recorre la vía, como en el anexo.";
 
   const items = [

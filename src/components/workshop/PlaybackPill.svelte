@@ -22,8 +22,17 @@
     playback.speed = PLAYBACK_SPEEDS[(index + 1) % PLAYBACK_SPEEDS.length] as PlaybackSpeed;
   }
 
-  /** Teclado de la línea de tiempo en segundos (con `step="any"` el navegador no sabe cuánto saltar). */
+  /**
+   * Teclado de la línea de tiempo en segundos (con `step="any"` el navegador no
+   * sabe cuánto saltar); el espacio reproduce y pausa, como en el resto del taller.
+   */
   function onTimelineKey(event: KeyboardEvent) {
+    if (event.key === " ") {
+      event.preventDefault();
+      playback.toggle();
+      return;
+    }
+
     const target: Record<string, number> = {
       ArrowRight: playback.time + ARROW_STEP_S,
       ArrowUp: playback.time + ARROW_STEP_S,
@@ -55,7 +64,8 @@
   </button>
 
   <IconButton label="Volver al punto A" icon={SkipBack} disabled={!playback.ready} onclick={() => playback.toStart()} />
-  <IconButton label="Saltar al final" icon={SkipForward} disabled={!playback.ready || playback.atEnd} onclick={() => playback.toEnd()} />
+  <!-- Habilitado también al final: deshabilitarlo al activarlo dejaba el foco del teclado en el documento. -->
+  <IconButton label="Saltar al final" icon={SkipForward} disabled={!playback.ready} onclick={() => playback.toEnd()} />
 
   <label class="timeline">
     <span class="visually-hidden">Línea de tiempo del recorrido</span>
