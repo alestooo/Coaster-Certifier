@@ -25,6 +25,16 @@
 
   /** Último puntero que la tocó («touch», «mouse», «pen»); vacío con el teclado. */
   let pointer = $state("");
+  /**
+   * Un toque ya la mostró: el próximo la aplica. Que se vea porque un cursor
+   * quieto quedó encima (o el mouse que el navegador emula tras un toque) no
+   * cuenta: con el dedo siempre hacen falta dos toques sobre la misma tarjeta.
+   */
+  let armed = $state(false);
+
+  $effect(() => {
+    if (!previewing) armed = false;
+  });
 
   function enter(event: PointerEvent) {
     if (event.pointerType !== "touch") onPreview?.(true);
@@ -40,8 +50,9 @@
   }
 
   function clicked() {
-    if (pointer === "touch" && !previewing) {
+    if (pointer === "touch" && !(armed && previewing)) {
       onPreview?.(true);
+      armed = true;
       return;
     }
 
@@ -65,7 +76,7 @@
     {/each}
   </span>
   <span class="result">{result}</span>
-  {#if previewing && pointer === "touch"}
+  {#if previewing && armed}
     <span class="hint" role="status">Tocá de nuevo para aplicar</span>
   {/if}
 {/snippet}

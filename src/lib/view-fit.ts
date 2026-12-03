@@ -1,8 +1,13 @@
 /**
  * Cuándo la cámara tiene que volver a encuadrar después de editar el
- * trazado: solo si lo nuevo ya no entra en la vista actual.
+ * trazado o al previsualizar una corrección: solo si lo que importa ya no
+ * entra en la parte visible de la vista actual.
  */
-import type { WorldBounds } from "./track-hit";
+import { areaBounds, type WorldBounds } from "./track-hit";
+import { fitBounds } from "../ui/renderer/camera.js";
+import { liftPath } from "../ui/renderer/lift.js";
+import type { AreaId } from "./audit";
+import type { Track } from "./types";
 
 /** Lo que hace falta de la cámara: su tamaño y la proyección metros → píxeles. */
 interface Projection {
@@ -15,12 +20,36 @@ interface Projection {
 /** Margen (px) que el trazado debe guardar con los bordes para no pedir un encuadre nuevo. */
 export const REFRAME_MARGIN_PX = 8;
 
-/** Verdadero si `bounds` (m) se sale de la vista, o queda a menos de `margin` px de un borde. */
-export function needsReframe(bounds: WorldBounds, camera: Projection, margin = REFRAME_MARGIN_PX): boolean {
+/**
+ * Verdadero si `bounds` (m) se sale de la vista, o queda a menos de `margin`
+ * px de un borde. `inset` es lo que tapa abajo la hoja del panel (teléfono).
+ */
+export function needsReframe(bounds: WorldBounds, camera: Projection, margin = REFRAME_MARGIN_PX, inset = 0): boolean {
   const left = camera.toX(bounds.minX);
   const right = camera.toX(bounds.maxX);
   const top = camera.toY(bounds.maxY);
   const bottom = camera.toY(bounds.minY);
 
-  return left < margin || right > camera.width - margin || top < margin || bottom > camera.height - margin;
+  return left < margin || right > camera.width - margin || top < margin || bottom > camera.height - inset - margin;
+}
+
+function union(a: WorldBounds, b: WorldBounds | null): WorldBounds {
+  if (!b) return a;
+  return { minX: Math.min(a.minX, b.minX), maxX: Math.max(a.maxX, b.maxX), minY: Math.min(a.minY, b.minY), maxY: Math.max(a.maxY, b.maxY) };
+}
+
+/**
+ * Lo que tiene que verse con una vista previa: la parte del problema en la
+ * pista y en la corregida; sin problema (el optimizador), las dos pistas
+ * enteras. Sin nada que mostrar, null.
+ */
+export function previewBounds(live: Track, ghost: Track | null, area: AreaId | null): WorldBounds | null {
+  if (area) {
+    const own = areaBounds(live, area);
+    const fixed = ghost ? areaBounds(ghost, area) : null;
+    return own ? union(own, fixed) : fixed;
+  }
+
+  if (!ghost) return null;
+  return union(fitBounds(live, liftPath(live)), fitBounds(ghost, liftPath(ghost)));
 }

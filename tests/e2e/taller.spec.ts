@@ -2642,6 +2642,52 @@ test.describe("Primera visita", () => {
 test.describe("Pantalla táctil", () => {
   test.use({ hasTouch: true });
 
+  test("en el teléfono, el problema del Dictamen y su vista previa quedan a la vista por encima de la hoja", async ({ page }) => {
+    // Un teléfono bajo: la hoja del problema tapa la mitad de abajo del lienzo, donde está el loop.
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await verdict(page).click();
+    await page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" }).getByRole("button").first().click();
+
+    const panel = issuePanel(page);
+    const pin = page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ });
+    const pinAboveSheet = async () => {
+      const sheet = await panel.boundingBox();
+      const marker = await pin.boundingBox();
+      return !!sheet && !!marker && marker.y + marker.height <= sheet.y;
+    };
+    await expect.poll(pinAboveSheet).toBe(true);
+
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await card.tap();
+    await expect(card).toHaveAttribute("data-previewing", "true");
+    await expect.poll(pinAboveSheet).toBe(true);
+  });
+
+  test("si la tarjeta aparece bajo un cursor quieto, el primer toque igual solo la muestra", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    // El cursor queda donde va a aparecer la primera corrección: la muestra al aparecer.
+    const pin = page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ });
+    await pin.tap();
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    const box = await card.boundingBox();
+    await issuePanel(page).getByRole("button", { name: "Cerrar panel" }).tap();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await pin.tap();
+    await expect(card).toHaveAttribute("data-previewing", "true");
+
+    await card.tap();
+    await expect(card.getByText("Tocá de nuevo para aplicar")).toBeVisible();
+    await expect(verdict(page)).toContainText(/Rechazado/);
+
+    await card.tap();
+    await expect(verdict(page)).toContainText("Aprobado");
+  });
+
   test("al tocar, el primer toque previsualiza y el segundo aplica", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);

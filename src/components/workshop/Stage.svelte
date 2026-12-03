@@ -23,7 +23,7 @@
   import { handlesFor } from "../../lib/handles";
   import { nearestTrackPoint, areaAtDistance, areaBounds, elementAtDistance } from "../../lib/track-hit";
   import { focusRanges, elementRanges } from "../../lib/track-focus";
-  import { needsReframe } from "../../lib/view-fit";
+  import { needsReframe, previewBounds, REFRAME_MARGIN_PX } from "../../lib/view-fit";
   import { geometryAt, buildTrack, createInitialState } from "../../physics/index.js";
   import { loadProfile, ribbonRuns } from "../../lib/load-profile";
   import type { AuditResult } from "../../lib/live-audit.svelte";
@@ -356,6 +356,22 @@
     void sheetInset;
     untrack(() => {
       if (zoomedForSelection && selectedArea) focusArea(selectedArea);
+    });
+  });
+
+  // El problema abierto o una vista previa (con la hoja del teléfono, si tapa) que no se ven enteros
+  // se encuadran en la parte visible. Si ya se ven, la cámara no se mueve; al quitarlos, no vuelve atrás.
+  $effect(() => {
+    const ghostShown = ghostTrack ?? null;
+    const area = openIssue !== null && auditCurrent ? (issues[openIssue]?.area ?? null) : null;
+    void sheetInset;
+    untrack(() => {
+      if (!camera || dragging || playback.playing) return;
+      const bounds = previewBounds(live.track, ghostShown, area);
+      const covered = coveredBottom();
+      if (bounds && needsReframe(bounds, camera, REFRAME_MARGIN_PX, covered)) {
+        animateTo(frameViewAbove(camera.width, camera.height, covered, live.track, bounds));
+      }
     });
   });
 
