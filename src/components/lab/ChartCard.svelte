@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Download } from "lucide-svelte";
+  import { Download, Maximize2, Minimize2 } from "lucide-svelte";
+  import Button from "../ui/Button.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import Select from "../ui/Select.svelte";
   import { CHART_KINDS, MAGNITUDES, magnitude, createPhysicsChart, updatePhysicsChart, destroyPhysicsChart, setChartHead, renderChartImage, specTitle, specFileId, chartHead } from "../../ui/charts/index.js";
@@ -27,9 +28,13 @@
     canDownload: boolean;
     /** La personalizada cambia de magnitudes. */
     onCustomChange?: (axes: CustomAxes) => void;
+    /** La tarjeta ocupa todo el panel. */
+    expanded?: boolean;
+    onExpand?: () => void;
+    onCollapse?: () => void;
   }
 
-  let { spec, history, config, track, events, headState, canDownload, onCustomChange }: Props = $props();
+  let { spec, history, config, track, events, headState, canDownload, onCustomChange, expanded = false, onExpand, onCollapse }: Props = $props();
 
   /** Puntos dibujados en pantalla (la imagen descargada usa más). */
   const SCREEN_MAX_POINTS = 1500;
@@ -87,6 +92,11 @@
       <strong>{title} <small>({unit})</small></strong>
     {/if}
     <div class="actions">
+      {#if expanded}
+        <Button size="sm" icon={Minimize2} data-action="collapse" onclick={() => onCollapse?.()}>Volver</Button>
+      {:else}
+        <IconButton label="Ampliar" icon={Maximize2} size="sm" data-action="expand" onclick={() => onExpand?.()} />
+      {/if}
       <IconButton
         label="Descargar PNG"
         icon={Download}

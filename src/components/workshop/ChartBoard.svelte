@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type ChartCard from "../lab/ChartCard.svelte";
   import { chartColumns, CHART_CARD_MIN_PX } from "../../lib/chart-layout";
   import type { ChartSpec, CustomAxes } from "../../ui/charts/chart-spec.js";
@@ -7,7 +8,9 @@
   /**
    * La grilla del panel de gráficas: 8 tarjetas en 4, 2 o 1 columnas según
    * el ancho, que llenan el alto del panel y se desplazan adentro si no
-   * entran. La tarjeta llega con las gráficas (Chart.js), aparte.
+   * entran. «Ampliar» deja una sola tarjeta en todo el panel; «Volver» o Esc
+   * regresan a la grilla con el foco en su «Ampliar». La tarjeta llega con
+   * las gráficas (Chart.js), aparte.
    */
   interface Props {
     Card: typeof ChartCard;
@@ -23,14 +26,67 @@
 
   let { Card, specs, history, config, track, events, headState, canDownload, onCustomChange }: Props = $props();
 
+  let board: HTMLDivElement;
   let width = $state(0);
-  let columns = $derived(chartColumns(width));
+  /** La gráfica ampliada (su `kind`), o null con la grilla. */
+  let expanded = $state<string | null>(null);
+  let shown = $derived(expanded === null ? specs : specs.filter(spec => spec.kind === expanded));
+  let columns = $derived(expanded === null ? chartColumns(width) : 1);
+
+  /** Lleva el foco a un botón de una tarjeta, cuando ya está dibujada. */
+  async function focusAction(kind: string, action: "expand" | "collapse") {
+    await tick();
+    board.querySelector<HTMLElement>(`[data-chart="${kind}"] [data-action="${action}"]`)?.focus();
+  }
+
+  function expand(kind: string) {
+    expanded = kind;
+    void focusAction(kind, "collapse");
+  }
+
+  function collapse() {
+    const kind = expanded;
+    if (kind === null) return;
+    expanded = null;
+    void focusAction(kind, "expand");
+  }
+
+  /** Esc vuelve a la grilla; una lista u otro menú abierto se cierra primero (no llega acá o está abierto). */
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key !== "Escape" || expanded === null || event.defaultPrevented) return;
+    if (document.querySelector(":popover-open")) return;
+    event.preventDefault();
+    collapse();
+  }
 </script>
 
-<div class="board" bind:clientWidth={width} style:--columns={columns} style:--card-min={`${CHART_CARD_MIN_PX}px`}>
-  {#each specs as spec (spec.kind)}
+<!-- Ampliada, el panel toma el foco al hacer clic en la gráfica: así Esc llega acá y no al taller. -->
+<!-- El tabindex es -1 o ninguno (Svelte no puede leerlo de la expresión). -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
+<div
+  class="board"
+  bind:this={board}
+  bind:clientWidth={width}
+  tabindex={expanded === null ? undefined : -1}
+  style:--columns={columns}
+  style:--card-min={`${CHART_CARD_MIN_PX}px`}
+  onkeydown={onKeydown}
+>
+  {#each shown as spec (spec.kind)}
     <div class="cell" data-chart={spec.kind}>
-      <Card {spec} {history} {config} {track} {events} {headState} {canDownload} {onCustomChange} />
+      <Card
+        {spec}
+        {history}
+        {config}
+        {track}
+        {events}
+        {headState}
+        {canDownload}
+        {onCustomChange}
+        expanded={expanded === spec.kind}
+        onExpand={() => expand(spec.kind)}
+        onCollapse={collapse}
+      />
     </div>
   {/each}
 </div>
@@ -43,6 +99,7 @@
     gap: var(--space-3) var(--space-3);
     height: 100%;
     min-height: 0;
+    outline: none;
   }
 
   .cell {

@@ -3026,4 +3026,74 @@ test.describe("Panel de gráficas", () => {
 
     await expect(page.getByRole("separator", { name: "Alto de las gráficas" })).toHaveCSS("touch-action", "none");
   });
+
+  test("«Ampliar» muestra esa gráfica sola en todo el panel; «Volver» y Esc regresan con el foco en su «Ampliar»", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    const canvases = page.locator(".telemetry canvas");
+    const card = chartCard(page, "Fuerza g");
+
+    await card.getByRole("button", { name: "Ampliar" }).click();
+    await expect(canvases).toHaveCount(1);
+    expect((await card.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual((await chartsHeight(page)) - 40);
+    const back = card.getByRole("button", { name: "Volver" });
+    await expect(back).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(canvases).toHaveCount(8);
+    await expect(chartCard(page, "Fuerza g").getByRole("button", { name: "Ampliar" })).toBeFocused();
+
+    await chartCard(page, "Fuerza g").getByRole("button", { name: "Ampliar" }).click();
+    await expect(canvases).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(canvases).toHaveCount(8);
+    await expect(chartCard(page, "Fuerza g").getByRole("button", { name: "Ampliar" })).toBeFocused();
+  });
+
+  test("con un panel lateral abierto, Esc vuelve de la gráfica ampliada sin cerrar el panel", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    await page.getByRole("button", { name: "Reglas", exact: true }).click();
+    const rules = page.getByRole("complementary", { name: "Reglas y precisión" });
+    await expect(rules).toBeVisible();
+
+    await chartCard(page, "Rapidez").getByRole("button", { name: "Ampliar" }).click();
+    await expect(page.locator(".telemetry canvas")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+
+    await expect(page.locator(".telemetry canvas")).toHaveCount(8);
+    await expect(rules).toBeVisible();
+  });
+
+  test("tras un clic sobre la gráfica ampliada, Esc también vuelve", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    await chartCard(page, "Rapidez").getByRole("button", { name: "Ampliar" }).click();
+    const canvas = page.locator(".telemetry canvas");
+    await expect(canvas).toHaveCount(1);
+
+    const at = await center(canvas);
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.press("Escape");
+
+    await expect(canvas).toHaveCount(8);
+  });
+
+  test("Esc con una lista abierta solo la cierra", async ({ page }) => {
+    await openWorkshop(page);
+    await openCharts(page);
+    const custom = chartCard(page, "Personalizada: Altura vs. tiempo");
+    await custom.getByRole("button", { name: "Ampliar" }).click();
+    await expect(page.locator(".telemetry canvas")).toHaveCount(1);
+
+    await custom.getByRole("button", { name: /^Eje Y/ }).click();
+    const list = page.getByRole("listbox", { name: "Eje Y" });
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(page.locator(".telemetry canvas")).toHaveCount(1);
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".telemetry canvas")).toHaveCount(8);
+  });
 });
