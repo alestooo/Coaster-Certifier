@@ -15,7 +15,7 @@ Proyecto de Simulación · Física I (FUN-18) · Universidad CENFOTEC · 2026-C3
 
 | Tren y pasajeros | En el teléfono |
 | --- | --- |
-| ![Panel de pasajeros con avatares, peinados, masa y reacción](docs/img/pasajeros.png) | ![El loop elegido en un teléfono: la hoja inferior con x, altura, h_L y R, y debajo las acciones del punto](docs/img/telefono.png) |
+| ![Panel de pasajeros con avatares, peinados, masa y reacción](docs/img/pasajeros.png) | ![El loop elegido en un teléfono: la hoja inferior con x, altura, h_L y R, los controles de reproducción, zoom y ayuda por encima de la hoja, y debajo las acciones del punto](docs/img/telefono.png) |
 
 | Guía: el modelo | Recorrido guiado |
 | --- | --- |
