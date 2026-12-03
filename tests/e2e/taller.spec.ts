@@ -433,6 +433,95 @@ test.describe("Taller de diseño", () => {
     await expect(verdict(page)).toContainText("Aprobado");
   });
 
+  test("con el teclado, el pin lleva el foco al panel del problema, Tab llega enseguida a una corrección y Enter la aplica sin perder el foco", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    const pin = page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ });
+    await pin.focus();
+    await page.keyboard.press("Enter");
+
+    const panel = issuePanel(page);
+    await expect(panel.getByRole("heading", { name: "Fuerza g demasiado alta" })).toBeFocused();
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    // Título → cerrar → «Por qué pasa» → la primera corrección.
+    for (let presses = 0; presses < 4 && !(await card.evaluate(element => element === document.activeElement)); presses++) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(card).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(verdict(page)).toContainText("Aprobado");
+    // El panel se cerró: el foco pasa a «Deshacer» del aviso, no a la página.
+    await expect(notice(page, "Corrección aplicada").getByRole("button", { name: "Deshacer" })).toBeFocused();
+  });
+
+  test("con el teclado, un problema del Dictamen lleva el foco al panel del problema", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await verdict(page).click();
+    const item = page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" }).getByRole("button").first();
+    await item.focus();
+    await page.keyboard.press("Enter");
+
+    await expect(issuePanel(page).getByRole("heading", { name: "Fuerza g demasiado alta" })).toBeFocused();
+  });
+
+  test("mientras se audita un diseño nuevo, los problemas del dictamen anterior no se abren", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await expect(verdict(page)).toContainText(/Rechazado/);
+    await verdict(page).click();
+    const issue = page.getByRole("complementary", { name: "Dictamen" }).getByRole("list", { name: "Incumplimientos" }).getByRole("button").first();
+    await expect(issue).toBeEnabled();
+
+    // El worker de auditoría queda ocupado 4 s: el anexo que vuelve con Ctrl+Z espera su dictamen y el Dictamen
+    // sigue mostrando los problemas del loop. (Se espera a que el bucle empiece antes de pedir la auditoría.)
+    const auditWorker = page.workers().find(worker => /audit/.test(worker.url()));
+    expect(auditWorker).toBeTruthy();
+    const busy = auditWorker!.evaluate(() => {
+      const until = Date.now() + 4000;
+      while (Date.now() < until);
+    });
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Control+z");
+    await expect(verdict(page)).toContainText(/Auditando/);
+
+    await expect(issue).toBeDisabled();
+    await issue.click({ force: true });
+    await expect(issuePanel(page)).toHaveCount(0);
+
+    await busy;
+    await expect(verdict(page)).toContainText("Aprobado");
+    await expect(issuePanel(page)).toHaveCount(0);
+  });
+
+  test("con una masa fuera de rango, una corrección no se aplica y el aviso dice por qué", async ({ page }) => {
+    await openWorkshop(page);
+    await chooseInPicker(page, /Loop circular/);
+    await page.getByRole("button", { name: /Tren y pasajeros/ }).click();
+    const mass = page.getByRole("complementary", { name: "Tren y pasajeros" }).getByRole("textbox", { name: "Masa de Ana" });
+    await mass.fill("500");
+    await mass.press("Enter");
+    await expect(mass).toHaveAttribute("aria-invalid", "true");
+
+    await page.getByRole("button", { name: /^Problema: Fuerza g demasiado alta/ }).click();
+    const card = fixCards(page).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await card.click();
+
+    const avisos = page.getByRole("region", { name: "Avisos" });
+    await expect(avisos.getByRole("alert")).toContainText(/No se aplicó la corrección/);
+    await expect(notice(page, "Corrección aplicada")).toHaveCount(0);
+    // Con la masa inválida el chip ya dice «Valor inválido»; la corrección no lo cambia.
+    await expect(verdict(page)).not.toContainText("Aprobado");
+    // El problema sigue abierto: nada cambió.
+    await expect(issuePanel(page)).toBeVisible();
+
+    await avisos.getByRole("alert").getByRole("button", { name: "Ver pasajeros" }).click();
+    await expect(page.getByRole("complementary", { name: "Tren y pasajeros" })).toBeVisible();
+  });
+
   test("cerrar y volver a abrir el mismo problema muestra las correcciones al instante", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);

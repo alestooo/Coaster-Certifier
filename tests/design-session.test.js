@@ -328,6 +328,31 @@ describe("Sesión de diseño", () => {
     });
   });
 
+  test("aplicar una corrección con una masa inválida no la aplica, no registra un paso y lo informa", () => {
+    // Arrange: un paso registrado y después un pasajero fuera de rango.
+    session.applyRecommendation({ ...session.draft, brakingLength: 31 });
+    vi.advanceTimersByTime(AFTER_SETTLE_MS);
+    session.setPassengerMass(0, 900);
+    vi.advanceTimersByTime(AFTER_COMMIT_MS);
+    const before = session.revision;
+
+    // Act
+    const applied = session.applyRecommendation({ ...session.draft, brakingLength: 40 });
+
+    // Assert
+    expect(applied).toBe(false);
+    expect(session.config.brakingLength).toBe(31);
+    // La corrección no queda pendiente en el borrador para colarse al arreglar la masa.
+    expect(session.draft.brakingLength).toBe(31);
+    // «Deshacer» de un aviso no tendría nada propio que deshacer: el sello es el mismo.
+    expect(sameRevision(session.revision, before)).toBe(true);
+    expect(session.errorField).toBe("mass");
+  });
+
+  test("aplicar una corrección válida devuelve verdadero", () => {
+    expect(session.applyRecommendation({ ...session.draft, brakingLength: 31 })).toBe(true);
+  });
+
   test("con una masa inválida no hay vista previa", () => {
     // Act
     session.setPassengerMass(0, 5);

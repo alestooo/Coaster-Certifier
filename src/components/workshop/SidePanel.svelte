@@ -19,6 +19,12 @@
   let { title, label, subtitle = "", back, onClose, onSheet, children }: Props = $props();
 
   let element: HTMLElement;
+  let heading: HTMLHeadingElement;
+
+  /** Lleva el foco al título: así el lector de pantalla anuncia el panel y Tab sigue adentro. */
+  export function focusTitle() {
+    heading.focus();
+  }
   let height = $state(0);
 
   // En el teléfono el panel es una hoja fija sobre el lienzo: el lienzo encuadra por encima de ella.
@@ -38,7 +44,7 @@
           <ChevronLeft size={15} aria-hidden="true" />{back.label}
         </button>
       {/if}
-      <h2>{title}</h2>
+      <h2 bind:this={heading} tabindex="-1">{title}</h2>
       {#if subtitle}<p>{subtitle}</p>{/if}
     </div>
     <IconButton label="Cerrar panel" icon={X} title="Cerrar (Esc)" onclick={onClose} />
@@ -102,6 +108,11 @@
     font-size: 16px;
     font-weight: 900;
     color: var(--text);
+  }
+
+  /* Recibe el foco al abrirse un problema (para el lector de pantalla); no es un control. */
+  h2:focus {
+    outline: none;
   }
 
   header p {

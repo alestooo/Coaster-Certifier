@@ -112,7 +112,14 @@
         {#each report.issues as issue, index}
           {@const violation = result?.verdict.violations[index]}
           <li>
-            <button type="button" class="issue" onclick={() => onShowIssue(index)} title="Ver en la pista y cómo corregirlo">
+            <!-- Mientras se audita el diseño nuevo, estos problemas son del anterior: no se abren. -->
+            <button
+              type="button"
+              class="issue"
+              disabled={status !== "ready"}
+              onclick={() => onShowIssue(index)}
+              title={status === "ready" ? "Ver en la pista y cómo corregirlo" : "Esperá el dictamen del diseño nuevo"}
+            >
               <AlertTriangle size={15} />
               <span class="issue-text">
                 <strong>{issue.title}</strong>
@@ -451,5 +458,12 @@
     .badge {
       animation: none;
     }
+  }
+
+  /* Del dictamen anterior, mientras se audita el diseño nuevo. */
+  .issue:disabled {
+    border-color: transparent;
+    opacity: 0.55;
+    cursor: wait;
   }
 </style>

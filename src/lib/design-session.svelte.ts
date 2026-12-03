@@ -250,11 +250,24 @@ export class DesignSession {
     this.#commitAndRecord();
   }
 
-  applyRecommendation(next: SimulationConfig): void {
+  /**
+   * Aplica un diseño propuesto (una corrección o una optimización) como un
+   * paso propio de deshacer. Si no se puede simular (p. ej. hay una masa
+   * fuera de rango) no cambia nada, ni siquiera el borrador, y devuelve false:
+   * el motivo queda en `errorMessage`.
+   */
+  applyRecommendation(next: SimulationConfig): boolean {
     this.#flushPending();
     this.playback.pause();
+    const previous = this.draft;
     this.draft = copyConfig(next);
-    this.#commitAndRecord();
+    if (this.commitNow()) {
+      this.#flushPending();
+      return true;
+    }
+
+    this.draft = previous;
+    return false;
   }
 
   /** Elige la cantidad de carros (entero entre 1 y MAX_TRAIN_CARS). */

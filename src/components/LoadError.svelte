@@ -3,13 +3,18 @@
   import Button from "./ui/Button.svelte";
   import IconButton from "./ui/IconButton.svelte";
 
-  /** Aviso cuando una parte de la app no se pudo descargar, con un botón para reintentar. */
+  /**
+   * Aviso de algo que falló: una parte de la app que no se pudo descargar
+   * (con «Reintentar») o algo que no se pudo hacer (con la acción que lo
+   * arregla, o sin acción).
+   */
   interface Props {
     message: string;
     /** Qué hacer; por defecto, reintentar cuando vuelva la conexión. Vacío si el mensaje ya lo dice. */
     hint?: string;
     actionLabel?: string;
-    onRetry: () => void;
+    /** La acción del botón; sin ella, el aviso no tiene botón. */
+    onRetry?: () => void;
     /** Si se da, el aviso se puede cerrar. */
     onDismiss?: () => void;
     /** Aviso suelto sobre el lienzo (con sombra); quien lo muestra decide dónde va. */
@@ -22,7 +27,7 @@
 <div class="load-error" class:floating role="alert">
   <p>{hint ? `${message} ${hint}` : message}</p>
   <div class="actions">
-    <Button size="sm" variant="secondary" onclick={onRetry}>{actionLabel}</Button>
+    {#if onRetry}<Button size="sm" variant="secondary" onclick={onRetry}>{actionLabel}</Button>{/if}
     {#if onDismiss}
       <IconButton label="Cerrar aviso" icon={X} size="sm" onclick={onDismiss} />
     {/if}

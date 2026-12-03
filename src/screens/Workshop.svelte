@@ -19,16 +19,15 @@
   import ShortcutsDialog from "../components/workshop/ShortcutsDialog.svelte";
   import VerdictPanel from "../components/lab/VerdictPanel.svelte";
   import LoadError from "../components/LoadError.svelte";
-  import DownloadStatus from "../components/lab/DownloadStatus.svelte";
-  import Notices from "../components/workshop/Notices.svelte";
-  import UndoToast from "../components/workshop/UndoToast.svelte";
+  import WorkshopNotices from "../components/workshop/WorkshopNotices.svelte";
   import type { DownloadNotice } from "../components/lab/download-notice";
   import { createReportExporter } from "../lib/report/exporter";
   import { PANEL_TITLES, type PanelMode } from "../components/workshop/panel";
 
   import { DesignSession, sameRevision, type Revision } from "../lib/design-session.svelte";
   import { FixSearch } from "../lib/fix-search.svelte";
-  import type { LazyModule } from "../lib/lazy-module.svelte";
+  import type { AuditResult } from "../lib/live-audit.svelte";
+  import { LazyDialog } from "../lib/lazy-dialog";
   import { workshopParts, prefetchWorkshopParts } from "../lib/workshop-parts";
   import { whenIdle } from "../lib/idle";
   import { FIELD_GROUPS, visibleGroups } from "../lib/field-definitions";
@@ -71,6 +70,9 @@
   let openIssue = $state<number | null>(null);
   /** De dónde se abrió el problema: desde el Dictamen, el panel ofrece «‹ Dictamen». */
   let issueFrom = $state<"pin" | "verdict">("pin");
+  /** El diseño y el dictamen del problema abierto: si cambia cualquiera de los dos, se cierra. */
+  let issueOrigin: { revision: Revision; result: AuditResult } | null = null;
+  let issueSide = $state<SidePanel>();
   let ghost = $state.raw<SimulationConfig | null>(null);
   /** Recorrido guiado: se ofrece una vez, cuando llega el primer dictamen; después, desde la Guía. */
   let touring = $state(false);
@@ -93,8 +95,7 @@
 
   /** Resultado del optimizador que se previsualiza (solo con su panel abierto). */
   let optimizerGhost = $state.raw<SimulationConfig | null>(null);
-  /** Aviso de lo recién aplicado, con «Deshacer» mientras el diseño siga siendo ese. */
-  let undoNotice = $state.raw<{ message: string; revision: Revision } | null>(null);
+  let notices: WorkshopNotices;
   /** Alto de las gráficas: la hoja del teléfono las tapa antes de tapar el lienzo. */
   let telemetryHeight = $state(0);
   let ping = $state(false);
@@ -111,57 +112,11 @@
   // Con el taller a la vista, el resto baja en reposo: abre al instante y no depende de la red después.
   onMount(() => whenIdle(prefetchWorkshopParts, PREFETCH_FALLBACK_MS));
 
-  interface Openable {
-    open(): void;
-  }
-
   let stage: Stage;
   let shortcuts: ShortcutsDialog;
-  let guide = $state<Openable>();
-  let reportDialog = $state<Openable>();
-
-  type DialogName = "guide" | "report";
-
-  /** Diálogos pedidos que todavía no se montaron: se abren apenas existen. */
-  const pendingOpen: Partial<Record<DialogName, () => void>> = {};
-
-  /**
-   * Descarga el diálogo si hace falta y lo abre (ya, o apenas se monte).
-   * Devuelve si quedó abierto; si la descarga falla, avisa `LoadError`.
-   */
-  async function openLazyDialog(name: DialogName, module: LazyModule<unknown>, dialog: () => Openable | undefined): Promise<boolean> {
-    try {
-      await module.load();
-    } catch {
-      return false;
-    }
-
-    const mounted = dialog();
-    if (mounted) {
-      mounted.open();
-      return true;
-    }
-
-    return new Promise(resolve => {
-      pendingOpen[name] = () => {
-        dialog()?.open();
-        resolve(true);
-      };
-    });
-  }
-
-  // El diálogo pedido se abre en cuanto `bind:this` lo entrega.
-  $effect(() => {
-    const mounted = { guide, report: reportDialog };
-    untrack(() => {
-      for (const name of ["guide", "report"] as const) {
-        const open = pendingOpen[name];
-        if (!mounted[name] || !open) continue;
-        delete pendingOpen[name];
-        open();
-      }
-    });
-  });
+  /** La guía y el informe viajan aparte: se descargan y se abren apenas se montan. */
+  const guideDialog = new LazyDialog(guideModule);
+  const reportDialog = new LazyDialog(reportModule);
 
   /**
    * Avisos de descarga fallida que no se muestran: arrancan ocultos (si falla la precarga en
@@ -171,12 +126,12 @@
 
   function openReport() {
     hiddenErrors = { ...hiddenErrors, report: false };
-    return openLazyDialog("report", reportModule, () => reportDialog);
+    return reportDialog.open();
   }
 
   function openGuide() {
     hiddenErrors = { ...hiddenErrors, guide: false };
-    return openLazyDialog("guide", guideModule, () => guide);
+    return guideDialog.open();
   }
 
   let playback = $derived(session.playback);
@@ -268,6 +223,7 @@
 
   /** Cierra el problema abierto, su panel y su vista previa (sin mover el foco). */
   function dropIssue() {
+    issueOrigin = null;
     if (openIssue === null && !ghost && panel !== "issue") return;
     openIssue = null;
     ghost = null;
@@ -284,12 +240,14 @@
     }
   });
 
-  // Cualquier cambio del diseño cierra el problema abierto y su vista previa.
+  // Cualquier cambio del diseño (o un dictamen nuevo) cierra el problema abierto y su vista previa.
+  // Una corrección que no se pudo aplicar no cambia nada: el problema sigue abierto.
   $effect(() => {
-    void session.draft;
-    void session.passengers;
-    void session.cartMass;
-    untrack(dropIssue);
+    const current = session.revision;
+    const audited = result;
+    untrack(() => {
+      if (issueOrigin && (!sameRevision(current, issueOrigin.revision) || audited !== issueOrigin.result)) dropIssue();
+    });
   });
 
   // Empezar a reproducir también lo cierra; que la reproducción termine, no.
@@ -329,15 +287,21 @@
   }
 
   /** Abre el panel «Problema» de un incumplimiento (desde su pin o desde la lista del Dictamen). */
-  function openIssuePanel(index: number, from: "pin" | "verdict") {
+  async function openIssuePanel(index: number, from: "pin" | "verdict") {
+    // Mientras se audita, los problemas a la vista son del diseño anterior.
+    if (session.audit.status !== "ready" || !result) return;
     if (panel === "selection") stage.leaveFocus();
     selectedArea = null;
     selectedElement = null;
     ghost = null;
     openIssue = index;
     issueFrom = from;
+    issueOrigin = { revision: session.revision, result };
     panel = "issue";
     void issuePanelModule.load();
+    // El que lo abrió (un problema del Dictamen) desaparece o queda lejos (el pin): el foco va al panel.
+    await tick();
+    issueSide?.focusTitle();
   }
 
   /** «‹ Dictamen»: vuelve a la lista, con el foco en el problema que se miraba. */
@@ -472,24 +436,20 @@
     session.undo();
   }
 
-  /** Aplica un diseño propuesto (corrección u optimización) y avisa con «Deshacer». */
-  function applyWithNotice(config: SimulationConfig, message: string) {
-    session.applyRecommendation(config);
-    undoNotice = { message, revision: session.revision };
+  /**
+   * Aplica un diseño propuesto y avisa con «Deshacer»; si no se puede (una
+   * masa fuera de rango), avisa por qué y no cambia nada. Aplicado con el
+   * teclado desde el panel del problema (que se cierra), el foco va a «Deshacer».
+   */
+  function applyWithNotice(config: SimulationConfig, kind: "fix" | "optimization") {
+    const active = document.activeElement;
+    const keyboard = kind === "fix" && active instanceof HTMLElement && active.matches(":focus-visible");
+    if (session.applyRecommendation(config)) {
+      void notices.announce(kind === "fix" ? "Corrección aplicada" : "Optimización aplicada", keyboard);
+    } else {
+      notices.refuse(kind === "fix" ? "la corrección" : "la optimización");
+    }
   }
-
-  /** «Deshacer» del aviso: solo si el diseño sigue siendo el aplicado (si no, desharía otra cosa). */
-  function undoFromNotice() {
-    if (!undoNotice || !sameRevision(undoNotice.revision, session.revision)) return;
-    undoNotice = null;
-    undo();
-  }
-
-  // Cualquier otro cambio del diseño (o deshacerlo) quita el aviso.
-  $effect(() => {
-    const current = session.revision;
-    if (undoNotice && !sameRevision(undoNotice.revision, current)) undoNotice = null;
-  });
 
   function redo() {
     selectElement(null);
@@ -551,37 +511,20 @@
       onSelectElement={selectElement}
       help={{ onGuide: () => void openGuide(), onTour: startTour, onShortcuts: () => shortcuts.open(), onCredits }}
     />
-    <!-- Avisos: lo recién aplicado y las descargas que fallaron; se apilan sin taparse y se pueden cerrar. -->
-    <Notices lift={Math.max(0, sheetHeight - telemetryHeight)}>
-      {#if undoNotice}
-        {#key undoNotice}
-          <UndoToast message={undoNotice.message} onUndo={undoFromNotice} onDismiss={() => (undoNotice = null)} />
-        {/key}
-      {/if}
-      {#if downloadNotice && !reportOpen}
-        <DownloadStatus notice={downloadNotice} onDismiss={() => (downloadNotice = null)} />
-      {/if}
-      {#if guideModule.promise && !hiddenErrors.guide}
-        {#await guideModule.promise catch error}
-          <LoadError
-            floating
-            message="No se pudo descargar la guía."
-            onRetry={() => { guideModule.retry(error); void openGuide(); }}
-            onDismiss={() => (hiddenErrors = { ...hiddenErrors, guide: true })}
-          />
-        {/await}
-      {/if}
-      {#if result && reportModule.promise && !hiddenErrors.report}
-        {#await reportModule.promise catch error}
-          <LoadError
-            floating
-            message="No se pudo descargar el informe."
-            onRetry={() => { reportModule.retry(error); void openReport(); }}
-            onDismiss={() => (hiddenErrors = { ...hiddenErrors, report: true })}
-          />
-        {/await}
-      {/if}
-    </Notices>
+    <WorkshopNotices
+      bind:this={notices}
+      bind:hiddenErrors
+      {session}
+      lift={Math.max(0, sheetHeight - telemetryHeight)}
+      onUndo={undo}
+      onShowPassengers={() => openPanel("passengers")}
+      {downloadNotice}
+      showDownload={!reportOpen}
+      onDismissDownload={() => (downloadNotice = null)}
+      hasResult={!!result}
+      onOpenGuide={() => void openGuide()}
+      onOpenReport={() => void openReport()}
+    />
   </div>
 
   <div class="telemetry-area" bind:offsetHeight={telemetryHeight}>
@@ -632,6 +575,7 @@
         </SidePanel>
       {:else if panel === "issue" && openedIssue && result}
         <SidePanel
+          bind:this={issueSide}
           onSheet={height => (sheetHeight = height)}
           title={openedIssue.title}
           label={`${PANEL_TITLES.issue}: ${openedIssue.title}`}
@@ -650,7 +594,7 @@
                 {fixes}
                 {ghost}
                 onPreview={(config: SimulationConfig | null) => (ghost = config)}
-                onApply={(config: SimulationConfig) => applyWithNotice(config, "Corrección aplicada")}
+                onApply={(config: SimulationConfig) => applyWithNotice(config, "fix")}
               />
             {/if}
           {:catch error}
@@ -680,7 +624,7 @@
             onPreview={config => (optimizerGhost = config)}
             onApply={config => {
               optimizerGhost = null;
-              applyWithNotice(config, "Optimización aplicada");
+              applyWithNotice(config, "optimization");
             }}
           />
         </SidePanel>
@@ -721,14 +665,14 @@
 
 {#if guideModule.promise}
   {#await guideModule.promise then module}
-    <module.default bind:this={guide} onPreset={id => session.loadScenario(id)} onTour={startTour} />
+    <module.default bind:this={guideDialog.instance} onPreset={id => session.loadScenario(id)} onTour={startTour} />
   {/await}
 {/if}
 
 {#if result && reportModule.promise}
   {#await reportModule.promise then module}
     <module.default
-      bind:this={reportDialog}
+      bind:this={reportDialog.instance}
       {result}
       {exporter}
       notice={downloadNotice}
@@ -737,9 +681,6 @@
     />
   {/await}
 {/if}
-
-
-
 
 <style>
   .workshop {
