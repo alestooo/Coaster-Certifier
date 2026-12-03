@@ -45,8 +45,7 @@
 
   <button
     type="button"
-    class="chip"
-    class:active={panel === "passengers"}
+    class="chip toggle-button"
     aria-pressed={panel === "passengers"}
     aria-label={`Tren y pasajeros: ${passengerSummary.replace(" · ", ", ")} en total`}
     title="Tren y pasajeros"
@@ -63,11 +62,11 @@
     <button type="button" class="icon" aria-label="Rehacer" title="Rehacer (Ctrl+Shift+Z)" disabled={!canRedo} onclick={onRedo}><Redo2 size={16} /></button>
   </div>
 
-  <button type="button" class="icon labelled" class:active={panel === "rules"} aria-pressed={panel === "rules"} title="Reglas de certificación y precisión" onclick={() => onPanel("rules")}>
+  <button type="button" class="icon labelled toggle-button" aria-pressed={panel === "rules"} title="Reglas de certificación y precisión" onclick={() => onPanel("rules")}>
     <SlidersHorizontal size={16} /> <span>Reglas</span>
   </button>
 
-  <button type="button" class="icon labelled" class:active={panel === "estimate"} aria-pressed={panel === "estimate"} title="Estimación: capacidad, energía y estructura" data-tour="estimate" onclick={() => onPanel("estimate")}>
+  <button type="button" class="icon labelled toggle-button" aria-pressed={panel === "estimate"} title="Estimación: capacidad, energía y estructura" data-tour="estimate" onclick={() => onPanel("estimate")}>
     <Calculator size={16} /> <span>Estimación</span>
   </button>
 
@@ -128,12 +127,6 @@
   button:disabled {
     opacity: 0.4;
     cursor: default;
-  }
-
-  button.active {
-    border-color: var(--border-strong);
-    background: var(--primary-soft);
-    color: var(--primary-strong);
   }
 
   .home {

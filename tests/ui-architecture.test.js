@@ -59,6 +59,11 @@ describe("Arquitectura de la interfaz: un solo componente por tipo de control", 
     expect(offenders(iconAsChild).filter(path => !path.endsWith("FixPopover.svelte"))).toEqual([]);
   });
 
+  test("lo que se prende y se apaga no define su propio presionado", () => {
+    const ownPressed = /(button\.active|\.trigger\.open|\.icon-button\[aria-pressed="true"\]|\.trigger\.round\[aria-expanded="true"\]|\.chip\.on)\s*[{,]/;
+    expect(offenders(ownPressed)).toEqual([]);
+  });
+
   test("no hay glifos de texto donde corresponde un ícono", () => {
     expect(offenders(/[✔✘⚠⤓🖨✕]/u)).toEqual([]);
   });

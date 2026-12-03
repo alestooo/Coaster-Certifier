@@ -1,0 +1,13 @@
+/*
+ * Lo que se prende y se apaga (Reglas, Estimación, Pasajeros, Gráficas,
+ * Vista, el (?), «Todas las gráficas», los valores del optimizador): un solo
+ * estilo. Presionado o abierto = fondo primario suave, también con el
+ * puntero encima. `:root` sube la especificidad sobre los estilos propios de
+ * cada componente (una clase con alcance más su hover).
+ */
+:root .toggle-button:is([aria-pressed="true"], [aria-expanded="true"]),
+:root .toggle-button:is([aria-pressed="true"], [aria-expanded="true"]):hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}

@@ -16,7 +16,7 @@
   const ICON_SIZE = { sm: 14, md: 16, lg: 18 } as const;
 </script>
 
-<button {type} class="icon-button {variant} {size} {className}" aria-label={label} title={label} aria-pressed={pressed} {...rest}>
+<button {type} class="icon-button toggle-button {variant} {size} {className}" aria-label={label} title={label} aria-pressed={pressed} {...rest}>
   <Icon size={ICON_SIZE[size]} />
 </button>
 
@@ -58,8 +58,7 @@
     background: var(--surface);
   }
 
-  .icon-button:hover:not(:disabled),
-  .icon-button[aria-pressed="true"] {
+  .icon-button:hover:not(:disabled) {
     background: var(--surface-muted);
     color: var(--primary-strong);
   }

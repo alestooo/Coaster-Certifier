@@ -41,7 +41,7 @@
   }
 </script>
 
-<button bind:this={trigger} type="button" class="trigger" class:open popovertarget={panelId} aria-expanded={open} aria-label="Vista" title="Vista: qué se dibuja sobre la pista">
+<button bind:this={trigger} type="button" class="trigger toggle-button" popovertarget={panelId} aria-expanded={open} aria-label="Vista" title="Vista: qué se dibuja sobre la pista">
   <Layers size={16} aria-hidden="true" />
   <span class="text">Vista</span>
 </button>
@@ -103,11 +103,6 @@
 
   .trigger:hover {
     border-color: var(--primary);
-  }
-
-  .trigger.open {
-    background: var(--primary-soft);
-    color: var(--primary-strong);
   }
 
   .trigger:focus-visible {

@@ -1990,6 +1990,51 @@ test.describe("Taller de diseño", () => {
     expect(measured).toEqual({ icon: 15, overflow: "ellipsis", cut: true });
   });
 
+  test("Reglas, Estimación, Gráficas y Vista presionados tienen el mismo fondo, también con el puntero encima", async ({ page }) => {
+    await openWorkshop(page);
+    const tokens = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.background = "var(--primary-soft)";
+      probe.style.color = "var(--primary-strong)";
+      document.body.append(probe);
+      const style = getComputedStyle(probe);
+      const resolved = { background: style.backgroundColor, color: style.color };
+      probe.remove();
+      return resolved;
+    });
+    // Los botones animan el fondo (0,15 s): se espera el valor final.
+    const expectPressedLook = async (button: Locator) => {
+      await button.hover();
+      await expect
+        .poll(() =>
+          button.evaluate(element => {
+            const style = getComputedStyle(element);
+            return { background: style.backgroundColor, color: style.color };
+          })
+        )
+        .toEqual(tokens);
+    };
+
+    const rules = page.getByRole("button", { name: "Reglas", exact: true });
+    await rules.click();
+    await expect(rules).toHaveAttribute("aria-pressed", "true");
+    await expectPressedLook(rules);
+
+    const estimate = page.getByRole("button", { name: "Estimación", exact: true });
+    await estimate.click();
+    await expect(estimate).toHaveAttribute("aria-pressed", "true");
+    await expectPressedLook(estimate);
+
+    const charts = page.getByRole("button", { name: "Gráficas de telemetría" });
+    await expect(charts).toHaveAttribute("aria-expanded", "true");
+    await expectPressedLook(charts);
+
+    const view = page.getByRole("button", { name: "Vista", exact: true });
+    await view.click();
+    await expect(view).toHaveAttribute("aria-expanded", "true");
+    await expectPressedLook(view);
+  });
+
   test("el selector de magnitud, abajo de la pantalla, abre hacia arriba y dentro de la ventana", async ({ page }) => {
     await openWorkshop(page);
     const trigger = page.getByRole("button", { name: /^Magnitud graficada:/ });

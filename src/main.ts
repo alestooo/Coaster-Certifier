@@ -4,6 +4,7 @@ import "./styles/tokens.css";
 import "./app.css";
 import "./styles/shared.css";
 import "./styles/lists.css";
+import "./styles/toggles.css";
 import "./styles/credits.css";
 
 const target = document.getElementById("app");

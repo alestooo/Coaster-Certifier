@@ -98,6 +98,7 @@
   bind:this={trigger}
   type="button"
   class="trigger {variant} {appearance}"
+  class:toggle-button={appearance === "round"}
   aria-haspopup="menu"
   aria-expanded={open}
   aria-controls={menuId}
@@ -192,10 +193,5 @@
     color: var(--text-soft);
     box-shadow: var(--shadow-sm);
     backdrop-filter: blur(6px);
-  }
-
-  .trigger.round[aria-expanded="true"] {
-    background: var(--primary-soft);
-    color: var(--primary-strong);
   }
 </style>

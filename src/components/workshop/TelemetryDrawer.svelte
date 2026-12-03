@@ -75,7 +75,7 @@
 
 <section class="telemetry" aria-label="Telemetría">
   <header>
-    <button type="button" class="toggle" aria-label="Gráficas de telemetría" aria-expanded={open} aria-controls="telemetry-body" onclick={() => (open = !open)}>
+    <button type="button" class="toggle toggle-button" aria-label="Gráficas de telemetría" aria-expanded={open} aria-controls="telemetry-body" onclick={() => (open = !open)}>
       <Activity size={15} />
       <span>Telemetría</span>
       {#if open}<ChevronDown size={15} />{:else}<ChevronUp size={15} />{/if}

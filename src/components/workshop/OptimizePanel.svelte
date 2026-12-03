@@ -121,8 +121,7 @@
         {@const on = chosen.includes(variable.id)}
         <button
           type="button"
-          class="chip"
-          class:on
+          class="chip toggle-button"
           aria-pressed={on}
           aria-label={variable.label}
           title={`${variable.label}: de ${formatNumber(variable.range[0] / variable.scale, 2)} a ${formatNumber(variable.range[1] / variable.scale, 2)} ${variable.unit}`}
@@ -237,13 +236,6 @@
     font: inherit;
     font-size: var(--text-12);
     cursor: pointer;
-  }
-
-  .chip.on {
-    border-color: var(--primary);
-    background: var(--primary-soft);
-    color: var(--primary-strong);
-    font-weight: var(--weight-bold);
   }
 
   .chip:focus-visible {
