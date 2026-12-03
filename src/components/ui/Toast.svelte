@@ -134,6 +134,8 @@
   .toast {
     --tone: var(--primary);
     --tone-soft: var(--primary-soft);
+    /* De dónde entra: desde el costado, como una notificación (en el teléfono, desde arriba). */
+    --enter-from: 12px 0;
 
     position: relative;
     z-index: var(--order);
@@ -143,13 +145,13 @@
       "icon text close"
       ". action .";
     align-items: start;
-    column-gap: var(--space-3);
-    padding: var(--space-3);
+    column-gap: var(--space-2);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--surface);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow);
     color: var(--text);
     font-size: var(--text-13);
     animation: enter 160ms ease-out;
@@ -176,8 +178,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     border-radius: var(--radius-pill);
     background: var(--tone-soft);
     color: var(--tone);
@@ -209,12 +211,11 @@
   /* La acción va debajo del texto: el texto usa todo el ancho y no se corta en dos renglones. */
   .action {
     grid-area: action;
-    margin-top: var(--space-2);
+    margin-top: var(--space-1);
   }
 
   .close {
     grid-area: close;
-    margin: -4px -4px 0 0;
   }
 
   /* Cuánto le queda al aviso: se vacía de derecha a izquierda. */
@@ -243,7 +244,7 @@
   @keyframes enter {
     from {
       opacity: 0;
-      translate: 0 -6px;
+      translate: var(--enter-from);
     }
   }
 
@@ -254,6 +255,9 @@
    */
   @media (max-width: 700px) {
     .toast {
+      /* Junto a «Vista»: desde el costado pasaría por encima del botón. */
+      --enter-from: 0 -6px;
+
       grid-template-columns: auto minmax(0, 1fr) auto auto;
       grid-template-areas: "icon text action close";
       align-items: center;

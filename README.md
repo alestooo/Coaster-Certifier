@@ -357,7 +357,7 @@ La app es un **taller de una sola pantalla**: del menú se entra directo al traz
      - Cada corrección es una tarjeta con los valores que cambia, con los decimales de su campo. Con el puntero encima (o el foco del teclado) la pista corregida se dibuja punteada en verde; si no se ve entera, la vista la encuadra. Un clic (o Enter) la aplica.
      - En el teléfono, el primer toque la muestra («Tocá de nuevo para aplicar») y el segundo la aplica.
      - Al aplicar, un aviso «Corrección aplicada» dice qué cambió y ofrece «Deshacer» mientras el diseño no cambie; se va solo a los 8 s (una línea abajo muestra cuánto le queda).
-   - **Avisos:** todos con el mismo aviso, arriba al centro del lienzo: lo aplicado, un rechazo, una descarga en curso, lista o fallida (con «Reintentar»). En el teléfono el aviso es una sola fila junto a «Vista», en la franja de arriba que el encuadre deja sin pista.
+   - **Avisos:** todos con el mismo aviso, compacto y al costado como una notificación (arriba a la derecha del lienzo, debajo de «Vista»): lo aplicado, un rechazo, una descarga en curso, lista o fallida (con «Reintentar»). En el teléfono el aviso es una sola fila junto a «Vista», en la franja de arriba que el encuadre deja sin pista.
    - **Lectura al pasar el cursor por la vía:** muestra s, t, v, fuerza g y fuerza normal en ese punto.
 
    **Deshacer / Rehacer** (Ctrl+Z / Ctrl+Shift+Z; ⌘ en Mac, también en sus tooltips) agrupa cada gesto en un solo paso. Volver a un diseño ya auditado (deshacer, rehacer o volver a un trazado) muestra su dictamen al instante, sin simular: se recuerdan los últimos 12.

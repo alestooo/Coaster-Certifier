@@ -18,9 +18,20 @@ async function openWorkshop(page: Page) {
 const verdict = (page: Page) => page.locator(".bar .verdict");
 /** Lo que el encuadre deja libre arriba del lienzo, sin pista (`MARGIN_TOP` de la cámara, px). */
 const TRACK_TOP_MARGIN_PX = 54;
+/** Margen de los controles sobre el lienzo (`top-right`, `bottom-right`…): los avisos se alinean con «Vista». */
+const CANVAS_INSET_PX = 12;
+/** Avisos compactos del escritorio (retoques): ancho máximo y alto de uno con título, detalle y acción. */
+const NOTICE_MAX_WIDTH_PX = 340;
+const NOTICE_WITH_ACTION_MAX_HEIGHT_PX = 88;
 const handle = (page: Page, name: RegExp) => page.getByRole("slider", { name });
 const brakeEnd = (page: Page) => handle(page, /Fin de la zona de frenado/);
 const brakeEntry = (page: Page) => handle(page, /Inicio de la zona de frenado/);
+
+/** La caja de un aviso ya quieto: su entrada (deslizarse) terminó. */
+async function settledBox(locator: Locator) {
+  await locator.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+  return locator.boundingBox();
+}
 
 async function center(locator: Locator) {
   const box = await locator.boundingBox();
@@ -676,21 +687,28 @@ test.describe("Taller de diseño", () => {
     await expect(panel.getByRole("heading", { name: "Correcciones verificadas" })).toBeVisible();
   });
 
-  test("aplicar una corrección avisa «Corrección aplicada» abajo al centro del lienzo, sobre las gráficas, y «Deshacer» la deshace", async ({ page }) => {
+  test("los avisos van arriba a la derecha del lienzo, bajo «Vista», y son compactos; «Deshacer» deshace lo aplicado (retoques)", async ({ page }) => {
     await openWorkshop(page);
     await chooseInPicker(page, /Loop circular/);
     await expect(verdict(page)).toContainText(/Rechazado/);
+    const rejected = await settledBox(toneNotice(page, "error", "Rechazado: fuerza g demasiado alta"));
+    if (!rejected) throw new Error("Sin caja");
+    // Título, detalle y «Ver problema»: antes 400 × 98 px al centro.
+    expect(Math.round(rejected.width)).toBeLessThanOrEqual(NOTICE_MAX_WIDTH_PX);
+    expect(Math.round(rejected.height)).toBeLessThanOrEqual(NOTICE_WITH_ACTION_MAX_HEIGHT_PX);
 
     await applyFirstCorrection(page);
     await expect(verdict(page)).toContainText("Aprobado");
     const toast = notice(page, "Corrección aplicada");
     await expect(toast).toBeVisible();
 
-    const box = await toast.boundingBox();
+    const box = await settledBox(toast);
     const stage = await page.locator(".stage").boundingBox();
+    const view = await page.getByRole("button", { name: "Vista", exact: true }).boundingBox();
     const telemetry = await page.locator(".telemetry-area").boundingBox();
-    if (!box || !stage || !telemetry) throw new Error("Sin caja");
-    expect(Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(2);
+    if (!box || !stage || !view || !telemetry) throw new Error("Sin caja");
+    expect(Math.abs(stage.x + stage.width - (box.x + box.width) - CANVAS_INSET_PX)).toBeLessThanOrEqual(2);
+    expect(box.y).toBeGreaterThanOrEqual(view.y + view.height);
     expect(box.y + box.height).toBeLessThanOrEqual(telemetry.y);
     expect(boxesCross(box, await page.getByRole("toolbar", { name: "Reproducción del recorrido" }).boundingBox())).toBe(false);
     expect(boxesCross(box, await page.getByRole("toolbar", { name: "Cámara" }).boundingBox())).toBe(false);
@@ -789,7 +807,7 @@ test.describe("Taller de diseño", () => {
     const button = await verdict(page).boundingBox();
     expect(button && button.width >= 40 && button.height >= 40).toBe(true);
 
-    const toast = await toneNotice(page, "error", "Rechazado").boundingBox();
+    const toast = await settledBox(toneNotice(page, "error", "Rechazado"));
     const bar = await page.locator(".bar").boundingBox();
     const view = await page.getByRole("button", { name: "Vista", exact: true }).boundingBox();
     const stage = await page.locator(".stage").boundingBox();
